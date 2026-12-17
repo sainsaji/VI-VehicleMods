@@ -167,7 +167,7 @@
       <h2>Ready to import</h2>
       <div id="checks"></div>
       <div class="row">
-        <button id="b-fetch" title="Download the game executable and the Tulip's archive">Fetch</button>
+        <button id="b-fetch" title="Download the game executable and the donor car's archive">Fetch</button>
         <button id="b-setup" title="Install the AMPR emulator and build its file index">Set up console</button>
       </div>
       <p class="note">Run both once, with the game at the main menu and ftpsrv loaded: Fetch first, before
@@ -195,9 +195,10 @@
         <button id="b-carlab" title="Spawn the car, open and close each part, lights, night: every action is logged to klog">Vehicle Mods menu</button>
         <button id="b-closefix" title="VI-Patch's close game fix on its own; a game restart undoes it">Close game fix</button>
         <button id="b-firstperson" title="VI-Patch's first-person camera: R3 + D-pad Right in game; a restart undoes it">First person</button>
+        <button id="b-sigoff" title="Patches the game's archive signature check when the game starts. Send it BEFORE starting the game: it waits up to 10 minutes for the game. Needed only for archives whose tables change (new cars); a restart undoes it.">Signature check off</button>
       </div>
       <p class="note">Send once the game has loaded. The menu (L3+R3: spawner and Car Lab) cannot run next to VI-Patch:
-        start the game without it.</p>
+        start the game without it. <b>Signature check off</b> is the exception: send it with the game closed, then start the game.</p>
     </section>
 
     <section>
@@ -248,7 +249,7 @@
       </div>
       <div class="cars" id="cars"></div>
       <div class="row" style="justify-content:flex-end">
-        <button id="b-restore" title="Remove the patched archive from the console">Back to the stock Tulip</button>
+        <button id="b-restore" title="Remove the patched archive from the console">Back to the stock car</button>
       </div>
     </section>
 
@@ -376,7 +377,7 @@ async function consoleState() {
 // ---- jobs ----
 function setRunning(r) {
   running = r;
-  document.querySelectorAll("button[data-act], #b-fetch, #b-setup, #b-path, #b-restore, #b-carlab, #b-closefix, #b-firstperson").forEach((b) => {
+  document.querySelectorAll("button[data-act], #b-fetch, #b-setup, #b-path, #b-restore, #b-carlab, #b-closefix, #b-firstperson, #b-sigoff").forEach((b) => {
     if (r) { if (b.dataset.was === undefined) b.dataset.was = b.disabled ? "1" : ""; b.disabled = true; }
     else if (b.dataset.was !== undefined) { b.disabled = b.dataset.was === "1"; delete b.dataset.was; }
   });
@@ -455,6 +456,7 @@ $("b-stop").onclick = () => api("/api/stop", {});
 $("b-carlab").onclick = () => run({ action: "payload", payload: "carlab" });
 $("b-closefix").onclick = () => run({ action: "payload", payload: "closefix" });
 $("b-firstperson").onclick = () => run({ action: "payload", payload: "firstperson" });
+$("b-sigoff").onclick = () => run({ action: "payload", payload: "sigoff" });
 async function loadRecs() {
   $("recs").textContent = "Asking the console…";
   try {

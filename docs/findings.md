@@ -1435,3 +1435,267 @@ landed in body cells), but on a donor whose rear window shares the boot's cells 
   near the windscreen end. These are probably the ~710 front vertices that lie up to 22 cm outside the
   Coquette's bonnet cell lattice: `fix_cells.py` clamps them into the nearest bonnet cell (no bone form
   allowed on a cell-owning part), and the shot shows that clamping does not hold.
+
+## Online check: adding a car past the slots (2026-12-17)
+
+- Nobody shows a new (add-on) car in GTA VI on any platform yet. PS5 menus (Vice Mod Menu, Leonida Menu,
+  Grand Theft Menu) only spawn the game's own vehicles.
+- vicerpf (github.com/0x000NULL/vicerpf): rebuilds RPF9 archives, with some added entries, but "Models only
+  convert out" and "the PS5 build is not supported". Its Xbox Series 1.0.2.1 mod loader turns the archive
+  signature check off in memory; the docs do not say how. That is the same idea as our next step (a payload
+  that turns the check off before the car archives mount), on another platform.
+- forge9 (github.com/nineforge0/forge9): repacks with the table re-encrypted; "repacked archives are not yet
+  shown loading in the game". openrage's loader serves no streamed models yet.
+- A paid "add-on and replace" GTA VI car (HighRollerMods, listed for PS5) has no independent confirmation.
+
+## Bonnet fitted to the Coquette's cells, underside dark, top skin turned up (2026-12-17, afternoon)
+
+- Offline open render of the 12:33 build (`open_parts_check` OBJ, Blender, camera as in `_123748`): the
+  bonnet opens as one clean panel with its inner frame. So the game's tearing is not in our triangles; it
+  comes from the cells.
+- Bonnet against the stock bonnet lattice (cells 120–135, fitted by `cell_fit`): lattice y 0.55..2.12, i8
+  bonnet y 0.98..2.33. 1,047 of 3,080 bonnet vertices more than 2 cm outside (698 over 5 cm, at y
+  2.10–2.31: the nose); the boot had 14 hatch vertices up to 17 cm outside; doors 0. The lattice is the
+  game's (not in our fragment), so it cannot be stretched; and stock gives no bone form to a cell-owning
+  part. So the part is trimmed to the lattice.
+- Underside: the source bonnet is one closed shell, all in the paint group (ch24 = 0). Stock Coquette puts
+  the bonnet's underside in trim slot 1.1 (882 of 1,187 bonnet vertices there face down).
+- Top skin: the middle of the i8's bonnet top faces **down** (0.74 m² down against 0.45 up, the sides up).
+  That matches the recordings `20261217_1036*`: the shut bonnet's centre drew dark while the wings were grey.
+- New `tools/import/fit_parts.py <groups> <stock raw>` (profile `"fit_bonnet": true`, runs after the cut,
+  hi and mid, also with `--reuse-groups`; idempotent):
+  1. a bonnet or boot triangle with a corner over 2 cm from its part's lattice goes to `bodyshell` (same
+     group): paint 1,551 of 4,906, trim 25, badge (the roundel) 24, hatch trim 26;
+  2. a bonnet paint triangle with bonnet paint over it (vertical ray, 3 mm) goes to `trim_b` as
+     `black@b.bonnet_mesh`: 1,294;
+  3. a remaining top triangle facing down is turned over (own corner copies, normals negated): 1,719.
+- New offline check `tools/research/lattice_check.py <built raw> <stock raw>` (2.5 s): every vertex of a
+  cell-owning part within 2 cm of its part's lattice. In `import_car.py`'s offline checks; the 12:33 build
+  fails it (bonnet 1,047, boot 14), the new one passes (all three checks PASS).
+- Installed ~13:2x. To look at: shut bonnet the same grey as the wings (no dark centre); opened bonnet
+  without spikes or twist, underside dark; the nose strip in front of the cut stays on the body when it
+  opens.
+
+## Archive signature check: a candidate switch in the PS5 eboot (2026-12-17)
+
+- vicerpf-modloader (github.com/0x000NULL/vicerpf-modloader, `vicerpf_mods.cpp`), Xbox 1.0.2.1: "Mounting an
+  archive runs `check = !(device->flags & 1)` and, when set, fails the open unless chunk 6 verifies." Pattern
+  `8A 42 08 A8 01 0F 94 C2 E9` (mov al,[rdx+8]; test al,1; sete dl; jmp), RVA 0x8EC200; it writes
+  `sete dl` -> `xor dl,dl` in memory. Check: RSA-2048 PKCS#1 v1.5 / SHA-256 (vicerpf docs/FORMAT.md).
+- PS5 eboot (`game/eboot.bin`, 01.002.001): the same RSA public key (DER SubjectPublicKeyInfo) is at file
+  0x9E82F90 (VA 0x9E7EF90); one pointer to it at VA 0xABFE7D0 (a table of {ptr, ptr, 8} rows).
+- Candidate switch, function at text 0x2DFA7C0: `0x2DFB16C test byte [rcx+8],1; sete al;
+  mov [rbp-0x1C8],eax; jmp back` (device->flags +8, as on Xbox), taken when `[rax+0xB50]` (the device) is
+  set; a second path at 0x2DFB17E sets the same flag to 1 when `[rax+0x1D4] != 0`. `[rbp-0x1C8] != 0` skips
+  to 0x2DFB065 inside a loop over `[r14+0xB8]` items. Not proven to be the check.
+- Test plan: a payload (closefix-style, bytes checked first) writes 0x2DFB170 `0F 94 C0` -> `30 C0 90` and
+  0x2DFB17E `B0 01` -> `B0 00` before the car archives mount (~56 s), then the stale-table sigtest archive
+  goes on the console. The game starts and shows the i8 -> this is the switch.
+- Review of the candidate (2026-12-17, afternoon): the key (DER header `30 82 01 22 30 0d 06 09` at file
+  0x9E82F90) and the bytes at 0x2DFB16C..0x2DFB186 are as noted. Addresses are VAs; file = VA + 0x4000
+  (text segment at file 0x4000, VA 0). The flag's only reader is 0x2DFA921 inside the per-item loop over
+  `[r14+0xB0]` (count word `[r14+0xB8]`, item flags `+0x6C` bits 0x20/0x40): flag != 0 **skips** the item
+  (jmp 0x2DFB065). So bit 0 clear -> flag 1 -> skip; the planned patch (flag always 0) makes every item go
+  through the body (calls 0x2DBD370, 0x61F770, 0x6249B0, ...), the opposite of "skip the check" unless the
+  body is not the verify. No RSA/SHA call is visible in the function; it reads like a per-entry
+  load/request loop, not the mount. The SHA-256 DigestInfo prefix (`3031300d0609608648016503040201050004
+  20`) is not in the eboot as bytes. Before any test: find what 0x2DBD370 and the loop body do, or trace from
+  the mount path (where the archive's table is read and its chunk 6 signature parsed) instead of the flag.
+- Crash-log test, first try (2026-12-17 13:1x): stale-table `sigtest` muscle archive uploaded, klog to
+  `game/research/sigcrash/klog_20261217.txt`. The only crash in it is the **close** of the running session:
+  KillApp at 13:14:30, then `# exception: 0xa0024301 (SYSTEM_SUSPEND_BLOCK_TIMEOUT_ASYNC)`, "Async exception
+  from GPU/system. No thread information" at 13:15:11 (the close-game hang; the menu with its close fix was
+  not sent). No game launch after it up to 13:28, so the signature crash is not captured yet. The system
+  deletes the coredump (`devlog/system/sce_coredumps.0/...`) after it is written. Second capture running:
+  `klog_20261217_launch.txt`.
+- **Crash read (2026-12-17 13:29, `klog_20261217_launch.txt`):** the stale-table archive crashes the game
+  with **SIGSEGV** (user read, page not present, address 0x118F700000), not a deliberate abort. eboot text is
+  mapped at 0x400000: rip 0x8802C67 = eboot VA **0x8402C67**, in a function starting near 0x8402AD0.
+  The faulting loop (0x8402C60..0x8402C6D) walks 24-byte records `cmp [r10], r9; r10 += 0x18` with **no end
+  check**, looking for the 64-bit key r9 = 0x4EAA16DD829995BC; it runs off the buffer because the key is not
+  there. Backtrace (eboot VAs): 0x403DD80, 0x67077CA, 0x670608F, 0x6F142D5, 0x6717828, 0x3FC4F67,
+  0x449BD9C, 0x449AB23, 0x4498849, 0x44987F8, 0x183A6F5, 0x4495F90, 0x4198C05, 0x43667CF.
+- r9 is not the name hash (murmur3 x64 low, case folded; matches the stored old entry hash) of
+  `tulip_spoiler_mu_01_hi`, `vimod_probe_hi`, their stems, `tulip*`, nor of path/extension variants, nor of
+  the table bytes. No 8-byte copy of it in either archive (the table is enciphered: 160,221 of its 160,832
+  bytes differ after a one-name rename).
+- Reading: the crash is a lookup of something that is no longer found after the rename, not an RSA refusal.
+  So it does **not** show that the signature is checked; the 2026-12-16 conclusion ("signed tables are
+  enforced") is not proven by this test. A cleaner test changes the table without changing any entry's
+  name (e.g. one entry's flags or a padding byte), so a crash can only come from a check.
+- Muscle archive restored to `i8/out/tulip2` after the test.
+- **Why the first test is not clean:** openrage's `rename` keeps the row in place, and the muscle table's
+  rows are sorted by the 64-bit name hash (no name32 column there). `vimod_probe_hi` (0xEBCC12E2…) landed
+  between 0xEA763B8A… and 0xEA7F346E…, out of order; a sorted lookup that misses can then run off the end.
+  Also: the registry may still name the old hash (a mod part), and openrage's names heap is opaque (a
+  rename to the entry's own name changes nothing: names are not stored). Body replace zeroes the entry's
+  `0xb6f5` content hash, so it is no cleaner.
+- **Test 2 (`game/research/exp/sigtest2/`, uploaded 13:3x):** `tulip_spoiler_mu_01_hi` renamed to
+  `vimod_probe_709_hi` (0xEA6C4657AA1CFE65, chosen to sit between its neighbours 0xEA61F2EB… and
+  0xEA7F346E…), on the Tulip 2 build. Same size; bytes differ only in the table (file 0x10600..0x37A3F).
+  Reading: game starts and runs past ~56 s -> the table signature is not enforced on this route (new rows
+  may be possible). Crash -> either the check or the missing old hash; compare the rip with 0x8402C67.
+  Undo: re-upload `game/custom/i8/out/tulip2/vehicles_cars_muscle.rpf`.
+- **Test 2 result (13:37, `klog_20261217_test2.txt`): same crash** — rip 0x8802C67 (VA 0x8402C67), same
+  r9 = 0x4EAA16DD829995BC, same backtrace. Sort order was not the cause.
+- **What the crashing function is** (VA 0x8402AD0): a per-entry read from the archive table's column store.
+  `[rdi+0x48]` holds 24-byte column descriptors {u64 id, …, +0xC data offset, +0x10 stride}, `[rsi+0x20]`
+  their count, `[rdi+0x50]`/`[rdi+0x60]` the entry -> row maps (u8 or u16 by `[rsi+0x2C]`, 0xFF/0xFFFF =
+  none). For entry `si` it tries column **0xBA180AFB232D1B4B** (openrage `GROUP_ENTRY_ROW_20`, the
+  headerless-resource rows) and returns byte +0x10 of the row; if the column or the row is missing, column
+  **0x33F70DFAF2C50989** (`GROUP_ENTRY_ROW`, 24-byte rows), byte +5; else column **0x4EAA16DD829995BC**
+  (unknown to openrage), byte +0xE, searched with no end check -> the crash. So some entry of our rewritten
+  table has no row in either row column (or the 20-byte column is not found), and the muscle archive has no
+  0x4EAA column to fall back on.
+- So the game **parsed our rewritten table** and failed on its structure; no RSA refusal is involved here.
+  Either the signature is not checked on this route, or it is checked later. The fault is most likely in
+  how openrage's `rename` rewrites the entry -> row maps or the 20-byte row column. Next: decode both tables
+  (stock and renamed) column by column and diff the row maps and column descriptors.
+- Muscle archive restored to `i8/out/tulip2`.
+- **Tables decoded (`rpf9 list --groups`, `game/research/exp/sigtest2/groups_*.txt`):** stock and test 2
+  have the same 7 columns with the same counts, widths and offsets: 0x33F7 (24-byte rows) 1, name64 3,495,
+  dependencies 131, name32 18, **0xBA18 (20-byte rows) 3,494**, 0xD07A 3,410, content hash 0xB6F5 3,495
+  (external). 3,494 + 1 rows cover all 3,495 entries. The only entry that differs is row 3170's name64.
+  No row is broken in openrage's reading.
+- New reading of the crash: the function at 0x8402AD0 gets an entry index (`si`) and does not check it.
+  If the caller looked an entry up by hash and got "none" (0xFFFF), both row maps give no row and it falls
+  through to the 0x4EAA search. Both tests removed the hash of `tulip_spoiler_mu_01_hi`, which the
+  registry (CVehicleModResourceData lods) or a mod-kit list asks for at start -> same crash both times.
+  So the rename itself is the confound; the signature is still untested.
+- Clean test still needed: change the table while every hash stays. Options: (a) a one-cell change that
+  is not a hash, e.g. the content-hash (0xB6F5) cell of one unused mod part set to 0 (needs a small
+  openrage change: rewrite in place with that cell only); (b) swap two names' bodies (hashes stay, rows'
+  offsets swap) through the loose form.
+- **Test 3 (13:45, `klog_20261217_test3.txt`, `game/research/exp/sigtest3/`):** openrage test hook
+  `rename --name @zerohash` (patched in `gta6_container_write.rs`): only entry 3170's content-hash cell
+  (0xB6F5, external) set to 0; every name, hash and column identical (`--groups` diff empty), 4,600 cipher
+  bytes differ at file 258,240..262,863. **Same crash** (rip VA 0x8402C67, r9 0x4EAA…, same backtrace).
+  Three different one-cell table changes (name64 out of order, name64 in order, content hash) crash the
+  same way, so the cause is the changed table itself: most likely the signature fails, the entries are
+  not taken, and the later lookup reads a missing row.
+
+## The signature check found and turned off (2026-12-17, 13:5x)
+
+- Key loading: the RSA key's DER (file 0x9E82F90, VA 0x9E7EF90) is one record of a key list at VA
+  0x9ED4830 (records {u64 type/id, ptr, size}: 0x10F4, 0x10F4, 0x17A, 0x17A, then the key 0x126 bytes).
+  A guarded static init at 0x1CC2F84 builds a key ring from the last record (global 0xE062DD0); 0x1CC2F20
+  (verifier vtable slot +0x10) looks a key up by `(id << 32) | 0x05000000` and loads it (0x8478460).
+- Verifier object: vtable **0xA396AD8**, verify() = slot +0x18 = **0x840B5E0**:
+  `call <rsa 0x2122360>(6, 3, sig, digest...); test eax,eax; sete al; ret`. Its only users:
+  0x1CC0A89 (in 0x1CC0800, a streaming SHA-256 state machine: hash as data comes, then verify a 256-byte
+  signature at `[rbx+0x80]+4` with key id `[rbx+0x80]`) and 0x1CC257A (in 0x1CC1F90, digest length 0x20).
+  A failed verify returns quietly; the entries are then not usable and the 0x8402C67 lookup crashes later.
+- Payload `payload/sigoff` (send before starting the game; waits for eboot.bin, checks 16 bytes, writes
+  within ~20 ms of the process appearing): +0x0840B62D `0F 94 C0` (sete al) -> `B0 01 90` (mov al,1).
+- **Result:** with test 3's changed table (one content-hash cell) on the console, sigoff sent, game
+  started 13:51:25: **no crash** after 2 minutes (it crashed at ~40 s three times without the patch).
+  The changed archive mounts. Next: add new rows (a new car) to the archive.
+
+## First new car: a registry clone (2026-12-17, 14:0x)
+
+- A car's identity is its 64-bit name hash: the menu spawns by it (`SpawnVehicleByModel`, archetype map
+  at eboot +0x0E561800, keyed by name64). The registry (`hash_9191815442ab1459`, sport archive) has per car
+  a `CVehicleResourceData` (name, wheelData, `modelIndices` = 4 values like wheelData, probably the wheel
+  models) and a `CVehicleModResourceData` (name, lods, box, coronas). Handling is keyed by joaat(name)
+  (`hash_93DB5464` = `hash_067BC037` for coquette); vehiclelayoutsets, modelsets and towing name the h64.
+- Test car `vimodi8` (h64 0xBC5F9597CE5BF9C5): both Coquette entries copied with the new name, lods
+  unchanged (the Coquette's three fragments). Registry XML -> body with openrage `rpf9 import` plus our
+  `VIMOD_DUMP_BODIES` (353,312 bytes, 13,648 more than the row), written with `rpf9 replace` plus
+  `VIMOD_STORE_AS_IS=1` (skips a read-back check that does not know SPIN bodies). Archive 370,647,856
+  bytes (+353,312): `game/research/exp/newcar/`; `ampr_emu.index` updated to that size. Read back: the
+  export holds both new entries.
+- Menu: `vimodi8` in the spawner list and a "Quick: vimodi8 (new car)" item in Vehicle Spawner
+  (`payload/VehicleMods_Menu.elf`; previous build kept as `.before-vimodi8.elf`).
+- Order on the console: close game, send `payload/sigoff/sigoff.elf`, start the game, send the menu.
+- **Result 14:1x: "Unknown model: vimodi8".** The game mounted the bigger sport archive (no crash, sigoff
+  on) but made no archetype from registry entries alone. Not the car list: `vehiclelayoutsets`,
+  `rendertargetpresets`, `referencedconditions`, modelsets, towing (they only reference cars), the sport
+  archive's 11 PRD0 metadata entries, `vehicle_assets_metadata.rpf` (fetched at the main menu from
+  levels_concat @190,407,335,888, 131,072 bytes: one map-types entry for vehicle props). No car hash is in
+  the eboot. Every car has a fragment named exactly as the car (its low LOD, `coquette`).
+
+## Second new car: `vimod590`, with its own fragments (2026-12-17, 14:2x)
+
+- Three blanked Coquette mod-part fragments renamed (rows 426 `coquette_bumf_offr_04_mid` -> `vimod590_hi`,
+  1115 `coquette_roof_scoop_histr_05_hi` -> `vimod590_mid`, 871 `coquette_bonnet_01` -> `vimod590`); the
+  name was searched so each hash keeps its row between the same neighbours (fragment rows are sorted by
+  name64; other kinds follow in their own runs). Their registry mod entries now point that LOD at another
+  blanked fragment (0x021e438a18a2d986).
+- Bodies: the i8 build's `coquette_hi` / `_mid` and the stock `coquette` copied in. openrage changes
+  (all in `third_party/openrage`, to turn into a patch): `rpf9 replace --resource` takes a `VIMODSEC`
+  file (u64 virtual length, u64 physical length, the raw sections) and, in an archive with no
+  chunk-record column, stores the row raw (zero slot, virtual, physical; uncompressed chunks; the 20-byte
+  row from `gta6_form_h::row`). Read back: the new `_hi` row's body is byte-identical to `coquette_hi`'s.
+- Registry: Coquette's two entries copied as `vimod590` with lods vimod590_hi/_mid/vimod590 (from the i8
+  build's registry, so with the moved glow points). Archive `game/research/exp/newcar2/final/`
+  389,077,280 bytes; index updated. Menu: "Quick: i8 (new car, vimod590)".
+- **Result 14:3x: "Unknown model: vimod590"** as well. Own fragments named like the car (renamed rows,
+  sort order kept) plus registry entries are not enough either. Still not the source: the 11 PRD0
+  entries (no 32- or 64-bit hash of `coquette`, `_hi`, `_mid`); a joaat search of the menu's 254 car
+  names over data/common/packs finds only `vehiclehandling` (248), `vehiclemodelsets_scenario` (235)
+  and a decision tree. The registry's per-car `hash_93026EFB` (Coquette `hash_DC6F5682`) is not a
+  handling name. The registry's parser descriptor is at VA 0xA7D1D48 (hash 0x70A06C31, size 0x38),
+  reached only through generic parser getters (0x892720).
+- Next: read the running game's archetype map (eboot +0x0E561800, buckets of 0x58 bytes: count +4, keys
+  +8, values +0x18 = u32 model index) with a payload, take the Coquette's archetype object and its
+  vtable, and trace from that class's constructor/factory back to the data the game builds cars from.
+
+## Where cars are defined: `vehicle_metadata.rpf` (2026-12-17, afternoon)
+
+- Payload `payload/archdump` (read-only): the archetype map has 10,007 buckets; 53,766 fixed entries
+  (sorted keys/values per bucket) and 42,424 dynamic. Cars are **fixed**: coquette value 0x0B008A85,
+  tulip 0x0B004882 (53,504 of the fixed entries carry source 0x0B00). `coquette_hi`, `vimod590`,
+  `vimod590_hi` are not archetypes.
+- `data/packs/base/data/vehicles/vehicle_metadata.rpf` (nested in packs_concat.rpf @718,363,216,
+  185,378,656 bytes; fetched at the main menu to `game/donors/vehicle_metadata/`): 1,961 headerless
+  metadata (type 0x0B) + 1 resource. The resource `0xFBDBCF412C1E487F` is a `CDefinitionFileContent`
+  (base `export/data/vehicles`, ext `rsc.meta`): folder list (377), `InfoFiles` (327 car names),
+  `FileTypes` lights `Folders`, `InfoPacks` (pack `hash_31EF8F32` listing cars), the vehicle archive
+  names, and `common_vehicle` / `lights_and_vehicleinfo`.
+- Entry names are `<car>/<type>`: `coquette/vehicleinfo` 0xD0365E2C71AC2829 (119,472 bytes, PRD0,
+  virtual only, w4 = 3), `coquette/lights` 0x7E2DAEB46DBD0FAB (3,040), `lights_and_vehicleinfo`
+  0x6C515F365F7BDF08 (25.9 MB pack). Rows sorted by name32. The vehicleinfo holds h64("coquette") 12x
+  (name at 0x78E0, an array of 0xF0-byte records from 0x8058, 0xC318), joaat 25x, the string once
+  (0xC690); no LOD names.
+- New car `vimod590` (`game/research/exp/newcar3/final/vehicle_metadata.rpf`, 143,951,088 bytes; the
+  stock archive had ~41 MB of free space, every old body identical after re-layout):
+  `vimod590/vehicleinfo` = Coquette's with h64 and string renamed (joaat kept, so handling and audio stay
+  the Coquette's), `vimod590/lights` = copy, `vimod590` added to the folder, InfoFiles and lights lists.
+  openrage: `rpf9 add` stores raw rows where there is no chunk-record column; `list --json` shows each
+  headerless row (w0, w4, pages, type). Index adds
+  `/app0/data/packs/base/data/vehicles/vehicle_metadata.rpf`.
+- **Test 17:0x (vehicleinfo + lists): "Unknown model: vimod590".** klogsrv was not running, so no
+  proof the loose `vehicle_metadata.rpf` was read. Structural finding: the `InfoPacks` pack list (329)
+  equals `InfoFiles` (327) but for case, and the pack `lights_and_vehicleinfo` holds the Coquette's
+  vehicleinfo data (relocated). So the game most likely reads car definitions from the pack only.
+- Test now on the console: the same archive with `<InfoPacks/>` emptied (`game/research/exp/newcar3/
+  nopack/`, 143,920,128 bytes), so the game must read each `<car>/vehicleinfo` itself. Every car
+  working + vimod590 known -> the loose route works; cars broken or a crash -> definitions must go into
+  the pack.
+- **Test 17:0x with ShadowMount+ actually running** (the earlier two ran on stock files: no AMPR_EMU
+  lines, system libSceAmpr): Coquette fine, "Unknown model: vimod590". Payload `payload/memscan`
+  (read-only scan of the game's readable memory): the string `vimod590` 3x next to `coquette` (the
+  index's three name lists, parsed), h64(vimod590) 7x (registry), no copy of the vehicleinfo (it holds 12
+  and the string). So loose `<car>/vehicleinfo` files are not read; definitions come from the pack
+  (`hash_BDA5F9F5` list: `common_vehicle`, `lights_and_vehicleinfo`), whatever `InfoPacks` says.
+- Test now: a second pack `vimod590_pack` = `lights_and_vehicleinfo` with h64(coquette) (12x) and
+  `coquette\0` (1x) replaced by vimod590's (same length, layout unchanged), added as an entry and to the
+  `hash_BDA5F9F5` list after `lights_and_vehicleinfo`; `InfoPacks` back. Archive 169,837,904 bytes
+  (`game/research/exp/newcar3/pack/`). It defines the other 328 cars twice: watch for a crash.
+- **RESULT 17:0x: "Spawned: vimod590". The first new car in GTA VI on PS5.** Needed together: the
+  signature check off (`payload/sigoff`), the car's three fragments and two registry entries in its
+  vehicle archive (sport), and its definition in a pack listed in `vehicle_metadata.rpf`'s
+  `hash_BDA5F9F5` (here a renamed copy of `lights_and_vehicleinfo`), with the name in the index lists,
+  all served by ShadowMount+ / ampr_emu with `ampr_emu.index` sizes updated.
+- **In game (shots 20261217_170814/_170817):** vimod590 spawns and drives, but is drawn with its low LOD
+  (blocky, hexagon wheels). The renamed rows kept the mod parts' dependency lists (16-20 keys against
+  coquette_hi's 59) and column 0xD07A (4 floats per resource row). openrage test hook
+  `rename --name @copyrow:<0xHASH>` (the entry shares the dependency and 0xD07A rows of another entry);
+  `list --json` now also prints `deps` and `d07a`. Applied to vimod590_hi/_mid/vimod590 from
+  coquette_hi/_mid/coquette: `game/research/exp/newcar2/final2/` (same size, 389,077,280). Uploaded.
+- **In game 17:57 (`20261217_175721`): still the low LOD** after the dependency/0xD07A copy. klog shows no
+  read errors. The renamed rows have no name32 (nor do coquette's LOD rows); bodies sit past the stock end
+  of the archive (370-388 MB), content hash 0.
+- Test now (one change): vimod590's registry lods = coquette_hi, coquette_mid, vimod590
+  (`game/research/exp/newcar2/lodtest/`). Detailed -> our renamed hi/mid rows are not loadable; still
+  blocky -> the car never asks for a hi/mid model.

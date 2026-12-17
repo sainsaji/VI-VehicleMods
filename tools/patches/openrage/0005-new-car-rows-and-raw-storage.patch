@@ -1,0 +1,206 @@
+New-car research on top of 0001-0004:
+- rpf9 rename --name @zerohash / @copyrow:<0xHASH> (zero the content hash; share another row's dependency and 0xD07A rows)
+- raw storage for archives without a chunk-record column (vehicle archives, vehicle_metadata.rpf); VIMODSEC raw-section input
+- VIMOD_STORE_AS_IS skips the read-back check; VIMOD_DUMP_BODIES=<dir> saves each new body
+- rpf9 list --json: w0, w4, pages, type, d07a and deps cells
+
+diff --git a/crates/io/or-io/src/container/rpf/gta6_container_build.rs b/crates/io/or-io/src/container/rpf/gta6_container_build.rs
+index baf0ac09..f79aadcb 100644
+--- a/crates/io/or-io/src/container/rpf/gta6_container_build.rs
++++ b/crates/io/or-io/src/container/rpf/gta6_container_build.rs
+@@ -280,13 +280,16 @@ pub(super) fn set_new_body(table: &mut Table, e: usize, body: &Rpf9NewBody) -> R
+         }
+         Rpf9NewBody::Resource { type_code, loose } => {
+             let c = column(table, GROUP_ENTRY_ROW_20, 20, "20-byte entry-row")?;
+-            let k = column(table, GROUP_CHUNK_RECORD, 8, "chunk-record")?;
+             let (row, stored, chunks) = headerless(*type_code, loose)?;
+-            let (u1, words) = author(&ChunkTable {
+-                mode: ROW20_CHUNK_MODE,
+-                chunks,
+-            })?;
+-            table.set_chunks(e, k, u1, &words);
++            // VI-VehicleMods: an archive with no chunk-record column keeps its rows raw.
++            if table.col(GROUP_CHUNK_RECORD, 8).is_some() {
++                let k = column(table, GROUP_CHUNK_RECORD, 8, "chunk-record")?;
++                let (u1, words) = author(&ChunkTable {
++                    mode: ROW20_CHUNK_MODE,
++                    chunks,
++                })?;
++                table.set_chunks(e, k, u1, &words);
++            }
+             (c, row.to_vec(), stored)
+         }
+     };
+diff --git a/crates/io/or-io/src/container/rpf/gta6_container_write.rs b/crates/io/or-io/src/container/rpf/gta6_container_write.rs
+index c7d89f92..7120919b 100644
+--- a/crates/io/or-io/src/container/rpf/gta6_container_write.rs
++++ b/crates/io/or-io/src/container/rpf/gta6_container_write.rs
+@@ -620,6 +620,32 @@ fn rename(table: &mut Table, e: usize, name: &str) -> Result<()> {
+     if name.is_empty() {
+         return Err(bad("an entry cannot be renamed to an empty name"));
+     }
++    // VI-VehicleMods test hook: "@zerohash" keeps every name and writes only this entry's 0xb6f5
++    // content hash as zero, a one-cell table change that no lookup by hash can notice.
++    if name == "@zerohash" {
++        table.zero_hash(e);
++        return Ok(());
++    }
++    // VI-VehicleMods: "@copyrow:<0xHASH>" makes this entry share the dependency-list and 0xd07a rows
++    // of the entry named by that 64-bit hash (a model moved into a renamed row needs its original's).
++    if let Some(src) = name.strip_prefix("@copyrow:") {
++        let want = u64::from_str_radix(src.trim_start_matches("0x"), 16)
++            .map_err(|_| bad(format!("{src:?} is no hex hash")))?;
++        let c64 = table
++            .col(GROUP_NAME64, 8)
++            .ok_or_else(|| bad("the archive has no name64 column"))?;
++        let s = (0..table.index.len())
++            .find(|&o| table.cell(o, c64) == Some(&want.to_le_bytes()[..]))
++            .ok_or_else(|| bad(format!("no entry has the hash {want:#x}")))?;
++        for (hash, width) in [(super::gta6_dependencies::GROUP_DEPENDENCIES, 8usize), (table::HEAP_D07A, 8usize)] {
++            if let Some(c) = table.col(hash, width) {
++                table.index[e][c] = table.index[s][c];
++                table.relaid = true;
++            }
++        }
++        table.gc();
++        return Ok(());
++    }
+     let c64 = table
+         .col(GROUP_NAME64, 8)
+         .ok_or_else(|| bad("the archive has no name64 column"))?;
+@@ -759,12 +785,15 @@ fn replace_resource<R: Read + Seek>(
+     if unchanged {
+         return Ok(());
+     }
+-    let k = column(table, GROUP_CHUNK_RECORD, 8, "chunk-record")?;
+-    let (u1, words) = author(&ChunkTable {
+-        mode: if mode4 { MODE4 } else { ROW20_CHUNK_MODE },
+-        chunks,
+-    })?;
+-    table.set_chunks(e, k, u1, &words);
++    // VI-VehicleMods: an archive with no chunk-record column stores its rows raw (see headerless).
++    if table.col(GROUP_CHUNK_RECORD, 8).is_some() {
++        let k = column(table, GROUP_CHUNK_RECORD, 8, "chunk-record")?;
++        let (u1, words) = author(&ChunkTable {
++            mode: if mode4 { MODE4 } else { ROW20_CHUNK_MODE },
++            chunks,
++        })?;
++        table.set_chunks(e, k, u1, &words);
++    }
+     let len = stored.len() as u64;
+     table.set_body(
+         e,
+@@ -785,6 +814,27 @@ fn headerless(type_code: u32, loose: &[u8]) -> Result<([u8; 20], Vec<u8>, Vec<Ch
+         let (find, read) = read_rpf9_body(Cursor::new(bytes), at, u64::MAX).ok()?;
+         Rpf9Sections::of(&find, &read)
+     };
++    // VI-VehicleMods: a "VIMODSEC" file (magic, u64 virtual length, u64 physical length, then the
++    // two sections as a raw export writes them) gives the sections directly.
++    let raw_pair = (loose.len() >= 24 && &loose[..8] == b"VIMODSEC").then(|| {
++        let v = le::read_u64(&loose[8..]) as usize;
++        let p = le::read_u64(&loose[16..]) as usize;
++        (loose[24..24 + v].to_vec(), loose[24 + v..24 + v + p].to_vec())
++    });
++    if let Some((mut virtual_section, mut physical)) = raw_pair {
++        // Stored raw, as the vehicle archives keep their fragments (no chunk-record column): the
++        // zero slot, the virtual section, the physical one, each padded to 16; chunks uncompressed.
++        virtual_section.resize(virtual_section.len().next_multiple_of(16), 0);
++        physical.resize(physical.len().next_multiple_of(16), 0);
++        let (v, p) = (virtual_section.len() as u32, physical.len() as u32);
++        let chunks: Vec<Chunk> = gta6_form_h::chunk_sizes(v, p, STREAM_CAP)
++            .into_iter()
++            .map(|n| Chunk { inflated: n, stored: n, zlib: false })
++            .collect();
++        let row = gta6_form_h::row(type_code, v, p, &chunks)?;
++        let stored = gta6_form_h::stored_body(&[&virtual_section, &physical]);
++        return Ok((row, stored, chunks));
++    }
+     let sections = sections_at(loose, 0)
+         .ok_or_else(|| bad("the loose file does not read as a resource from its start"))?;
+     let written =
+@@ -807,6 +857,19 @@ fn headerless(type_code: u32, loose: &[u8]) -> Result<([u8; 20], Vec<u8>, Vec<Ch
+     Ok((row, stored, written.chunks))
+ }
+ 
++/// VI-VehicleMods: each entry's cell and heap slice in the column of `hash` and `width` (None where
++/// the entry has no row there), for comparing rows between entries.
++pub fn column_cells(toc: &Rpf9Toc, hash: u64, width: usize) -> Result<Vec<Option<(Vec<u8>, Vec<u8>)>>> {
++    let table = Table::from_toc(toc)?;
++    let Some(c) = table.col(hash, width) else { return Ok(Vec::new()) };
++    Ok((0..table.index.len())
++        .map(|e| table.row_of(e, c).map(|r| {
++            let row = &table.columns[c].rows[r];
++            (row.cell.clone(), row.slice.clone())
++        }))
++        .collect())
++}
++
+ /// Whether laying `toc` out anew reproduces it byte for byte, as an edit adding a row needs.
+ pub fn relays_identically(toc: &Rpf9Toc) -> Result<bool> {
+     Ok(Table::from_toc(toc)?.faithful)
+@@ -863,6 +926,11 @@ fn stored_chunked_in(body: &[u8], mode: u8) -> Result<(Vec<u8>, u32, Vec<u64>)>
+ 
+ /// A clear body is read by what it holds, so one the reader does not recognise could not be read.
+ fn check_reads_back(stored: &[u8], body: &[u8]) -> Result<()> {
++    // VI-VehicleMods: VIMOD_STORE_AS_IS=1 stores a body the reader does not recognise (a SPIN
++    // metadata body from `rpf9 import`, the form a patch in place writes) without this check.
++    if std::env::var_os("VIMOD_STORE_AS_IS").is_some() {
++        return Ok(());
++    }
+     let read = read_rpf9_body(Cursor::new(stored), 0, body.len() as u64);
+     if read.ok().map(|(_, bytes)| bytes).as_deref() != Some(body) {
+         return Err(bad(
+diff --git a/crates/tools/or-cli/src/rpf9.rs b/crates/tools/or-cli/src/rpf9.rs
+index 358b151f..d9eafbd8 100644
+--- a/crates/tools/or-cli/src/rpf9.rs
++++ b/crates/tools/or-cli/src/rpf9.rs
+@@ -308,6 +308,27 @@ fn cmd_list(
+ 
+     if show.json {
+         let mut value = entries_json(&mount.archive.entries);
++        // VI-VehicleMods: each headerless entry's decoded 20-byte row (w0 virtual, w4 flags/physical).
++        let d07a = or_io::container::rpf::gta6_container_write::column_cells(&mount.archive.toc, 0xD07A_10F0_4686_160D, 8).unwrap_or_default();
++        let deps = or_io::container::rpf::gta6_container_write::column_cells(&mount.archive.toc, 0x97C2_7D97_4803_FFEC, 8).unwrap_or_default();
++        if let serde_json::Value::Array(items) = &mut value {
++            for (i, item) in items.iter_mut().enumerate() {
++                if let Some(Some((cell, slice))) = d07a.get(i) {
++                    item["d07a_cell"] = serde_json::json!(cell.iter().map(|b| format!("{b:02x}")).collect::<String>());
++                    item["d07a"] = serde_json::json!(slice.iter().map(|b| format!("{b:02x}")).collect::<String>());
++                }
++                if let Some(Some((cell, slice))) = deps.get(i) {
++                    item["deps_cell"] = serde_json::json!(cell.iter().map(|b| format!("{b:02x}")).collect::<String>());
++                    item["deps"] = serde_json::json!(slice.iter().map(|b| format!("{b:02x}")).collect::<String>());
++                }
++                if let Some(row) = mount.archive.entry_extra(i).and_then(|x| x.nested) {
++                    item["w0"] = serde_json::json!(row.virtual_size);
++                    item["w4"] = serde_json::json!(row.flags);
++                    item["pages"] = serde_json::json!(row.stored_pages);
++                    item["type"] = serde_json::json!(row.resource_type);
++                }
++            }
++        }
+         let kinds = entry_kinds(&mount.archive);
+         for (row, kind) in value.as_array_mut().into_iter().flatten().zip(&kinds) {
+             row["kind"] = serde_json::json!(kind);
+diff --git a/crates/tools/or-cli/src/rpf9_import.rs b/crates/tools/or-cli/src/rpf9_import.rs
+index f2b8c0f3..a074b732 100644
+--- a/crates/tools/or-cli/src/rpf9_import.rs
++++ b/crates/tools/or-cli/src/rpf9_import.rs
+@@ -609,7 +609,16 @@ impl Compare<'_> {
+         if differ.is_empty() {
+             return Ok(None);
+         }
+-        self.new_body(&fresh, &differ).map(Some)
++        let made = self.new_body(&fresh, &differ)?;
++        // VI-VehicleMods: VIMOD_DUMP_BODIES=<dir> saves each new body (as the row would store it) to
++        // <dir>/<row file name>.body, for `rpf9 replace` when it does not fit in place.
++        if let Some(dir) = std::env::var_os("VIMOD_DUMP_BODIES") {
++            let name = rel_of(&self.row.path).replace(['/', '\\'], "_");
++            let at = std::path::Path::new(&dir).join(format!("{name}.body"));
++            let _ = fs::create_dir_all(&dir);
++            fs::write(&at, &made.0).map_err(|e| format!("{}: {e}", at.display()))?;
++        }
++        Ok(Some(made))
+     }
+ 
+     /// The row's body made again from its files `differ`, the export today writing `fresh`.

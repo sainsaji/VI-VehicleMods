@@ -1,5 +1,5 @@
 {
-  "name": "Coquette (research: hatch on its bone)",
+  "name": "Coquette (test: interior colour swatch)",
   "about": "TEST ONLY: coquette_hatch with the interior (2.2) in strips of material indices along x, left to right: 6,40,42,43,44,45,46,47,49,50,52,55,57,173,180,184,186,193,204,205",
   "game": {
     "title_id": "PPSA38500",
@@ -215,5 +215,6 @@
       256
     ],
     "about": "The Coquette's emblem sheet (slot 1.3 texture_slot_0). The build pastes the car's badge atlas into its left half (ownuv 0.5,1,0,0)."
-  }
+  },
+  "research": true
 }

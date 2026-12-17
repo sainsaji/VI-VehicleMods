@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """Import a GTA V add-on car into GTA VI on PS5, in place of a donor car's body.
 
-  python tools/import/import_car.py setup   [--donor tulip]
+  python tools/import/import_car.py setup   [--donor coquette_hatch]
       Once per console: upload bin/libSceAmpr.sprx as ShadowMount+'s fakelib and build ampr_emu's
       file index (game running, see docs/importing-cars.md).
-  python tools/import/import_car.py fetch   [--donor tulip]
+  python tools/import/import_car.py fetch   [--donor coquette_hatch]
       Download the donor car's archive from the console (game running, see docs/importing-cars.md).
-  python tools/import/import_car.py build   <dlc.rpf | folder | car_hi.yft> [--name NAME] [--donor tulip]
+  python tools/import/import_car.py build   <dlc.rpf | folder | car_hi.yft> [--name NAME] [--donor coquette_hatch]
                                             [--breakable-glass] [--keep-seats] [--no-mid]
       Make the patched archive: game/custom/<name>/out/<archive>. The car goes into the donor's hi
       model (to 15 m) and its mid model (15 to 30 m); the low model past 30 m stays the donor's.
-  python tools/import/import_car.py install <name> [--donor tulip]
+  python tools/import/import_car.py install <name> [--donor coquette_hatch]
       Upload the patched archive as a ShadowMount+ backport and make sure ampr_emu's index lists it.
-  python tools/import/import_car.py restore [--donor tulip]
+  python tools/import/import_car.py restore [--donor coquette_hatch]
       Remove the backport again, so the game uses its own car.
 
 Run from anywhere; paths are taken relative to the repo. Needs bin/openrage-cli (see
@@ -43,7 +43,7 @@ EXE = ROOT / "game" / "eboot.self.bin"
 # What this PC last installed, per archive: {archive: {"car": name, "donor": profile}}
 INSTALLED = ROOT / "game" / "custom" / ".installed.json"
 OPTIONS = {}  # build options from the command line (main)
-DEFAULT_DONOR = os.environ.get("VIMOD_DONOR", "tulip")
+DEFAULT_DONOR = os.environ.get("VIMOD_DONOR", "coquette_hatch")
 PROFILE_NAME = DEFAULT_DONOR
 
 
@@ -443,6 +443,7 @@ def write_mid(prof, work, export, frm, budgets, transplant, cut, key="transplant
     else:
         shutil.rmtree(groups, ignore_errors=True)
         cut(groups, mid.get("budgets") or mid_budgets(hi_dir, mid_dir, budgets, hi_transplant, transplant))
+    fit_parts(prof, groups)
     step("writing the mid model")
     # a slot the mid model lacks (the Tulip 2's mid has two fewer in model 2) cannot be emptied
     have = slot_sizes(mid_dir)
@@ -490,6 +491,7 @@ def build_model(prof, src, map_path, name):
         run([blender_exe(), "-b", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1", "--python",
              TOOLS / "import" / "model_car_groups.py", "--", src, map_path, groups,
              *[f"{k}={v}" for k, v in prof["model_budgets"].items()]], env=env)
+    fit_parts(prof, groups)
 
     step("writing the new geometry into the donor model")
     frm = work / "from"
@@ -537,17 +539,34 @@ def build_model(prof, src, map_path, name):
     print(f"\ndone: {rel(result)}\nnext: python tools/import/import_car.py install {name}")
 
 
+def fit_parts(prof, groups):
+    """Profile "fit_bonnet": trim the cut bonnet and boot to the donor's cell lattices and move the bonnet's
+    inner faces to the trim slot (fit_parts.py; idempotent, so it also runs on reused groups)."""
+    if not prof.get("fit_bonnet"):
+        return
+    step(f"fitting the bonnet to the donor's cells ({rel(groups)})")
+    donor_raw = ROOT / "game" / "donor" / Path(prof["archive"]["name"]).stem / f"raw_{prof['fragment']}"
+    if not list(donor_raw.glob("**/*.virtual")):
+        arc, _ = donor_paths(prof)
+        raw_export(arc, prof["fragment"], donor_raw)
+    run([sys.executable, TOOLS / "import" / "fit_parts.py", groups, donor_raw])
+
+
 def offline_checks(work, result):
     """The checks a build must pass before it goes to the console: opening parts on one bone and no
-    edge over 0.8 m (open_parts_check), and the archive's triangles equal to the groups'
-    (tri_check). The verdict goes next to the archive; `install` refuses a build without PASS."""
+    edge over 0.8 m (open_parts_check), the archive's triangles equal to the groups' (tri_check), and
+    every vertex of a cell-owning part within 2 cm of its part's stock lattice (lattice_check). The verdict goes next to the archive; `install` refuses a build without PASS."""
     step("offline checks")
     verdict = result.parent / "checks.txt"
     verdict.unlink(missing_ok=True)
     prof_path = ROOT / "tools" / "import" / "profiles" / f"{PROFILE_NAME}.json"
+    prof = json.loads(prof_path.read_text())
+    frag_dir = next((work / "raw").glob(f"**/{prof['fragment']}.fragment"))
+    donor_raw = ROOT / "game" / "donor" / Path(prof["archive"]["name"]).stem / f"raw_{prof['fragment']}"
     lines, ok = [], True
     for cmd in ([sys.executable, TOOLS / "research" / "open_parts_check.py", work / "raw", work / "open.obj"],
-                [sys.executable, TOOLS / "research" / "tri_check.py", work / "raw", work / "groups", prof_path]):
+                [sys.executable, TOOLS / "research" / "tri_check.py", work / "raw", work / "groups", prof_path],
+                [sys.executable, TOOLS / "research" / "lattice_check.py", frag_dir, donor_raw]):
         r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True)
         out = (r.stdout + r.stderr).strip().splitlines()
         lines += out
@@ -708,7 +727,7 @@ def main():
     p.add_argument("--name", help="build: which car, when the add-on holds more than one")
     p.add_argument("--profile", "--donor", dest="profile",
                    help="donor car profile in tools/import/profiles/ (install: the one the car was "
-                        f"built for; else VIMOD_DONOR or tulip, now {DEFAULT_DONOR})")
+                        f"built for; else VIMOD_DONOR or coquette_hatch, now {DEFAULT_DONOR})")
     p.add_argument("--breakable-glass", action="store_true",
                    help="build: leave the new glass on the window bones (breaks and rolls down, but the game "
                         "drew cracked-glass sheets off the car)")

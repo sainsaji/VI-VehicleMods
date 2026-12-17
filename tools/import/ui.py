@@ -42,6 +42,7 @@ PAYLOADS = {
     "carlab": (ROOT / "payload" / "VehicleMods_Menu.elf", "VI Vehicle Mods menu", 15),
     "closefix": (ROOT / "payload" / "closefix" / "closefix.elf", "Close game fix", 15),
     "firstperson": (ROOT / "payload" / "firstperson" / "firstperson.elf", "First person (R3 + Right)", 15),
+    "sigoff": (ROOT / "payload" / "sigoff" / "sigoff.elf", "Archive signature check off", 5),
 }
 
 
@@ -50,6 +51,9 @@ def donors():
     out = []
     for f in sorted(PROFILES.glob("*.json")):
         d = json.loads(f.read_text())
+        # research and test profiles stay usable from the command line, but are not offered here
+        if d.get("research") and f.stem != ic.DEFAULT_DONOR and not os.environ.get("VIMOD_SHOW_RESEARCH"):
+            continue
         out.append({"id": f.stem, "name": d.get("name", f.stem), "archive": d["archive"]["name"]})
     return out
 
@@ -448,7 +452,7 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "payload" and data.get("payload") in PAYLOADS:
                 f, what, wait = PAYLOADS[data["payload"]]
                 if not f.is_file():
-                    return self._json({"ok": False, "error": f"{f.relative_to(ROOT).as_posix()} is not built"}, 400)
+                    return self._json({"ok": False, "error": f"{f.relative_to(ROOT).as_posix()} is not built: see the README, \"Build the tools\""}, 400)
                 if not JOB.start(f"Send {what}", ["send", str(f), "--wait", str(wait)], donor, script=PS5):
                     return self._json({"ok": False, "error": "another step is still running"}, 409)
                 return self._json({"ok": True})

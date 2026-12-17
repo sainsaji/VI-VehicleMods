@@ -1,5 +1,5 @@
 {
-  "name": "Coquette (research: hatch on its bone)",
+  "name": "Coquette (Invetero)",
   "about": "Donor car: the Invetero Coquette (`coquette_hi`), a two-door sports car about the size of a BMW i8. Spawn `Coquette` (Vice Mod Menu: Sports).",
   "game": {
     "title_id": "PPSA38500",
@@ -217,5 +217,6 @@
       256
     ],
     "about": "The Coquette's emblem sheet (slot 1.3 texture_slot_0). The build pastes the car's badge atlas into its left half (ownuv 0.5,1,0,0)."
-  }
+  },
+  "fit_bonnet": true
 }
