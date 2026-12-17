@@ -1,0 +1,118 @@
+From 2ad72f16d7eeb628e0c704659025339419654763 Mon Sep 17 00:00:00 2001
+From: "sain.saji" <noreply@example.com>
+Date: Thu, 17 Dec 2026 12:28:41 +0530
+Subject: [PATCH] VI Vehicle Mods menu: Switch view item presses R3 + Right for
+ the game
+
+---
+ include/cave_ipc.hpp |  2 +-
+ src/cave_stub.cpp    |  2 +-
+ src/menu_ui.cpp      | 37 ++++++++++++++++++++++++++++++++++++-
+ 3 files changed, 38 insertions(+), 3 deletions(-)
+
+diff --git a/include/cave_ipc.hpp b/include/cave_ipc.hpp
+index ac13657..5131ad8 100644
+--- a/include/cave_ipc.hpp
++++ b/include/cave_ipc.hpp
+@@ -82,7 +82,7 @@ struct alignas(16) SharedState {
+     volatile uint32_t padButtons;
+     volatile uint32_t padBlockMask;
+     volatile int32_t  primaryPadHandle;
+-    volatile uint32_t _padAlign;
++    volatile uint32_t padInjectMask; // VI-VehicleMods: buttons the menu presses for the game (was padding)
+     volatile uint64_t tickCount;
+     volatile int32_t  videoHandle;
+     volatile uint32_t submitFlipSeen;
+diff --git a/src/cave_stub.cpp b/src/cave_stub.cpp
+index bf4e51c..7e58fb7 100644
+--- a/src/cave_stub.cpp
++++ b/src/cave_stub.cpp
+@@ -579,7 +579,7 @@ int32_t PadReadStateHook(int32_t handle, uint32_t *padData) {
+         if ((buttons & 0x0006u) == 0x0006u) {
+           mask |= 0x0006u;
+         }
+-        padData[0] = buttons & ~mask;
++        padData[0] = (buttons & ~mask) | s->padInjectMask;
+       }
+     }
+     s->tickCount = s->tickCount + 1;
+diff --git a/src/menu_ui.cpp b/src/menu_ui.cpp
+index 4f09ec7..5e9f87b 100644
+--- a/src/menu_ui.cpp
++++ b/src/menu_ui.cpp
+@@ -284,6 +284,32 @@ bool g_gameFreeze = false;
+ bool g_firstPerson = true;
+ bool g_closeFix = true;
+ bool g_weatherFix = true;
++int g_injectTicks = 0; // menu ticks left with R3 + Right pressed for the game
++
++void SetPadInject(uint32_t mask) {
++  const auto &target = Injector::GetTarget();
++  if (Injector::IsReady() && target.sharedAddr) {
++    Injector::WriteValue<uint32_t>(
++        target.sharedAddr + offsetof(CaveIpc::SharedState, padInjectMask), mask);
++  }
++}
++
++// VI-Patch's first-person code switches the view on a fresh R3 + D-pad Right
++// press; the menu presses them for the game for about 130 ms.
++void SwitchView() {
++  if (!Cheats::GetStatus().patchFirstPerson) {
++    Cheats::SetPatchFirstPerson(true);
++  }
++  SetPadInject(Ps5Types::PAD_R3 | Ps5Types::PAD_RIGHT);
++  g_injectTicks = 8;
++  klog_printf("VIVM: switch view\n");
++}
++
++void TickInject() {
++  if (g_injectTicks > 0 && --g_injectTicks == 0) {
++    SetPadInject(0);
++  }
++}
+ 
+ void GamePage() {
+   const auto &st = Cheats::GetStatus();
+@@ -323,8 +349,11 @@ void GamePage() {
+     }
+     klog_printf("VIVM: fps mode %d\n", g_fpsMode);
+   }
++  if (Action("Switch view (1st / 3rd)")) {
++    SwitchView();
++  }
+   g_firstPerson = st.patchFirstPerson;
+-  if (Toggle("First person (R3 + Right)", &g_firstPerson)) {
++  if (Toggle("First person patch", &g_firstPerson)) {
+     Cheats::SetPatchFirstPerson(g_firstPerson);
+     klog_printf("VIVM: first person %d\n", g_firstPerson);
+   }
+@@ -347,6 +376,9 @@ void AboutPage() {
+ 
+ // VI-VehicleMods: spawner, Car Lab, game settings.
+ void RootPage() {
++  if (Action("Switch view (1st / 3rd)")) {
++    SwitchView();
++  }
+   Submenu("Vehicle Spawner", VehicleSpawnerPage);
+   Submenu("Car Lab", CarLab::Page);
+   Submenu("Game", GamePage);
+@@ -522,6 +554,8 @@ void PublishSnapshot() {
+ } // namespace
+ 
+ void Init() {
++  SetPadInject(0);
++  g_injectTicks = 0;
+   g_depth = 0;
+   g_open = false;
+   g_held = 0;
+@@ -537,6 +571,7 @@ void Init() {
+ }
+ 
+ void Tick(uint32_t liveButtons) {
++  TickInject();
+   UpdateInput(liveButtons);
+ 
+   const uint64_t now = NowMs();
+-- 
+2.52.0.windows.1
+

@@ -43,6 +43,8 @@ This opens a page at http://127.0.0.1:8765 (only this computer can reach it) wit
   You can search the log, show only the errors, copy it, or save it as a text file to attach to a bug report;
 - **Recordings**: the game's latest video recordings on the console, each with a button that copies
   it to `Videos/GTA6 mods` in your home folder (`tools/console/pull_recording.py`);
+- **Payloads**: send our menu (spawner and Car Lab, `payload/VehicleMods_Menu.elf`, built from
+  `tools/patches/vice-mod-menu/`; not next to VI-Patch) or the close game fix to the running game;
 - **Recent steps**: the last 20 steps, whether each one worked, and how long it took;
 - an optional desktop notification when a step finishes while the tab is in the background.
 

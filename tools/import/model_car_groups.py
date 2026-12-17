@@ -293,6 +293,35 @@ if donor_gltf:
 # ---- thin each part on its own ------------------------------------------------------------------------
 
 
+# Interior and door-card groups: loose pieces smaller than this (bounding-box diagonal, m) are dropped
+# before thinning (screws, clips, tiny buttons), so the budget goes to what shows.
+MIN_PIECE = float(os.environ.get("VIMOD_MIN_PIECE", "0.02"))
+PRUNED = {}
+
+
+def drop_small_pieces(bm, name):
+    seen, small = set(), []
+    for f0 in bm.faces:
+        if f0.index in seen:
+            continue
+        island, stack = [], [f0]
+        seen.add(f0.index)
+        while stack:
+            f = stack.pop()
+            island.append(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g.index not in seen:
+                        seen.add(g.index)
+                        stack.append(g)
+        co = np.array([v.co for f in island for v in f.verts])
+        if np.linalg.norm(co.max(0) - co.min(0)) < MIN_PIECE:
+            small += island
+    if small:
+        bmesh.ops.delete(bm, geom=small, context="FACES")
+        PRUNED[name] = len(small)
+
+
 def part_mesh(ts, name):
     bm = bmesh.new()
     for t in np.concatenate(ts):
@@ -302,10 +331,14 @@ def part_mesh(ts, name):
         except ValueError:
             pass
     bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)   # weld inside this part only
+    if MIN_PIECE > 0 and name.startswith(("int_", "trimdoor")):
+        bm.faces.ensure_lookup_table()
+        bm.faces.index_update()
+        drop_small_pieces(bm, name)
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()
-    me.set_sharp_from_angle(angle=math.radians(35.0))
+    me.set_sharp_from_angle(angle=sharp_angle(name))
     for poly in me.polygons:
         poly.use_smooth = True
     ob = bpy.data.objects.new(name, me)
@@ -313,10 +346,20 @@ def part_mesh(ts, name):
     return ob
 
 
+# Hard-edge angle: a vertex is split on a sharper edge. Interior parts use a wider angle: fewer split
+# vertices, so more triangles fit the slot's vertex count (interior slots ran out of vertices first).
+SHARP_DEG = 35.0
+SHARP_DEG_INTERIOR = float(os.environ.get("VIMOD_SHARP_INTERIOR", "60"))
+
+
+def sharp_angle(name):
+    return math.radians(SHARP_DEG_INTERIOR if name.startswith("int_") else SHARP_DEG)
+
+
 def corners(ob):
     ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
     me = ev.to_mesh()
-    me.set_sharp_from_angle(angle=math.radians(35.0))
+    me.set_sharp_from_angle(angle=sharp_angle(ob.name))
     me.calc_loop_triangles()
     cn = me.corner_normals
     key_index, pos, nrm, out = {}, [], [], []
@@ -394,12 +437,13 @@ for grp, (vb, tb) in budgets.items():
     nv = sum(len(f[0]) for f in full.values())
     nt = sum(len(f[2]) for f in full.values())
     # each part gets the share of the budget its size asks for; small parts are left whole when they can be
-    k = min(1.0, 0.98 * vb / nv, 0.98 * tb / nt)  # 2% left for splitting wide triangles
+    # vertex and triangle shares apart: one shared factor held whichever count had room back to the other
+    kv, kt = min(1.0, 0.98 * vb / nv), min(1.0, 0.98 * tb / nt)  # 2% left for splitting wide triangles
     P_, N_, I_, T_ = [], [], [], []
     at = 0
     for ti, t in enumerate(tags):
         fv, ft = len(full[t][0]), len(full[t][2])
-        pos, nrm, idx, ratio = thin(obs[t], max(3, int(fv * k)), max(1, int(ft * k)))
+        pos, nrm, idx, ratio = thin(obs[t], max(3, int(fv * kv)), max(1, int(ft * kt)))
         bad = slivers(pos, idx)
         idx = idx[~bad]
         n_before = len(idx)
@@ -419,6 +463,8 @@ for grp, (vb, tb) in budgets.items():
              uv=np.zeros((len(pos), 2), np.float32), idx=idx.astype(np.uint32), tag=tag.astype(np.uint8), tags=np.array(tags))
     print(f"group {grp}: {nt} -> {len(idx)} tris, {nv} -> {len(pos)} verts (budget {vb}:{tb})")
 print("\n".join(report))
+if PRUNED:
+    print(f"small pieces dropped (< {MIN_PIECE * 100:.0f} cm):", PRUNED)
 
 # ---- badges: their own group, own UVs, roundels first ----------------------------------------------
 if BADGE and "badge" in budgets:

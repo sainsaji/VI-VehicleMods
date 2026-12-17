@@ -29,6 +29,8 @@ import platform
 import re
 import shutil
 import subprocess
+
+import numpy as np
 import sys
 from pathlib import Path
 
@@ -434,10 +436,13 @@ def write_mid(prof, work, export, frm, budgets, transplant, cut, key="transplant
         return
     step("cutting the car again, thinner, for the mid model (Blender)")
     groups = work / "groups_mid"
-    shutil.rmtree(groups, ignore_errors=True)
     if mid.get(key):
         transplant = mid[key]
-    cut(groups, mid.get("budgets") or mid_budgets(hi_dir, mid_dir, budgets, hi_transplant, transplant))
+    if OPTIONS.get("reuse_groups") and any(groups.glob("*.npz")):
+        print(f"reusing the cut parts in {rel(groups)} (--reuse-groups)")
+    else:
+        shutil.rmtree(groups, ignore_errors=True)
+        cut(groups, mid.get("budgets") or mid_budgets(hi_dir, mid_dir, budgets, hi_transplant, transplant))
     step("writing the mid model")
     # a slot the mid model lacks (the Tulip 2's mid has two fewer in model 2) cannot be emptied
     have = slot_sizes(mid_dir)
@@ -470,16 +475,21 @@ def build_model(prof, src, map_path, name):
 
     step("cutting the model into the donor's parts and slots (Blender)")
     groups = work / "groups"
-    shutil.rmtree(groups, ignore_errors=True)
+    reuse = bool(OPTIONS.get("reuse_groups")) and (groups / "hinges.json").exists()
+    if not reuse:
+        shutil.rmtree(groups, ignore_errors=True)
     env = dict(os.environ, VIMOD_TULIP_GLTF=str(tulip_dir / f"{frag}.gltf"))
     alias = prof.get("model_bone_alias", prof.get("bone_alias"))
     if alias:
         env["VIMOD_BONE_ALIAS"] = ",".join(f"{k}={v}" for k, v in alias.items())
     if prof.get("axles"):
         env["VIMOD_DONOR_AXLES"] = ",".join(str(v) for v in prof["axles"][:3])
-    run([blender_exe(), "-b", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1", "--python",
-         TOOLS / "import" / "model_car_groups.py", "--", src, map_path, groups,
-         *[f"{k}={v}" for k, v in prof["model_budgets"].items()]], env=env)
+    if reuse:
+        print(f"reusing the cut parts in {rel(groups)} (--reuse-groups)")
+    else:
+        run([blender_exe(), "-b", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1", "--python",
+             TOOLS / "import" / "model_car_groups.py", "--", src, map_path, groups,
+             *[f"{k}={v}" for k, v in prof["model_budgets"].items()]], env=env)
 
     step("writing the new geometry into the donor model")
     frm = work / "from"
@@ -497,6 +507,8 @@ def build_model(prof, src, map_path, name):
         step("removing the donor's mod-shop parts")
         run([sys.executable, TOOLS / "import" / "blank_parts.py", export / arc_name, frm / arc_name,
              bp["regex"], "--except", ",".join(bp.get("except", []))])
+
+    move_coronas(prof, work, groups, frm)
 
     step("patching the archive")
     out = work / "out" / PROFILE_NAME
@@ -519,7 +531,55 @@ def build_model(prof, src, map_path, name):
         run([sys.executable, TOOLS / "import" / "move_hinges.py", result, row_start(result, frag),
              work / "raw", *moves])
         raw_export(result, frag, work / "raw")
+    else:
+        raw_export(result, frag, work / "raw")
+    offline_checks(work, result)
     print(f"\ndone: {rel(result)}\nnext: python tools/import/import_car.py install {name}")
+
+
+def offline_checks(work, result):
+    """The checks a build must pass before it goes to the console: opening parts on one bone and no
+    edge over 0.8 m (open_parts_check), and the archive's triangles equal to the groups'
+    (tri_check). The verdict goes next to the archive; `install` refuses a build without PASS."""
+    step("offline checks")
+    verdict = result.parent / "checks.txt"
+    verdict.unlink(missing_ok=True)
+    prof_path = ROOT / "tools" / "import" / "profiles" / f"{PROFILE_NAME}.json"
+    lines, ok = [], True
+    for cmd in ([sys.executable, TOOLS / "research" / "open_parts_check.py", work / "raw", work / "open.obj"],
+                [sys.executable, TOOLS / "research" / "tri_check.py", work / "raw", work / "groups", prof_path]):
+        r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True)
+        out = (r.stdout + r.stderr).strip().splitlines()
+        lines += out
+        print("\n".join(x for x in out if not x.startswith("ok ")))
+        ok &= r.returncode == 0
+    verdict.write_text(("PASS" if ok else "FAIL") + "\n" + "\n".join(lines) + "\n")
+    if not ok:
+        sys.exit(f"offline checks FAILED ({rel(verdict)}): not installing this build")
+
+
+def move_coronas(prof, work, groups, frm):
+    """The donor's lamp glow points and registry box moved to the new body (tools/import/coronas.py):
+    the archive's registry resource, exported once as XML, edited into the import's folder."""
+    lamps = groups / "lamps.npz"
+    if not lamps.exists() or prof.get("keep_coronas"):
+        return
+    arc, _ = donor_paths(prof)
+    reg_dir = ROOT / "game" / "donor" / Path(prof["archive"]["name"]).stem / "registry"
+    if not list(reg_dir.glob("**/*.resource.xml")):
+        step("exporting the donor archive's registry once")
+        openrage("rpf9", "export", rel(arc), "--out", rel(reg_dir), "--kind", "resource", "--exe", rel(EXE),
+                 quiet=True)
+    xml = next(reg_dir.glob("**/*.resource.xml"))
+    stock_raw = ROOT / "game" / "donor" / Path(prof["archive"]["name"]).stem / f"raw_{prof['fragment']}"
+    if not list(stock_raw.glob("**/*.virtual")):
+        raw_export(arc, prof["fragment"], stock_raw)
+    pos = np.vstack([np.load(f)["pos"] for f in groups.glob("*.npz")])
+    lo, hi = pos.min(0), pos.max(0)
+    step("moving the lamp glow points and the registry box to the new body")
+    dest = frm / prof["archive"]["name"] / xml.name
+    run([sys.executable, TOOLS / "import" / "coronas.py", xml, prof["fragment"], stock_raw, lamps,
+         ",".join(f"{v:.4f}" for v in lo), ",".join(f"{v:.4f}" for v in hi), dest])
 
 
 def raw_export(archive, frag, dest):
@@ -567,6 +627,9 @@ def install(prof, name):
     arc = out_archive(name, PROFILE_NAME, prof)
     if not arc.exists():
         sys.exit(f"{rel(arc)} is missing: run `import_car.py build` first")
+    verdict = arc.parent / "checks.txt"
+    if verdict.exists() and not verdict.read_text().startswith("PASS"):
+        sys.exit(f"{rel(verdict)} says the build failed its offline checks: not uploading it")
     ensure_index(prof)
     step(f"uploading to {backport_path(prof)}")
     ps5.put(str(arc), backport_path(prof))
@@ -654,10 +717,13 @@ def main():
                    help="build (model): leave the donor's door and boot hinges where they are")
     p.add_argument("--keep-seats", action="store_true",
                    help="build: keep the donor's seat height even when the new roof is lower")
+    p.add_argument("--reuse-groups", action="store_true",
+                   help="build (model): keep the parts Blender cut last time, when only transplant rules, "
+                        "colours or glow points changed (minutes faster)")
     p.add_argument("--no-mid", action="store_true",
                    help="build: leave the donor's mid model (15-30 m) as it is instead of writing the car into it")
     a = p.parse_args()
-    OPTIONS.update(breakable_glass=a.breakable_glass, keep_seats=a.keep_seats, keep_hinges=a.keep_hinges,
+    OPTIONS.update(reuse_groups=a.reuse_groups, breakable_glass=a.breakable_glass, keep_seats=a.keep_seats, keep_hinges=a.keep_hinges,
                    no_mid=a.no_mid)
     if not a.profile and a.cmd == "install" and a.source:
         a.profile = donor_of(a.source)

@@ -1153,3 +1153,266 @@ Still nobody imports a new vehicle model on PS5 (or anywhere). New or changed si
   as on the add-on build. Installed 01:30. Why the hatch fans while the doors and bonnet do not is still open:
   the hatch is long (1.2 m) and mostly black glass, and the Coquette's lid opens far, but a rigid part would
   not fan; partial weights, the damage cells of the boot, and the boot's physics child are the suspects.
+
+## Damage cells are an exact lattice; the hatch spikes (2026-12-17, evening)
+
+**The cells are a trilinear lattice, recoverable from stock data.** `python tools/research/cell_fit.py
+game/research/raw/coquette` fits each cell's 8 corners by least squares from its vertices (position from
+channel 0, (u, v, w) = channel 33 lanes 1..3 / 65535). On the Coquette almost every cell fits to 0.01 mm
+(a few bonnet cells to 1–13 mm), so lanes 1..3 are exact trilinear coordinates. Corners are shared by
+neighbouring cells: the body is one deformed 4×6×3-node lattice (cells 0–29, x in thirds, y in fifths,
+z in halves), the boot a 4×4×2 lattice shaped to the lid (136–144), the bonnet 4×4 (120–135), bumpers
+57–62, wings 114–119. The door cells (151–156, doorcard included) have the same boxes as body cells 10, 11,
+16, 17, 22, 23: a second copy of that part of the body lattice. The corners are not stored as float
+triples anywhere in the fragment (searched), and root +0xA0 (`lattice`) is empty, so the lattice is either
+in `vehicle_damage_info` or rebuilt by the game; it can't be edited in the fragment yet.
+
+**Stock rule, without exception:** every vertex of a part that owns cells sits in that part's own cells
+(`tools/research/cell_owners.py <built raw> <stock raw>`): Coquette bonnet 3,971/3,971, boot 6,265/6,265,
+doors 5,397 and 5,309 of 5,397 and 5,309 (doorcard cells count as door cells). (An earlier count gave doors
+44% in body cells; that was `doorcard_*` read as body.)
+
+**Our build broke it on the bonnet and boot only** (`game/custom/i8hatch/`, the vecarz i8 with the hatch on
+`boot`, profile `coquette_hatch`): doors 100% own cells; bonnet 1,505 own, 1,493 in bumper, wing and body
+cells; boot 1,329 own, 920 in body cells 1–11. Their parameters are exact for the cell they're in
+(`transplant_groups` already writes true coordinates), so the cell choice is the difference.
+
+**What the game drew (screenshots 20261217_0127*, looked at again):** the opened bonnet is several flat
+black sheets at different angles (fanned pages), not one panel; the opened hatch is tall black spikes with
+their tips up over the rear. Doors open cleanly. So: part in its own cells → clean (doors), part partly in
+other cells → torn when it opens (bonnet, hatch). Together with the add-on build (body vertices in bonnet
+cells lifted with the bonnet), an opening part's cell carries that part's motion. Test A (Tulip door
+vertices put in body cell 16, door opened normally, frames re-checked) shows it isn't the whole story for
+doors; how the shader combines bone and cell is still **unknown**. The offline open check
+(`open_parts_check.py`, bones only) shows the hatch opening as one rigid panel, so the tearing is made by
+data the bone-only check ignores.
+
+Ruled out for the hatch: partial weights (boot slot is `u16x1`), leftover donor geometry on boot or strut
+bones (none), glass (the hatch has no glass in the glass slot; glass spans y −0.95..1.02 and sits in body
+cells), colour channels (constant on our trim, varied in stock, no link to motion), meshlet words (all
+0xFFFF, as on the clean doors). The +0x38 "bone bounds" are 256 collision primitives per bone (quaternion,
+offset, bound pointer), not cells; moving them with a hinge (as `move_hinges.py` does) is right.
+
+**Fix in the pipeline:** `fix_cells.py` second pass: every vertex on a part that owns cells in the stock
+donor (bonnet, boot, doors with doorcard, bumpers, wings, windows) goes into the own cell nearest to it,
+with its exact (u, v, w) by Newton inversion of the fitted lattice; a vertex more than 5 cm outside every
+cell of its part (the i8's bonnet is longer than the Coquette's: 710 vertices, up to 22 cm out) takes the
+stock bone form instead (own bone and position, rigid with the part). The first pass now also counts
+doorcard cells as door cells, which freed 2,534 more body vertices from door cells. `--no-own` turns the
+second pass off.
+
+Also found: `finish_car.py` runs `fix_cells.py` before `glass_to_body.py`, so glass is judged while still on
+its window bone and then moved to `bodyshell` with the window's cells. Harmless on this car (its glass
+landed in body cells), but on a donor whose rear window shares the boot's cells (the Coquette's
+`windscreen_r` is a child of `boot`) it would leave body glass in boot cells.
+
+## Car Lab menu page (2026-12-17)
+
+- Our own page in Vice Mod Menu: `tools/patches/vice-mod-menu/0001-Car-Lab-page-for-VI-VehicleMods.patch`
+  (apply on commit ae6d9e1, build with `make -o include/natives.hpp` in the payload container). Built ELF:
+  `payload/VehicleMods_Menu.elf`. First item of the root menu.
+- Spawn Coquette / Tulip / tulip2 (warp in, old car deleted); per part (driver, passenger, rear L/R, bonnet,
+  boot): open, open instantly, close, break off; open all, close all; repair, clean, put on ground, freeze;
+  lights normal/off/on, full beam, indicators; clock hour and frozen night.
+- Native handlers from scripthook-vi `natives_ps5.inc` (its PS5 table matches the menu's own, e.g.
+  PLAYER_PED_ID 0x06C7C1D0); argument order as in the scripthook trainer. Works on the player's current
+  or last vehicle. Each action writes a `CarLab:` line to klog. Not yet run in game.
+- Mod-shop and paint natives (SET_VEHICLE_MOD, SET_VEHICLE_COLOURS) are not named in the native table yet.
+
+## Clock payload (2026-12-17)
+
+- `payload/clock` writes the hour and minute of the game clock (eboot +0x0DCEC6D0, ints [4] and [5]; [0..3]
+  read 6 10 7 2019). `OUT=clock08 EXTRA=-DHOUR=8 sh payload/build.sh clock`. mdbg_copyin returns -1 on that
+  page; kernel_proc_copyin works. In game: 21:28 -> 08:00, held 2 s later. Not yet checked whether the
+  sky and light follow at once.
+
+## Bonnet: no bone form on a cell-owning part (2026-12-17, night)
+
+- In game (the user): with the own-cell build the hatch opens "kinda cleanly", the bonnet still does not.
+- Stock coquette_hi gives the bone form to lamps, glass, wheels, driveshafts, exhausts and skin bones, and
+  to **no** vertex of a part that owns cells (bonnet_mesh, boot, doors, bumpers, wings: 0). Its bone-form
+  lanes are the model position ×8192 + 32768 (0.1 mm). Our build had 698 bonnet_mesh vertices and 12 boot
+  vertices in bone form (those more than 5 cm past their part's lattice): the part with many is the one
+  still broken.
+- Fix (fix_cells.py): such vertices go into the nearest own cell with parameters clamped to 0..1;
+  `--bone-form-outside` keeps the old rule. Rebuilt i8hatch: bonnet 2,998 / boot 2,249 / doors 100% own
+  cells, no bone form on any of them; open_parts_check PASS. Installed. If ch0 gives the drawn position and
+  the cell only the damage offset (test A), clamping costs nothing at rest; if not, the bonnet's front edge
+  would be pulled in by up to 22 cm, which would show.
+
+## Interior detail: budgets, vertex/triangle shares, hard edges (2026-12-17, night)
+
+- The user: interiors look stretched and low poly. Cause: the cut thinned the i8 interior to 20–27% (int_a
+  36,010 -> 7,135 triangles) to fit budgets of 65% / 68% of each Coquette slot.
+- The limit is per geometry, not per row: int_b at twice the budget stopped `transplant_groups.py` with
+  "0.2 int_b: 8502 verts / 8994 tris > 7732 / 7680" (slot 0.2's own counts). Spare room in the glass or lens
+  slots cannot go to the interior. The Coquette's emptied slots are lamp cases (1.4) and a seat slot (0.6).
+- Changes: interior budgets 97% of their slots (both Coquette profiles; the row still fits in place, mid
+  too); `model_car_groups.py` gives vertices and triangles their own shares (one shared factor held back
+  whichever count had room), drops loose pieces under 2 cm in interior and door-card groups
+  (`VIMOD_MIN_PIECE`; 294 interior triangles), and splits interior normals at 60° instead of 35°
+  (`VIMOD_SHARP_INTERIOR`; 31k -> 25k corner vertices for int_a).
+- Result: int_a 7,135 -> 16,122 triangles, int_b 3,540 -> 7,153, int_c 665 -> 1,475; door cards 3,176 ->
+  4,071, lamps 1,402 -> 1,710. 155 rows fit in place; open_parts_check PASS; no bone form on opening
+  parts. Renders (old left, new right): scratchpad `int_compare.png`. Installed.
+
+## Donor survey: supercars (2026-12-17)
+
+- `vehicles_cars_super.rpf` (nested 0x8da1975e6486591f in levels_concat.rpf at 196,638,881,904, 92,142,992
+  bytes, sha256 5a5e6eee...) downloaded at the main menu in 8 MB pieces to `game/donors/super/`. 456
+  fragments, but only two cars: **furia** (`furia_hi` 0xeb5015bffbc30a47) and **tempesta** (`tempesta_hi`
+  0x0814dd16a74f787f); the rest are their parts. The menu's other supercars (Cheetah2, Zorrusso, Emerus,
+  Thrax, ...) live in other archives. Raw exports: `game/research/raw/furia`, `.../tempesta`.
+- Against the Coquette (i8: 4.59 m, wheelbase 2.79 m, 2 doors):
+
+  | car | length | wheelbase | all hi verts | interior verts | largest interior slots |
+  |---|---|---|---|---|---|
+  | coquette | 4.55 | 2.75 | 150,690 | 34,549 | 2.2 15,414; 0.2 7,732 |
+  | furia | 4.46 | 2.65 | 130,363 | 30,566 | 2.4 21,219; 0.5 9,191 |
+  | tempesta | 4.38 | 2.58 | 121,434 | 21,600 | 2.4 9,894; 2.5 5,259 |
+
+- Furia's interior slots hold ~30k vertices against the Coquette's ~23k (+30%), but its whole model is 13%
+  smaller (less room for the body), and its wheelbase would scale the i8 down by 5%. Tempesta is smaller in
+  every way. The Coquette stays the better donor; the lasting fix is letting a row grow.
+
+## A model grows past its donor: packing the physical section (2026-12-17, night)
+
+- The archive patch keeps every table byte-identical, so a row's sections must keep the sizes it states
+  (`raw_sections` in `rpf9_import.rs`). openrage moved a grown buffer to the physical section's end, which
+  grew the section and the row was "not taken back".
+- Measured (`phys_layout`): in stock coquette_hi the 72 buffers (physical pointer at +0x18, length in words
+  at +0x08) cover the whole 9,224,832-byte physical section but 172 bytes; our build left 4.07 MB (44%)
+  unheld, from emptied and shrunk slots (mid: 2.45 MB of 7.63). Words in the virtual section that look like
+  physical pointers but aim past the section's end are data (173 of them).
+- openrage patch (tools/patches/openrage/0004): `place` tries the best-fitting hole first; after all
+  writes, `pack_physical` merges the buffers into blocks, moves them down in order (start alignment kept up
+  to 256 bytes) with every pointer that aims into a block, and cuts the section back to the row's size.
+  `transplant_groups.py` no longer stops a slot at the donor's counts (65,536 vertices is the cap).
+- Coquette research profile: int_a/int_b/int_c at the source's full detail (35,768 / 13,281 / 2,327
+  triangles), door cards 21,050, trim_b 16,042. Packed: hi 7,565,088 of 9,224,832 bytes, mid 6,454,224
+  of 7,629,408. 155 rows fit; the export reads back; open_parts_check PASS; no bone form on opening
+  parts. Installed; not yet seen in game.
+
+- **In game (recordings 20261217_103632 and _103754, own-cell build with no bone form on the bonnet and
+  97% interior budgets):** the bonnet and the hatch both open as single panels, the doors too. The
+  own-cell rule is confirmed. Frames in `game/screenshots/yt/frames/`.
+
+## First-person payload (2026-12-17)
+
+- `payload/firstperson`: VI-Patch's first-person camera (group g2) on its own, with Vice Mod Menu's bytes:
+  156 bytes of code at eboot +0x08F692E0 (free padding; must read zero) and a 19-byte jump at
+  +0x04BBE045 (checked against stock). Sent to the running game: write rc=0. In game: R3 + D-pad Right.
+  Also a button in the import UI's Payloads card.
+
+## In game: the packed, grown model loads (2026-12-17, 11:05–11:09)
+
+- Screenshots `game/screenshots/coquette/20261217_110558_*.png` and `_110908_*.png` (converted from .jxr with
+  `tools/console/ps5_hdr_shot.py`), build with full-detail interior and packed physical sections:
+  - **The game loads a model whose slots grew past the donor's, packed into the same section size.** The
+    first-person view shows the full i8 dash, vents, screen, wheel buttons, shifter and seats.
+  - Faults seen: two long thin dark lines from roof to floor near the passenger door (stretched triangles);
+    the whole interior is one cream colour; the door card is near black.
+  - The bonnet opens as one panel. The menu on screen is the stock Vice Mod Menu (discord footer), not ours:
+    the import UI server was started before the menu ELF was renamed to `payload/VehicleMods_Menu.elf`.
+
+## Interior lines: not in the model (2026-12-17, midday)
+
+- The two/three thin dark lines in first person (`20261217_110908`, roof to seat, in front of the passenger
+  door; lighter over the dark door card, darker over the seat) are **not in any geometry we write**:
+  - groups (`game/custom/i8hatch/groups`): longest interior edge 0.60 m; every thin strip is small and
+    mirrored left/right (source trim). No connected piece is long and thin and upright.
+  - built raw, decoded twice (openrage glTF and `vehfmt`, which reads meshlets and quantised positions
+    itself): same triangles as the groups, longest edge 0.79 m (trim_a); mid model the same (its level 1 is
+    stock). Meshlet sizes (≤128/128), quantised lanes, cell numbers and bones (all interior on `interior`,
+    no weights) match stock's ranges.
+  - a Blender render of the build from the driver's head (`open_parts_check --closed` OBJ) matches the game
+    view and has no lines.
+  So neither the source, the thinning nor the packing makes them; they come from something drawn at run
+  time that our readers do not model. The source's `SeatBelt` object (858 triangles, in the interior) is
+  not near there. **Open.** Next: one console test that blanks one interior slot at a time.
+- New offline check `tools/research/tri_check.py <raw> <groups> <profile>`: every built triangle of each
+  `put` slot must be one of its group's (corners within 2 mm, matched per triangle), none missing, no edge
+  over 0.8 m; slivers (over 0.3 m long, under 2 mm wide) are reported next to the group's own count. The
+  current build passes (13 slots). `import_car.py build` (model route) now runs `open_parts_check` and
+  `tri_check` at the end and writes `out/<profile>/checks.txt`; `install` refuses a build whose verdict is
+  not PASS.
+
+## Interior colours: channel 24 lane 3 is a material index (2026-12-17)
+
+- Stock slots share shader instances by position: 0.0.2 (door cards, seats) and 0.2.2 (dash, wheel,
+  floor) both use instance 2 (`4AA38282`). Its textures in `ttdb_vehicles.ttpf` (#402, #550, #218, #644,
+  exported to `game/research/textures/`) are wear and dirt masks, not colour palettes; the rest are in the
+  loose packs.
+- **Channel 24 lane 3 (glTF COLOR_0.w × 255) picks the material per vertex.** Stock interior values are
+  two clusters, 40–57 and 173–206, and each part has its own: seat backs 46/47 (backs 185), seat bases
+  186, door cards 173/182/193/195/204, dash 40/180/193, headliner 184, floor 205, steering wheel 42/57/
+  190–192, shifter 179/187. Paint uses 0–3 and 61/62; lamps 11/23/203. Lanes 0–2 are 0 on interior
+  slots; ch25 lane 0 varies 0–40 (wear or AO, kept).
+- Ours: transplant gave each slot the donor slot's most common value, so int_a is all 191, int_b all
+  185 (both drawn cream) and the door card (from 2.1's style) (135,88,0,**6**) (drawn near black).
+- The source does not split the two tones: its main surfaces are one tinted `InteriorTillingColourZoneA`
+  (grey factor 0.19); `InteriorB` is the buttons atlas.
+- `transplant_groups.py matid=<m>.<p>:swatch:<axis>:<ids>` or `matid=<m>.<p>:@rules.json` (boxes, normal
+  z) sets the index per vertex. Swatch test build (profile `coquette_swatch`, car `i8swatch`): int_a in
+  20 strips along x, left to right: 6, 40, 42, 43, 44, 45, 46, 47, 49, 50, 52, 55, 57, 173, 180, 184, 186,
+  193, 204, 205 (7.7 cm each). Uploaded 11:3x; one first-person shot reads 20 materials.
+
+## Headlight glow points moved (2026-12-17)
+
+- The sport archive's registry is `hash_9191815442ab1459` (not `286d…`, which is the muscle archive's).
+  Coquette entry (lods `coquette_hi` 7076984105906973537, `_mid`, `coquette`): 788 `coronaPositions`
+  (model space) and a 19-key `coronaLUT`: value = count << 16 | first, bit 50 set on strips (taillights
+  200 points each, DRLs 120, rear indicators 59). Keys are lamp bone hashes.
+- `tools/import/coronas.py`: per end and side, maps the stock lamp geometry's box onto the new lamps' box
+  and snaps each point to the nearest new lamp vertex (front onto `headlight_l/r`, rear onto
+  `brakelight_l/r`, the middle ones onto both sides); plate and interior lights stay. `boundingBox` = new
+  drawable box plus the stock margins: (−1.138, −2.340, −0.343)..(1.138, 2.388, 1.042). Writes the XML
+  with only that entry changed (786 lines: 784 points, 2 box lines). `import_car.py` (model route) puts it
+  in the import folder (`rpf9 import` rebuilds metadata from a changed `.xml`); profile `keep_coronas`
+  skips it. Plot of points on the lamps: front on the headlights and DRL ring, rear on the tail lamps.
+- Built `i8hatch` with it (11:36): checks PASS; the registry exported back from the built archive differs
+  from stock in exactly those 786 lines (float32 rounding of our decimals only). Not yet uploaded: the
+  swatch test is on the console first. Night test after: `OUT=clock22 EXTRA=-DHOUR=22`.
+
+## Our menu in game (2026-12-17)
+
+- Import UI restarted (it had been started before the rename and served the stock menu). Game restarted
+  with no payloads; `ps5.py send payload/VehicleMods_Menu.elf --wait 15`: the payload's output ends
+  "Notify('VI Vehicle Mods menu active: L3 + R3') -> 0", HDR10 detected. klogsrv was closed (port 3232),
+  so the confirmation is from the payload's own output stream.
+
+## Swatch result and the two-tone build (2026-12-17, 12:00)
+
+- Swatch shots `game/screenshots/coquette/20261217_1153*`–`_1155*` (pulled over FTP from
+  `/user/av_contents/photo/NPXS40087/PPSA38500/<dir>/`): low indices (40–57) draw black / dark grey; the
+  high ones beside the screen (173/180/184) draw near white; 185/191 drew cream before. So low = black
+  trim, high = light leather.
+- **The index is interpolated across a triangle**: triangles spanning two strips showed in-between
+  materials as faceted patches. One piece must carry one index. `matid` rules take `"piece": true` (whole
+  connected pieces by their centre).
+- The swatch car still had the stock glow points (night shots `_1155*`: lamps lit on the i8 shapes, a
+  stray glow above the right headlight).
+- Build 12:0x: int_a and int_c 45 (black), int_b 45 with the seat pieces 185 (cream; 8,766 of 9,093
+  vertices), rules in `tools/import/models/bmw_i8_vecarz_interior.json` / `_trim.json`; plus the moved
+  coronas and registry box. Checks PASS; uploaded.
+- `import_car.py build --reuse-groups` skips both Blender cuts (most of the 6 minutes) when only
+  transplant rules, colours or glow points change.
+
+## Our menu: own look, one payload (2026-12-17)
+
+- Patch `tools/patches/vice-mod-menu/0003-*` (on ae3d07f): the overlay is ours (graphite panel, amber title,
+  underline and selection bar with dark text, green ON, on the left of the screen at X 128 instead of the
+  right edge; cave stub 5,984 of 6,144 bytes). Pages: Vehicle Spawner, Car Lab, **Game** (clock now, set
+  hour, morning, night, freeze clock, frame cap Game/40/60, first person, close game fix, weather fix),
+  Display, About (credits Vice Mod Menu and VI-Patch). The clock moved from Car Lab to Game.
+- Own settings file `/data/VIVehicleMods/menu.json` (the stock menu's `/data/ViceModMenu/config.json` had
+  60 FPS on). Defaults: frame cap the game's own, close game fix, weather fix and first person on. So
+  `closefix`, `firstperson` and `clock` no longer need sending.
+- Sent 12:2x: "Config: no existing config.json, using defaults", "60 FPS: verified & restored" (turned
+  off), close game fix / weather fix / first person "already active", "VI Vehicle Mods menu active".
+- Switch view in the menu (patch 0004): VI-Patch's first-person code (g2) flips the camera's view mode
+  (+0x98 of the camera object) on a fresh R3 + D-pad Right. The menu's pad hook now ORs
+  `SharedState.padInjectMask` (the old padding word, same layout) into the game's buttons;
+  "Switch view (1st / 3rd)" (top of the root page and on Game) sets it to R3|Right for 8 menu ticks
+  (~130 ms) and turns the patch on if needed. Cleared when the menu starts. Cave stub 6,000 of 6,144 bytes.
+  Untested in game; the view-mode natives in the DB are only guesses, so they are not used.

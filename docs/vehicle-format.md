@@ -1,6 +1,6 @@
 # GTA VI vehicle format (PS5 01.002.001), as far as it is known
 
-Status: 2026-12-09. Each statement has a label:
+Status: 2026-12-17 (section 6 updated). Each statement has a label:
 
 - **measured**: read from stock data by a script in `tools/research/`.
 - **in game**: seen in the running game.
@@ -116,8 +116,23 @@ There are two forms, chosen by bit 15 of lane 0. **measured**
   bone), and lanes 1..3 are the vertex's model-space position (/8192 m about 32768). Used by small rigid
   parts: lamps and their lenses, side windows, winders, wipers, steering wheel and column, mirrors,
   suspension, exhaust.
-- The cells' corners are **not** in the fragment: no car has a lattice record at root +0xA0. They are
-  probably in `data/damage/vehicle_damage_info` (enciphered) or built at run time. **inferred**
+- **The cells are an exact trilinear lattice.** Fitting each cell's 8 corners to its stock vertices
+  (position vs lanes 1..3 / 65535) leaves 0.01 mm on almost every Coquette cell
+  (`tools/research/cell_fit.py`). Neighbouring cells share corners: body cells 0–29 are one deformed
+  4×6×3-node lattice (x thirds, y fifths, z halves); the boot (136–144) and bonnet (120–135) have their
+  own lattices shaped to the panel; door cells (151–156, doorcard included) repeat the boxes of body cells
+  10, 11, 16, 17, 22, 23. **measured** (Coquette)
+- The corners are **not** in the fragment: no float triple of them occurs in either section, and root +0xA0
+  (`lattice`) is empty. They are probably in `data/damage/vehicle_damage_info` (enciphered) or rebuilt by
+  the game. **measured / inferred**
+- **Stock rule:** every vertex of a part that owns cells (bonnet, boot, doors with doorcards, bumpers,
+  wings) is in its own part's cells, with exact coordinates. No exception on the Coquette. **measured**
+- New geometry should follow it: put each vertex in its part's own cell nearest to it, with its exact
+  (u, v, w) (Newton inversion of the fitted corners); a vertex outside its part's lattice takes the bone
+  form. Done by `tools/import/fix_cells.py`. **inferred** (pending the in-game check of the hatch)
+- Our i8 bonnet and hatch broke this rule (about half of the bonnet and 41% of the hatch in other parts'
+  cells) and tore when opened (bonnet as fanned sheets, hatch as spikes); the doors kept it and opened
+  cleanly. **in game** (correlation; one-variable test pending)
 - The game places a vertex by its position channel, not by its cell parameters. The flat-roof Tulip moved
   vertices but kept channel 33, and its new roof showed in game. **in game**
 - A vertex in another part's cell still follows its own bone: test A moved the stock Tulip's driver-door vertices into a body cell and the door opened normally. **in game** So the cells are probably damage-only; our builds' mixed cells (40% of

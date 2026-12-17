@@ -1,0 +1,413 @@
+From 93ae7dfb9c0780a05adee9106a2b603bb5dba97f Mon Sep 17 00:00:00 2001
+From: "sain.saji" <noreply@example.com>
+Date: Thu, 17 Dec 2026 12:20:13 +0530
+Subject: [PATCH] VI Vehicle Mods menu: own look (graphite and amber, left
+ side), Game page with clock, frame cap, first person, close game fix; own
+ settings file
+
+---
+ include/carlab_page.inc | 11 ------
+ src/cave_stub.cpp       | 87 ++++++++++++++++++-----------------------
+ src/cheats.cpp          | 10 +++--
+ src/config.cpp          |  8 ++--
+ src/menu_ui.cpp         | 84 +++++++++++++++++++++++++++++++++++----
+ 5 files changed, 127 insertions(+), 73 deletions(-)
+
+diff --git a/include/carlab_page.inc b/include/carlab_page.inc
+index b0661dd..5fca209 100644
+--- a/include/carlab_page.inc
++++ b/include/carlab_page.inc
+@@ -31,7 +31,6 @@ const uint64_t kCarHashes[] = {0xEAAF21F38026627Dull, 0x3D45E1E69EC09232ull, 0x6
+ int g_door = 5;
+ int g_lights = 0;
+ int g_car = 0;
+-int g_hour = 12;
+ bool g_fullbeam = false;
+ bool g_freeze = false;
+ bool g_indL = false;
+@@ -144,16 +143,6 @@ void Page() {
+     Call(kIndicator, veh, 0, g_indR ? 1 : 0);
+     Log("indicator R", g_indR);
+   }
+-  if (IntSlider("Clock hour", &g_hour, 0, 23, 1)) {
+-    Cheats::SetClockHour(g_hour);
+-    Log("hour", g_hour);
+-  }
+-  if (Action("Night (23:00, frozen)")) {
+-    Cheats::SetClockHour(23);
+-    Cheats::SetFreezeTime(true);
+-    g_hour = 23;
+-    Log("night");
+-  }
+ }
+ 
+ }  // namespace CarLab
+diff --git a/src/cave_stub.cpp b/src/cave_stub.cpp
+index be3d6e9..bf4e51c 100644
+--- a/src/cave_stub.cpp
++++ b/src/cave_stub.cpp
+@@ -56,11 +56,10 @@ inline CaveIpc::SharedState *Shared() {
+ //   Tier 3: 4x1 ( 512x128, 256 KB = 0x040000)
+ constexpr uint32_t kBlocksPerRow = 30;
+ constexpr uint32_t kTileY0 = 2; // Y = 256
++constexpr uint32_t kPanelTileX0 = 1; // VI-VehicleMods: left side, X = 128 (stock: right edge)
+ constexpr uint32_t kTileBytes = 65536u;
+ constexpr uint32_t kRows = CaveIpc::kMaxRows; // 8
+-constexpr uint32_t kMaxHeaderH = 120;
+ constexpr uint32_t kBorder = 2;
+-constexpr uint32_t kLeftBar = 6;
+ 
+ struct UiLayout {
+   uint8_t tilesW, tilesH;
+@@ -138,20 +137,25 @@ inline bool TextAtBold(const char *s, uint32_t len, uint32_t ox, uint32_t oy,
+   return px >= ox + 2u && TextAtScaled(s, len, ox, oy, scale, px - 2u, py);
+ }
+ 
++// VI-VehicleMods look: graphite panel, amber accent, dark text on the selection.
+ struct Palette {
+   uint32_t panelBg;
+   uint32_t rowAlt;
+-  uint32_t cyan;
++  uint32_t cyan;      // the accent (amber)
+   uint32_t selBg;
+   uint32_t text;
+   uint32_t textDim;
+   uint32_t valOff;
+   uint32_t footerText;
++  uint32_t selText;
++  uint32_t valOn;
++  uint32_t border;
++  uint32_t headerBg;
+ };
+ 
+ [[gnu::noinline]] uint32_t SamplePixel(
+     const UiLayout &lay, const CaveIpc::OverlaySnapshot &s, const Palette &pal,
+-    const uint32_t *headerGrad, const uint32_t *textLen, const uint32_t *valLen,
++    const uint32_t * /*headerGrad*/, const uint32_t *textLen, const uint32_t *valLen,
+     const uint32_t *valX, uint32_t titleLen, uint32_t subLen,
+     uint32_t footerLen, uint32_t counterLen, uint32_t counterX,
+     uint32_t promoLen, uint32_t x, uint32_t y) {
+@@ -161,29 +165,26 @@ struct Palette {
+       static_cast<uint32_t>(lay.headerH) + static_cast<uint32_t>(lay.lineH);
+ 
+   if (x < kBorder || x >= w - kBorder || y < kBorder || y >= h - kBorder) {
+-    return pal.cyan;
++    return pal.border;
+   }
+   if (y < lay.headerH) {
+-    if (x < kBorder + kLeftBar) {
+-      return pal.cyan;
+-    }
+     if (TextAtBold(s.title, titleLen, lay.padX, lay.titleY, lay.titleScale, x,
+                    y)) {
+-      return pal.text;
++      return pal.cyan;
+     }
+     if (TextAtScaled(s.subtitle, subLen, lay.padX, lay.subY, lay.subScale, x,
+                      y)) {
+-      return pal.cyan;
++      return pal.footerText;
+     }
+-    return headerGrad[y];
++    return pal.headerBg;
+   }
+   if (y < rowsTop) {
+     return pal.cyan;
+   }
+   if (y >= h - lay.footerH) {
+     uint32_t fTop = h - lay.footerH;
+-    if (y - fTop < 2u) {
+-      return pal.cyan;
++    if (y - fTop < 1u) {
++      return pal.border;
+     }
+     if (TextAtScaled(s.footer, footerLen, lay.padX, fTop + lay.footY1,
+                      lay.subScale, x, y)) {
+@@ -196,9 +197,9 @@ struct Palette {
+     }
+     if (TextAtScaled(s.promoFooter, promoLen, lay.padX, fTop + lay.footY2,
+                      lay.subScale, x, y)) {
+-      return pal.cyan;
++      return pal.textDim;
+     }
+-    return pal.panelBg;
++    return pal.headerBg;
+   }
+ 
+   uint32_t r = (y - rowsTop) / lay.rowH;
+@@ -209,18 +210,8 @@ struct Palette {
+   const CaveIpc::OverlayRow &it = s.rows[r];
+   bool sel = (s.first + static_cast<int32_t>(r)) == s.selected;
+   uint32_t rTop = rowsTop + r * lay.rowH;
+-  if (sel) {
+-    if (x < kBorder + kLeftBar || y == rTop || y == rTop + lay.rowH - 1u) {
+-      return pal.cyan;
+-    }
+-  }
+   uint32_t bg = sel ? pal.selBg : ((r & 1u) ? pal.rowAlt : pal.panelBg);
+-
+-  uint32_t fg = it.disabled ? pal.textDim : pal.text;
+-  if (it.disabled && textLen[r] >= 8u && it.text[0] == 'h' &&
+-      it.text[1] == 't' && it.text[4] == 's') {
+-    fg = pal.cyan;
+-  }
++  uint32_t fg = sel ? pal.selText : (it.disabled ? pal.textDim : pal.text);
+   uint32_t glyph = 8u * lay.scale;
+   uint32_t ty = rTop + (lay.rowH - glyph) / 2u;
+ 
+@@ -231,13 +222,16 @@ struct Palette {
+     }
+     if (valLen[r] > 0u && x >= valX[r] &&
+         TextAtScaled(it.value, valLen[r], valX[r], ty, lay.scale, x, y)) {
++      if (sel) {
++        return pal.selText;
++      }
+       if (valLen[r] == 2u && it.value[0] == 'O' && it.value[1] == 'N') {
+-        return pal.cyan;
++        return pal.valOn;
+       }
+       if (valLen[r] == 3u && it.value[0] == 'O' && it.value[1] == 'F') {
+         return pal.valOff;
+       }
+-      return sel ? pal.cyan : fg;
++      return pal.cyan;
+     }
+   }
+   return bg;
+@@ -258,25 +252,21 @@ struct Palette {
+   }
+ 
+   const Palette pal = {
+-      PackColor(14, 10, 28, effMode),
+-      PackColor(20, 14, 38, effMode),
+-      PackColor(0, 238, 255, effMode),
+-      PackColor(210, 25, 130, effMode),
+-      PackColor(246, 244, 255, effMode),
+-      PackColor(185, 175, 215, effMode),
+-      PackColor(150, 140, 175, effMode),
+-      PackColor(210, 204, 235, effMode),
++      PackColor(22, 24, 28, effMode),    // panel
++      PackColor(28, 30, 35, effMode),    // alternate row
++      PackColor(255, 168, 38, effMode),  // amber accent
++      PackColor(255, 168, 38, effMode),  // selection bar
++      PackColor(236, 238, 242, effMode), // text
++      PackColor(130, 134, 142, effMode), // dim text
++      PackColor(110, 114, 122, effMode), // OFF
++      PackColor(176, 180, 188, effMode), // footer and subtitle
++      PackColor(16, 16, 18, effMode),    // text on the selection
++      PackColor(96, 220, 128, effMode),  // ON
++      PackColor(44, 47, 54, effMode),    // border
++      PackColor(14, 15, 18, effMode),    // header and footer
+   };
+-
+-  uint32_t headerGrad[kMaxHeaderH];
+-  const uint32_t hDenom = (lay.headerH > 1u) ? (lay.headerH - 1u) : 1u;
+-  for (uint32_t hy = 0; hy < lay.headerH; ++hy) {
+-    uint32_t t = (hy * 256u) / hDenom;
+-    headerGrad[hy] = PackColor(static_cast<uint8_t>(220u - ((175u * t) >> 8)),
+-                               static_cast<uint8_t>(30u - ((12u * t) >> 8)),
+-                               static_cast<uint8_t>(140u - ((55u * t) >> 8)),
+-                               effMode);
+-  }
++  uint32_t headerGrad[1];
++  (void)headerGrad;
+ 
+   const uint32_t w = static_cast<uint32_t>(lay.tilesW) * 128u;
+   const uint32_t h = static_cast<uint32_t>(lay.tilesH) * 128u;
+@@ -374,7 +364,8 @@ struct Palette {
+   const uint32_t tilesW = lay.tilesW;
+   const uint32_t tilesH = lay.tilesH;
+   const uint32_t tileRowBytes = tilesW * kTileBytes;
+-  const uint32_t fbTileX0 = kBlocksPerRow - tilesW;
++  const uint32_t fbTileX0 = kPanelTileX0;
++  (void)tilesW;
+   const uint32_t pm4Bytes = tilesH * 7u * 4u;
+   constexpr uint64_t kFlipReserve = 0x120ULL;
+   const uint64_t needed = static_cast<uint64_t>(pm4Bytes) + kFlipReserve;
+@@ -475,7 +466,7 @@ void DrawOverlayGpuIfReady(CaveIpc::SharedState *s, uint64_t dcbObjPtr,
+       // Bounds-gepruefter CPU-Fallback (keine DCB-Writes, kein GPU-DMA).
+       s->gpuLastTargetFb = targetAddr;
+       RenderOverlayToBuf(reinterpret_cast<uint8_t *>(targetAddr),
+-                         kBlocksPerRow - lay.tilesW, kTileY0, kBlocksPerRow, lay,
++                         kPanelTileX0, kTileY0, kBlocksPerRow, lay,
+                          s);
+       __atomic_thread_fence(__ATOMIC_SEQ_CST);
+       s->gpuDmaFrames = s->gpuDmaFrames + 1u;
+diff --git a/src/cheats.cpp b/src/cheats.cpp
+index ba707bd..c010d32 100644
+--- a/src/cheats.cpp
++++ b/src/cheats.cpp
+@@ -592,9 +592,10 @@ void Init() {
+     g_status.deleteOldVehicle = cfg.deleteOldVehicle;
+     SetDisplayMode(cfg.colorMode);
+ 
++    // VI-VehicleMods: no frame-cap patch unless the settings ask for one (the stock menu forced 60 FPS on)
+     if (cfg.patchFps40) {
+         SetPatchFps40(true);
+-    } else if (cfg.patchFps60 || !loadedFromFile) {
++    } else if (cfg.patchFps60) {
+         if (!g_status.patchFps40) {
+             SetPatchFps60(true);
+         }
+@@ -603,11 +604,12 @@ void Init() {
+         if (g_status.patchFps60) SetPatchFps60(false);
+     }
+ 
+-    SetPatchCloseGameFix(loadedFromFile ? cfg.patchCloseGameFix : true);
+-    SetPatchWeatherFix(loadedFromFile ? cfg.patchWeatherFix : true);
++    // close game fix, weather fix and first person: from the settings, or their defaults (all on)
++    SetPatchCloseGameFix(cfg.patchCloseGameFix);
++    SetPatchWeatherFix(cfg.patchWeatherFix);
++    SetPatchFirstPerson(cfg.patchFirstPerson);
+     if (loadedFromFile) {
+         SetPatch1080p(cfg.patchRes1080p);
+-        SetPatchFirstPerson(cfg.patchFirstPerson);
+         SetPatchSkipIntro(cfg.patchSkipIntro);
+         SetPatchMandyLucia(cfg.patchMandyLucia);
+         SetPatchNoClothing(cfg.patchNoClothing);
+diff --git a/src/config.cpp b/src/config.cpp
+index 1bf7f0a..754ef26 100644
+--- a/src/config.cpp
++++ b/src/config.cpp
+@@ -60,8 +60,8 @@ struct PathCandidate {
+ };
+ 
+ constexpr PathCandidate kCandidates[] = {
+-    { "/data",      "/data/ViceModMenu",      "/data/ViceModMenu/config.json" },
+-    { "/user/data", "/user/data/ViceModMenu", "/user/data/ViceModMenu/config.json" },
++    { "/data",      "/data/VIVehicleMods",      "/data/VIVehicleMods/menu.json" },
++    { "/user/data", "/user/data/VIVehicleMods", "/user/data/VIVehicleMods/menu.json" },
+     { nullptr,      nullptr,                  "/tmp/ViceModMenu_config.json" },
+ };
+ 
+@@ -81,9 +81,11 @@ void SetDefaults(Data& out) {
+     out.runSpeedPct       = 150;
+     out.clockHour         = 12;
+     out.colorMode         = 0;
+-    out.patchFps60        = true;
++    // VI-VehicleMods defaults: the game's own frame cap, and the fixes our separate payloads used to apply
++    out.patchFps60        = false;
+     out.patchWeatherFix   = true;
+     out.patchCloseGameFix = true;
++    out.patchFirstPerson  = true;
+ }
+ 
+ const char* SkipWs(const char* p) {
+diff --git a/src/menu_ui.cpp b/src/menu_ui.cpp
+index 1cdaa0e..4f09ec7 100644
+--- a/src/menu_ui.cpp
++++ b/src/menu_ui.cpp
+@@ -276,11 +276,82 @@ void InfoPage() {
+ 
+ #include "carlab_page.inc"
+ 
+-// VI-VehicleMods: only the vehicle spawner and the Car Lab.
++// Game: what the separate payloads used to do (clock, first person, close game
++// fix), plus the frame cap. Settings are kept in /data/VIVehicleMods/menu.json.
++int g_gameHour = 12;
++int g_fpsMode = 0; // 0 = game's own cap, 1 = 40, 2 = 60
++bool g_gameFreeze = false;
++bool g_firstPerson = true;
++bool g_closeFix = true;
++bool g_weatherFix = true;
++
++void GamePage() {
++  const auto &st = Cheats::GetStatus();
++  char line[CaveIpc::kMaxTextLen];
++  snprintf(line, sizeof(line), "Clock now %02d:%02d", st.clockHour, st.clockMinute);
++  Label(line);
++  if (IntSlider("Set hour", &g_gameHour, 0, 23, 1)) {
++    Cheats::SetClockHour(g_gameHour);
++    klog_printf("VIVM: hour %d\n", g_gameHour);
++  }
++  if (Action("Morning (08:00)")) {
++    g_gameHour = 8;
++    Cheats::SetClockHour(8);
++    klog_printf("VIVM: hour 8\n");
++  }
++  if (Action("Night (22:00)")) {
++    g_gameHour = 22;
++    Cheats::SetClockHour(22);
++    klog_printf("VIVM: hour 22\n");
++  }
++  g_gameFreeze = st.freezeTime;
++  if (Toggle("Freeze clock", &g_gameFreeze)) {
++    Cheats::SetFreezeTime(g_gameFreeze);
++    klog_printf("VIVM: freeze %d\n", g_gameFreeze);
++  }
++
++  static const char *const kFps[] = {"Game", "40", "60"};
++  g_fpsMode = st.patchFps60 ? 2 : (st.patchFps40 ? 1 : 0);
++  if (Choice("Frame cap", &g_fpsMode, kFps, 3)) {
++    if (g_fpsMode == 0) {
++      Cheats::SetPatchFps60(false);
++      Cheats::SetPatchFps40(false);
++    } else if (g_fpsMode == 1) {
++      Cheats::SetPatchFps40(true);
++    } else {
++      Cheats::SetPatchFps60(true);
++    }
++    klog_printf("VIVM: fps mode %d\n", g_fpsMode);
++  }
++  g_firstPerson = st.patchFirstPerson;
++  if (Toggle("First person (R3 + Right)", &g_firstPerson)) {
++    Cheats::SetPatchFirstPerson(g_firstPerson);
++    klog_printf("VIVM: first person %d\n", g_firstPerson);
++  }
++  g_closeFix = st.patchCloseGameFix;
++  if (Toggle("Close game fix", &g_closeFix)) {
++    Cheats::SetPatchCloseGameFix(g_closeFix);
++    klog_printf("VIVM: close fix %d\n", g_closeFix);
++  }
++  g_weatherFix = st.patchWeatherFix;
++  if (Toggle("Weather fix", &g_weatherFix)) {
++    Cheats::SetPatchWeatherFix(g_weatherFix);
++  }
++}
++
++void AboutPage() {
++  Label("VI Vehicle Mods: car import tests");
++  Label("Built on Vice Mod Menu by Kuroosh");
++  Label("Patches from VI-Patch");
++}
++
++// VI-VehicleMods: spawner, Car Lab, game settings.
+ void RootPage() {
+   Submenu("Vehicle Spawner", VehicleSpawnerPage);
+   Submenu("Car Lab", CarLab::Page);
+-  Submenu("Info & Display", InfoPage);
++  Submenu("Game", GamePage);
++  Submenu("Display", InfoPage);
++  Submenu("About", AboutPage);
+ }
+ 
+ static CaveIpc::OverlaySnapshot g_lastSnap{};
+@@ -354,9 +425,9 @@ void PublishSnapshot() {
+   snprintf(snap.title, sizeof(snap.title), "VI VEHICLE MODS");
+   if (g_depth == 0) {
+     snprintf(snap.subtitle, sizeof(snap.subtitle),
+-             "HOME  |  PPSA38500  |  L3+R3");
++             "PPSA38500 1.002  L3+R3");
+   } else {
+-    snprintf(snap.subtitle, sizeof(snap.subtitle), "HOME > %s",
++    snprintf(snap.subtitle, sizeof(snap.subtitle), "> %s",
+              g_stack[g_depth].title);
+   }
+   FitFieldChars(snap.title, sizeof(snap.title), innerPx / titleGlyph);
+@@ -382,11 +453,10 @@ void PublishSnapshot() {
+   snap.count = visible;
+   snap.selected = selected;
+   snap.first = first;
+-  snprintf(snap.footer, sizeof(snap.footer), "[X] OK  [O] Back  [</>] Adj");
++  snprintf(snap.footer, sizeof(snap.footer), "X select  O back  <> change");
+   snprintf(snap.counter, sizeof(snap.counter), "%d/%d",
+            g_count ? (selected + 1) : 0, g_count);
+-  snprintf(snap.promoFooter, sizeof(snap.promoFooter),
+-           "Based on Vice Mod Menu (Kuroosh)");
++  snprintf(snap.promoFooter, sizeof(snap.promoFooter), "car import lab");
+   const uint32_t counterPx =
+       static_cast<uint32_t>(strlen(snap.counter)) * subGlyph + 16u;
+   const uint32_t footMaxPx =
+-- 
+2.52.0.windows.1
+

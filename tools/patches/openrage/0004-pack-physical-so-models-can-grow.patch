@@ -1,0 +1,201 @@
+diff --git a/crates/io/or-io/src/gta6/headerless/write_geometry.rs b/crates/io/or-io/src/gta6/headerless/write_geometry.rs
+index 76d6c0cd..107126ec 100644
+--- a/crates/io/or-io/src/gta6/headerless/write_geometry.rs
++++ b/crates/io/or-io/src/gta6/headerless/write_geometry.rs
+@@ -348,10 +348,16 @@ pub fn write_geometry(
+         (Some(cut), _) => {
+             // Bit 30 of the first word adds per-meshlet words after the vertex list: each
+             // meshlet's one bone, or 0xFFFF where its vertices name more than one.
+-            let bones = old_index
+-                .get(3)
+-                .is_some_and(|b| b & 0x40 != 0)
+-                .then(|| meshlet_bones(cut, |v| single_bone(g, edit, n == n_old, v)));
++            // vimod: every new meshlet states 0xFFFF, so each vertex takes its own blend index.
++            // Meshlets stating their one bone (as `meshlet_bones` gives it) moved with the wrong
++            // bone in game on a donor whose palette is a hash list; stock data also marks some
++            // one-bone meshlets 0xFFFF. VIMOD_MESHLET_BONES=1 writes them as upstream does.
++            let bones = old_index.get(3).is_some_and(|b| b & 0x40 != 0).then(|| {
++                match std::env::var("VIMOD_MESHLET_BONES").as_deref() {
++                    Ok("1") => meshlet_bones(cut, |v| single_bone(g, edit, n == n_old, v)),
++                    _ => vec![0xFFFF; cut.len()],
++                }
++            });
+             let words = index_words(cut, &decoded, bones.as_deref()).map_err(Refused)?;
+             Some(
+                 words
+@@ -932,6 +938,20 @@ fn place(
+         bytes[data.len()..].fill(0);
+         return Ok(());
+     }
++    // A hole first: bytes no buffer holds any more (left by buffers that shrank, moved or were
++    // emptied), so the section keeps its size and the archive table's sizes still hold.
++    if let Some(at) = free_hole(s, object, (start, old), data.len()) {
++        s.physical[start..start + old].fill(0);
++        let bytes = &mut s.physical[at..at + data.len().next_multiple_of(16)];
++        bytes[..data.len()].copy_from_slice(data);
++        bytes[data.len()..].fill(0);
++        put(
++            &mut s.virtual_section,
++            object + 0x18,
++            &(PHYSICAL_TAG + at as u64).to_le_bytes(),
++        )?;
++        return Ok(());
++    }
+     // The loose-resource writer pads the section with zeros to 16 bytes the same way.
+     s.physical.resize(len.next_multiple_of(16), 0);
+     let p0 = s.physical.len();
+@@ -975,3 +995,58 @@ fn place(
+     )?;
+     Ok(())
+ }
++
++/// Alignment of a buffer moved into a hole: 64 bytes, as most stock vehicle buffers start.
++const HOLE_ALIGN: usize = 64;
++
++/// The start of a run of `len` bytes (rounded up to 16) in the physical section that no buffer
++/// holds and no pointer aims into, 64-byte aligned; the buffer of `object` (its old bytes at
++/// `start`) counts as free. A buffer is a physical pointer at `+0x18` with its length in words at
++/// `+0x08`; in the stock vehicles these cover the whole physical section, so what they leave is
++/// room a buffer gave up. `None` where no run is long enough.
++fn free_hole(s: &Rpf9Sections, object: usize, (start, old): (usize, usize), len: usize) -> Option<usize> {
++    let (v, p) = (&s.virtual_section, &s.physical);
++    let need = len.next_multiple_of(16);
++    let mut held: Vec<(usize, usize)> = Vec::new();
++    let mut aimed: Vec<usize> = Vec::new();
++    for o in (0x10..v.len().saturating_sub(7)).step_by(8) {
++        let word = u64_at(v, o);
++        if word >> 28 != 6 {
++            continue;
++        }
++        let target = (word & 0x0FFF_FFFF) as usize;
++        if o == object + 0x18 {
++            continue;
++        }
++        if !(start..start + old).contains(&target) {
++            aimed.push(target);
++        }
++        let n = u32_at(v, o - 0x10) as usize * 4;
++        if n > 0 && target + n <= p.len() {
++            held.push((target, target + n));
++        }
++    }
++    held.sort_unstable();
++    aimed.sort_unstable();
++    let mut gaps = Vec::new();
++    let mut cursor = 0;
++    for &(a, b) in &held {
++        if a > cursor {
++            gaps.push((cursor, a));
++        }
++        cursor = cursor.max(b);
++    }
++    if cursor < p.len() {
++        gaps.push((cursor, p.len()));
++    }
++    // best fit: the smallest gap that takes the buffer, so large holes stay for large buffers
++    gaps.into_iter()
++        .filter_map(|(a, b)| {
++            let at = a.next_multiple_of(HOLE_ALIGN);
++            let clear = at + need <= b
++                && !aimed.iter().any(|&t| (at..at + need).contains(&t));
++            clear.then_some((b - a, at))
++        })
++        .min()
++        .map(|(_, at)| at)
++}
+diff --git a/crates/tools/or-cli/src/rpf9_import.rs b/crates/tools/or-cli/src/rpf9_import.rs
+index e37a3676..f2b8c0f3 100644
+--- a/crates/tools/or-cli/src/rpf9_import.rs
++++ b/crates/tools/or-cli/src/rpf9_import.rs
+@@ -979,6 +979,14 @@ fn stored_raw(find: &Rpf9ScanFind) -> bool {
+ /// the row states for `was`, so the body is patched in place byte for byte.
+ fn raw_sections(out: &Rpf9Sections, was: &Rpf9Sections) -> Result<Vec<u8>, String> {
+     let (v, p) = (was.virtual_section.len(), was.physical.len());
++    let mut packed;
++    let out = if out.physical.len() > p {
++        packed = out.clone();
++        pack_physical(&mut packed, p);
++        &packed
++    } else {
++        out
++    };
+     if out.virtual_section.len() > v || out.physical.len() > p {
+         return Err(format!(
+             "the rebuilt sections are {} and {} bytes, past the {v} and {p} the row states",
+@@ -993,6 +1001,76 @@ fn raw_sections(out: &Rpf9Sections, was: &Rpf9Sections) -> Result<Vec<u8>, Strin
+     Ok(body)
+ }
+ 
++/// A physical section that geometry writes grew past `limit`, packed back under it (VI-VehicleMods):
++/// every run of bytes some buffer holds (a physical pointer at `+0x18` with its length in words at
++/// `+0x08`; overlapping runs merge into one block) moves down, in order, to close the gaps that
++/// shrunk, moved and emptied buffers left, and every physical pointer that aims into a block moves
++/// with it. In the stock vehicles these blocks cover the whole section, so nothing unheld moves or
++/// is lost. Each block keeps its start's alignment (up to 256 bytes). The section is cut back to
++/// `limit` when the packed blocks end under it; the caller's size check refuses it otherwise.
++fn pack_physical(s: &mut Rpf9Sections, limit: usize) {
++    let u64_at = |b: &[u8], o: usize| u64::from_le_bytes(b[o..o + 8].try_into().unwrap());
++    let u32_at = |b: &[u8], o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap());
++    let len = s.physical.len();
++    let pointers: Vec<(usize, usize, usize)> = (0x10..s.virtual_section.len().saturating_sub(7))
++        .step_by(8)
++        .filter_map(|o| {
++            let w = u64_at(&s.virtual_section, o);
++            (w >> 28 == 6).then(|| (o, (w & 0x0FFF_FFFF) as usize, u32_at(&s.virtual_section, o - 0x10) as usize * 4))
++        })
++        // a word past the section's end is data that looks like a pointer (stock: hashes)
++        .filter(|&(_, t, _)| t < len)
++        .collect();
++    let mut runs: Vec<(usize, usize)> = pointers
++        .iter()
++        .filter(|&&(_, t, n)| n > 0 && t + n <= len)
++        .map(|&(_, t, n)| (t, t + n))
++        .collect();
++    runs.sort_unstable();
++    let mut blocks: Vec<(usize, usize)> = Vec::new();
++    for (a, b) in runs {
++        match blocks.last_mut() {
++            Some(last) if a <= last.1 => last.1 = last.1.max(b),
++            _ => blocks.push((a, b)),
++        }
++    }
++    // every pointer must aim into a block, or the layout is not understood: leave it alone
++    let inside = |t: usize| blocks.iter().position(|&(a, b)| (a..b).contains(&t));
++    let stray: Vec<_> = pointers.iter().filter(|&&(_, t, _)| inside(t).is_none()).collect();
++    if !stray.is_empty() {
++        for &&(o, t, n) in stray.iter().take(8) {
++            let near = blocks.iter().rev().find(|&&(a, _)| a <= t).copied();
++            eprintln!("pack: pointer {o:#x} -> {t:#x} (n {n}) outside every buffer; block before {near:x?}");
++        }
++        eprintln!("pack: {} physical pointers aim outside every buffer; not packed", stray.len());
++        return;
++    }
++    let mut moved = Vec::with_capacity(blocks.len());
++    let mut cursor = 0usize;
++    for &(a, _) in &blocks {
++        let align = (a & a.wrapping_neg()).clamp(1, 256);
++        let at = cursor.next_multiple_of(align).min(a);
++        moved.push(at);
++        cursor = at + (blocks[moved.len() - 1].1 - a);
++    }
++    if cursor > limit {
++        eprintln!("pack: the buffers take {cursor} bytes packed, past {limit}; not packed");
++        return;
++    }
++    let mut out = vec![0u8; len];
++    for (&(a, b), &at) in blocks.iter().zip(&moved) {
++        out[at..at + (b - a)].copy_from_slice(&s.physical[a..b]);
++    }
++    for &(o, t, _) in &pointers {
++        let k = inside(t).unwrap();
++        let word = 0x6000_0000u64 + (t - blocks[k].0 + moved[k]) as u64;
++        s.virtual_section[o..o + 8].copy_from_slice(&word.to_le_bytes());
++    }
++    out.truncate(limit);
++    s.physical = out;
++    eprintln!("pack: {} buffer blocks packed into {cursor} of {limit} bytes", blocks.len());
++}
++
+ /// The body a resource's row stores for `sections`: its loose form read back from its start.
+ fn stored(sections: &Rpf9Sections) -> Result<Vec<u8>, String> {
+     let loose = write_rpf9_resource(sections).map_err(|e| e.to_string())?;

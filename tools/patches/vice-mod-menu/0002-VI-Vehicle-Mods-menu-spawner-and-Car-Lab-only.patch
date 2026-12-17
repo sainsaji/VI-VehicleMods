@@ -1,0 +1,308 @@
+From ae3d07f15963105a5c1d321dd826d9ff99785877 Mon Sep 17 00:00:00 2001
+From: local <local@localhost>
+Date: Thu, 17 Dec 2026 09:32:00 +0530
+Subject: [PATCH 2/2] VI Vehicle Mods menu: spawner and Car Lab only
+
+---
+ src/main.cpp    |   2 +-
+ src/menu_ui.cpp | 208 +++---------------------------------------------
+ 2 files changed, 13 insertions(+), 197 deletions(-)
+
+diff --git a/src/main.cpp b/src/main.cpp
+index e0c7e5c..c39c085 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -37,7 +37,7 @@ int main() {
+     MenuUI::Init();
+     Injector::SyncVideoBuffers();
+     Injector::LogVideoDiagnostics("startup");
+-    Injector::Notify("Vice Mod Menu Free active! L3 + R3 | discord.gg/qREf3Kepmb");
++    Injector::Notify("VI Vehicle Mods menu active: L3 + R3");
+ 
+     bool loggedFirstOpen = false;
+     int postOpenDiagTicks = -1;
+diff --git a/src/menu_ui.cpp b/src/menu_ui.cpp
+index 78c3a7d..1cdaa0e 100644
+--- a/src/menu_ui.cpp
++++ b/src/menu_ui.cpp
+@@ -62,19 +62,8 @@ Vehicles::Category g_nextVehCat = Vehicles::Category::Supercars;
+ 
+ // UI backing values (synced from Cheats::GetStatus() at page render time where
+ // applicable)
+-bool g_godmode = false;
+-bool g_unlimStamina = false;
+-bool g_fastRun = false;
+-int g_runSpeedPct = 150;
+-bool g_neverWanted = false;
+-int g_wantedStars = 0;
+-bool g_policeIgnore = false;
+-bool g_unlimAmmo = false;
+-bool g_vehGodmode = false;
+ bool g_warpIntoVeh = false;
+ bool g_deleteOldVeh = false;
+-bool g_freezeTime = false;
+-int g_clockHour = 12;
+ int g_colorMode = 0; // 0=Auto, 1=HDR10, 2=SDR-RGBA, 3=SDR-BGRA
+ 
+ uint64_t NowMs() {
+@@ -221,66 +210,6 @@ void SpawnByName(const char *name) {
+   }
+ }
+ 
+-void PlayerPage() {
+-  const auto &st = Cheats::GetStatus();
+-  g_godmode = st.godmode;
+-  g_unlimStamina = st.unlimitedStamina;
+-  g_fastRun = st.fastRun;
+-  g_runSpeedPct = st.runSpeedPct;
+-
+-  if (Toggle("Godmode", &g_godmode)) {
+-    Cheats::SetGodmode(g_godmode);
+-  }
+-  if (Toggle("Unlimited Stamina", &g_unlimStamina)) {
+-    Cheats::SetUnlimitedStamina(g_unlimStamina);
+-  }
+-  if (Toggle("Fast Run", &g_fastRun)) {
+-    Cheats::SetFastRun(g_fastRun, g_runSpeedPct);
+-  }
+-  if (IntSlider("Run Speed (%)", &g_runSpeedPct, 100, 250, 15)) {
+-    if (g_fastRun) {
+-      Cheats::SetFastRun(true, g_runSpeedPct);
+-    }
+-  }
+-  if (Action("Heal Player")) {
+-    Cheats::HealPlayer();
+-  }
+-}
+-
+-void WantedPage() {
+-  const auto &st = Cheats::GetStatus();
+-  g_neverWanted = st.neverWanted;
+-  g_policeIgnore = st.policeIgnore;
+-
+-  if (Toggle("Never Wanted", &g_neverWanted)) {
+-    Cheats::SetNeverWanted(g_neverWanted);
+-  }
+-  if (IntSlider("Wanted Level (0-6)", &g_wantedStars, 0, 6, 1)) {
+-    Cheats::SetWantedLevel(g_wantedStars);
+-    g_neverWanted = Cheats::GetStatus().neverWanted;
+-  }
+-  if (Action("Wanted Level +1")) {
+-    Cheats::WantedStep(+1);
+-  }
+-  if (Action("Wanted Level -1")) {
+-    Cheats::WantedStep(-1);
+-  }
+-  if (Toggle("Police Ignore Player", &g_policeIgnore)) {
+-    Cheats::SetPoliceIgnore(g_policeIgnore);
+-  }
+-}
+-
+-void WeaponsPage() {
+-  const auto &st = Cheats::GetStatus();
+-  g_unlimAmmo = st.infiniteAmmo;
+-
+-  if (Toggle("Infinite Ammo", &g_unlimAmmo)) {
+-    Cheats::SetInfiniteAmmo(g_unlimAmmo);
+-  }
+-  Label("Give Weapons: Offline Blocked");
+-  Label("GIVE_ITEM fails (No Inventory)");
+-}
+-
+ void VehicleCategoryPage() {
+   const Vehicles::Category cat = g_stack[g_depth].vehCat;
+   const bool busy = Cheats::GetStatus().spawnBusy;
+@@ -303,12 +232,12 @@ void VehicleSpawnerPage() {
+   if (Toggle("Delete Previous Vehicle", &g_deleteOldVeh)) {
+     Cheats::SetDeleteOldVehicle(g_deleteOldVeh);
+   }
+-  if (Action("Quick: Zorrusso", busy))
+-    SpawnByName("zorrusso");
+-  if (Action("Quick: Annihilator", busy))
+-    SpawnByName("annihilator");
+-  if (Action("Quick: Sanchez", busy))
+-    SpawnByName("sanchez");
++  if (Action("Quick: Coquette", busy))
++    SpawnByName("coquette");
++  if (Action("Quick: Tulip", busy))
++    SpawnByName("tulip");
++  if (Action("Quick: tulip2", busy))
++    SpawnByName("tulip2");
+ 
+   constexpr int catCount =
+       sizeof(Vehicles::kCategories) / sizeof(Vehicles::kCategories[0]);
+@@ -318,105 +247,6 @@ void VehicleSpawnerPage() {
+   }
+ }
+ 
+-void VehiclePage() {
+-  Submenu("Vehicle Spawner", VehicleSpawnerPage);
+-  if (Action("Repair Vehicle")) {
+-    Cheats::RepairVehicle();
+-  }
+-  if (Toggle("Vehicle Godmode", &g_vehGodmode)) {
+-    Cheats::SetVehicleGodmode(g_vehGodmode);
+-  }
+-  if (Action("Vehicle Boost")) {
+-    Cheats::BoostVehicle();
+-  }
+-}
+-
+-void WorldPage() {
+-  const auto &st = Cheats::GetStatus();
+-  bool weatherFix = st.patchWeatherFix;
+-  bool freezeWeather = st.freezeWeather;
+-  g_freezeTime = st.freezeTime;
+-  g_clockHour = st.frozenHour;
+-
+-  if (Action("Next Weather (Engine Cycle)")) {
+-    Cheats::NextWeather();
+-  }
+-  if (Toggle("Weather Fix (Seasons/Rain)", &weatherFix)) {
+-    Cheats::SetPatchWeatherFix(weatherFix);
+-  }
+-  if (Toggle("Freeze Weather", &freezeWeather)) {
+-    Cheats::SetFreezeWeather(freezeWeather);
+-  }
+-  if (IntSlider("Set Clock Hour (0-23)", &g_clockHour, 0, 23, 1)) {
+-    Cheats::SetClockHour(g_clockHour);
+-  }
+-  if (Toggle("Freeze Time", &g_freezeTime)) {
+-    Cheats::SetFreezeTime(g_freezeTime);
+-  }
+-
+-  char line[CaveIpc::kMaxTextLen];
+-  snprintf(line, sizeof(line), "Weather #%d S%d | Clock %02d:%02d",
+-           st.weatherIndex, st.weatherSeason, st.clockHour, st.clockMinute);
+-  Label(line);
+-  snprintf(line, sizeof(line), "Rain %.2f | Snow %.2f", st.rainLevel,
+-           st.snowLevel);
+-  Label(line);
+-}
+-
+-void ViPatchPage() {
+-  const auto &st = Cheats::GetStatus();
+-  bool fps60 = st.patchFps60;
+-  bool fps40 = st.patchFps40;
+-  bool res1080p = st.patchRes1080p;
+-  bool weatherFix = st.patchWeatherFix;
+-  bool closeFix = st.patchCloseGameFix;
+-  bool firstPers = st.patchFirstPerson;
+-  bool noCloth = st.patchNoClothing;
+-  bool skipIntro = st.patchSkipIntro;
+-  bool mandyLucia = st.patchMandyLucia;
+-  bool noVig = st.patchNoVignette;
+-  bool noDof = st.patchNoDof;
+-  bool noLens = st.patchNoLensFlare;
+-
+-  if (Toggle("60 FPS (Needs 120 Hz)", &fps60)) {
+-    Cheats::SetPatchFps60(fps60);
+-  }
+-  if (Toggle("40 FPS (Needs 120 Hz)", &fps40)) {
+-    Cheats::SetPatchFps40(fps40);
+-  }
+-  if (Toggle("1080p Render Mode", &res1080p)) {
+-    Cheats::SetPatch1080p(res1080p);
+-  }
+-  if (Toggle("Weather Fix", &weatherFix)) {
+-    Cheats::SetPatchWeatherFix(weatherFix);
+-  }
+-  if (Toggle("Close Game Fix", &closeFix)) {
+-    Cheats::SetPatchCloseGameFix(closeFix);
+-  }
+-  if (Toggle("First Person (R3 + Right)", &firstPers)) {
+-    Cheats::SetPatchFirstPerson(firstPers);
+-  }
+-  if (Toggle("No Clothing (Down + R3)", &noCloth)) {
+-    Cheats::SetPatchNoClothing(noCloth);
+-  }
+-  if (Toggle("Skip Intro Logos", &skipIntro)) {
+-    Cheats::SetPatchSkipIntro(skipIntro);
+-  }
+-  if (Toggle("Mandy -> Lucia (New Game)", &mandyLucia)) {
+-    Cheats::SetPatchMandyLucia(mandyLucia);
+-  }
+-  if (Toggle("No Vignette", &noVig)) {
+-    Cheats::SetPatchNoVignette(noVig);
+-  }
+-  if (Toggle("No Depth of Field", &noDof)) {
+-    Cheats::SetPatchNoDof(noDof);
+-  }
+-  if (Toggle("No Lens Flare", &noLens)) {
+-    Cheats::SetPatchNoLensFlare(noLens);
+-  }
+-  Label("Uncensored AU/NZ: N/A (No data)");
+-}
+-
+ void InfoPage() {
+   const auto &st = Cheats::GetStatus();
+   char line[CaveIpc::kMaxTextLen];
+@@ -444,27 +274,13 @@ void InfoPage() {
+   Label(line);
+ }
+ 
+-void PremiumPage() {
+-  Label("VICE MOD MENU - PREMIUM");
+-  Label("All 254 Vehicles & VIP Features");
+-  Label("Exclusive Updates & Support");
+-  Label("Join Discord now:");
+-  Label("https://discord.gg/qREf3Kepmb");
+-}
+-
+ #include "carlab_page.inc"
+ 
++// VI-VehicleMods: only the vehicle spawner and the Car Lab.
+ void RootPage() {
+-  Submenu("Car Lab (VI-VehicleMods)", CarLab::Page);
+-  Submenu("Player", PlayerPage);
+-  Submenu("Wanted / Police", WantedPage);
+-  Submenu("Weapons", WeaponsPage);
+-  Submenu("Vehicle", VehiclePage);
+   Submenu("Vehicle Spawner", VehicleSpawnerPage);
+-  Submenu("World & Weather", WorldPage);
+-  Submenu("VI-Patch Mods", ViPatchPage);
++  Submenu("Car Lab", CarLab::Page);
+   Submenu("Info & Display", InfoPage);
+-  Submenu("\x01 Premium Version", PremiumPage);
+ }
+ 
+ static CaveIpc::OverlaySnapshot g_lastSnap{};
+@@ -535,7 +351,7 @@ void PublishSnapshot() {
+   CaveIpc::OverlaySnapshot snap{};
+   snap.menuOpen = 1;
+   snap.busy = 0;
+-  snprintf(snap.title, sizeof(snap.title), "VICE MOD MENU");
++  snprintf(snap.title, sizeof(snap.title), "VI VEHICLE MODS");
+   if (g_depth == 0) {
+     snprintf(snap.subtitle, sizeof(snap.subtitle),
+              "HOME  |  PPSA38500  |  L3+R3");
+@@ -570,7 +386,7 @@ void PublishSnapshot() {
+   snprintf(snap.counter, sizeof(snap.counter), "%d/%d",
+            g_count ? (selected + 1) : 0, g_count);
+   snprintf(snap.promoFooter, sizeof(snap.promoFooter),
+-           "Paid soon: discord.gg/qREf3Kepmb");
++           "Based on Vice Mod Menu (Kuroosh)");
+   const uint32_t counterPx =
+       static_cast<uint32_t>(strlen(snap.counter)) * subGlyph + 16u;
+   const uint32_t footMaxPx =
+@@ -647,7 +463,7 @@ void Init() {
+   g_stack[0].page = RootPage;
+   g_stack[0].selected = 0;
+   g_stack[0].vehCat = Vehicles::Category::Supercars;
+-  snprintf(g_stack[0].title, sizeof(g_stack[0].title), "Vice Mod Menu");
++  snprintf(g_stack[0].title, sizeof(g_stack[0].title), "VI Vehicle Mods");
+ }
+ 
+ void Tick(uint32_t liveButtons) {
+@@ -717,7 +533,7 @@ void Tick(uint32_t liveButtons) {
+     next.selected = 0;
+     next.vehCat = g_nextVehCat;
+     snprintf(next.title, sizeof(next.title), "%s",
+-             g_nextTitle ? g_nextTitle : "Vice Mod Menu");
++             g_nextTitle ? g_nextTitle : "VI Vehicle Mods");
+     g_count = 0;
+     g_select = g_left = g_right = false;
+     next.page();
+-- 
+2.52.0.windows.1
+

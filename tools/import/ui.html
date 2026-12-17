@@ -190,6 +190,17 @@
     </section>
 
     <section>
+      <h2>Payloads</h2>
+      <div class="row">
+        <button id="b-carlab" title="Spawn the car, open and close each part, lights, night: every action is logged to klog">Vehicle Mods menu</button>
+        <button id="b-closefix" title="VI-Patch's close game fix on its own; a game restart undoes it">Close game fix</button>
+        <button id="b-firstperson" title="VI-Patch's first-person camera: R3 + D-pad Right in game; a restart undoes it">First person</button>
+      </div>
+      <p class="note">Send once the game has loaded. The menu (L3+R3: spawner and Car Lab) cannot run next to VI-Patch:
+        start the game without it.</p>
+    </section>
+
+    <section>
       <h2>Recent steps</h2>
       <div id="hist" class="hist note">Nothing has run since the tool started.</div>
     </section>
@@ -365,7 +376,7 @@ async function consoleState() {
 // ---- jobs ----
 function setRunning(r) {
   running = r;
-  document.querySelectorAll("button[data-act], #b-fetch, #b-setup, #b-path, #b-restore").forEach((b) => {
+  document.querySelectorAll("button[data-act], #b-fetch, #b-setup, #b-path, #b-restore, #b-carlab, #b-closefix, #b-firstperson").forEach((b) => {
     if (r) { if (b.dataset.was === undefined) b.dataset.was = b.disabled ? "1" : ""; b.disabled = true; }
     else if (b.dataset.was !== undefined) { b.disabled = b.dataset.was === "1"; delete b.dataset.was; }
   });
@@ -441,6 +452,9 @@ $("b-fetch").onclick = () => run({ action: "fetch" });
 $("b-setup").onclick = () => run({ action: "setup" });
 $("b-restore").onclick = () => { if (confirm(`Remove the patched archive from the console? The game goes back to the stock ${donorName.split(" (")[0]} after a restart.`)) run({ action: "restore" }); };
 $("b-stop").onclick = () => api("/api/stop", {});
+$("b-carlab").onclick = () => run({ action: "payload", payload: "carlab" });
+$("b-closefix").onclick = () => run({ action: "payload", payload: "closefix" });
+$("b-firstperson").onclick = () => run({ action: "payload", payload: "firstperson" });
 async function loadRecs() {
   $("recs").textContent = "Asking the console…";
   try {

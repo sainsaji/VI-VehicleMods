@@ -36,6 +36,13 @@ ENV_FILE = ROOT / "vimod.env"
 PROFILES = HERE / "profiles"
 PULL = ROOT / "tools" / "console" / "pull_recording.py"
 VIDEOS = Path.home() / "Videos" / "GTA6 mods"
+PS5 = ROOT / "tools" / "console" / "ps5.py"
+# payloads the UI can send: id -> (file, title, seconds of output to wait for)
+PAYLOADS = {
+    "carlab": (ROOT / "payload" / "VehicleMods_Menu.elf", "VI Vehicle Mods menu", 15),
+    "closefix": (ROOT / "payload" / "closefix" / "closefix.elf", "Close game fix", 15),
+    "firstperson": (ROOT / "payload" / "firstperson" / "firstperson.elf", "First person (R3 + Right)", 15),
+}
 
 
 def donors():
@@ -436,6 +443,13 @@ class Handler(BaseHTTPRequestHandler):
                 rec = data["recording"]
                 if not JOB.start(f"Copy {rec.split('/')[-1]} to {VIDEOS}", ["get", rec, str(VIDEOS)], donor,
                                  script=PULL):
+                    return self._json({"ok": False, "error": "another step is still running"}, 409)
+                return self._json({"ok": True})
+            elif action == "payload" and data.get("payload") in PAYLOADS:
+                f, what, wait = PAYLOADS[data["payload"]]
+                if not f.is_file():
+                    return self._json({"ok": False, "error": f"{f.relative_to(ROOT).as_posix()} is not built"}, 400)
+                if not JOB.start(f"Send {what}", ["send", str(f), "--wait", str(wait)], donor, script=PS5):
                     return self._json({"ok": False, "error": "another step is still running"}, 409)
                 return self._json({"ok": True})
             elif action == "rebuild" and re.fullmatch(r"[\w.-]+", name):

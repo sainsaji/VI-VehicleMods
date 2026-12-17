@@ -1,0 +1,203 @@
+From f9f7ca55e0a7d149c13db13682aec593f7695c84 Mon Sep 17 00:00:00 2001
+From: local <local@localhost>
+Date: Thu, 17 Dec 2026 07:53:05 +0530
+Subject: [PATCH 1/2] Car Lab page for VI-VehicleMods
+
+---
+ include/carlab_page.inc | 159 ++++++++++++++++++++++++++++++++++++++++
+ src/menu_ui.cpp         |   5 ++
+ 2 files changed, 164 insertions(+)
+ create mode 100644 include/carlab_page.inc
+
+diff --git a/include/carlab_page.inc b/include/carlab_page.inc
+new file mode 100644
+index 0000000..b0661dd
+--- /dev/null
++++ b/include/carlab_page.inc
+@@ -0,0 +1,159 @@
++// Car Lab: a test page for imported cars (VI-VehicleMods).
++// Each action works on the player's current or last vehicle and logs one
++// "CarLab:" line to klog, so results can be read without screenshots.
++// Included inside menu_ui.cpp (anonymous namespace) to use its widgets.
++
++namespace CarLab {
++
++using namespace ViceNatives;
++
++// Handlers for PPSA38500 01.002.001 (scripthook-vi natives_ps5.inc; same table
++// as Vice Mod Menu's natives.hpp, e.g. PLAYER_PED_ID 0x06C7C1D0).
++template <typename... A> void Call(uint64_t handler, A... a) {
++  ViceNatives::InvokeNative<void>(0, handler, a...);
++}
++constexpr uint64_t kDoorOpen = 0x06D9AA50;      // SET_VEHICLE_DOOR_OPEN(veh, door, loose, instantly)
++constexpr uint64_t kDoorShut = 0x06D9AB30;      // SET_VEHICLE_DOOR_SHUT(veh, door, instantly)
++constexpr uint64_t kDoorsShut = 0x06D9E3B0;     // SET_VEHICLE_DOORS_SHUT(veh, instantly)
++constexpr uint64_t kDoorBroken = 0x06DA1600;    // SET_VEHICLE_DOOR_BROKEN(veh, door, delete)
++constexpr uint64_t kFixed = 0x06D95430;         // SET_VEHICLE_FIXED(veh)
++constexpr uint64_t kLights = 0x06D96BA0;        // SET_VEHICLE_LIGHTS(veh, state)
++constexpr uint64_t kFullbeam = 0x06D9ACE0;      // SET_VEHICLE_FULLBEAM(veh, on)
++constexpr uint64_t kIndicator = 0x06DB07F0;     // SET_VEHICLE_INDICATOR_LIGHTS(veh, right, on)
++constexpr uint64_t kOnGround = 0x06DB2690;      // SET_VEHICLE_ON_GROUND_PROPERLY(veh, 5.0)
++constexpr uint64_t kDirt = 0x06D9E2B0;          // SET_VEHICLE_DIRT_LEVEL(veh, 0..15)
++
++const char *const kDoors[] = {"Driver", "Passenger", "Rear L", "Rear R", "Bonnet", "Boot"};
++const char *const kLightLabels[] = {"Normal", "Off", "On"};
++const char *const kCars[] = {"Coquette", "Tulip", "tulip2"};
++const uint64_t kCarHashes[] = {0xEAAF21F38026627Dull, 0x3D45E1E69EC09232ull, 0x606B327520962239ull};
++
++int g_door = 5;
++int g_lights = 0;
++int g_car = 0;
++int g_hour = 12;
++bool g_fullbeam = false;
++bool g_freeze = false;
++bool g_indL = false;
++bool g_indR = false;
++
++// Queried at most twice a second: each native is a round trip to the game thread.
++Entity Vehicle() {
++  static Entity cached{};
++  static uint64_t lastMs = 0;
++  const uint64_t now = NowMs();
++  if (now - lastMs < 500) {
++    return cached;
++  }
++  lastMs = now;
++  cached = Entity{};
++  if (!Invoker::HasScriptThread()) {
++    return Entity{};
++  }
++  Entity ped = PLAYER::PLAYER_PED_ID();
++  if (!ped) {
++    return Entity{};
++  }
++  cached = PED::GET_VEHICLE_PED_IS_IN(ped, 1);
++  return cached;
++}
++
++void Log(const char *what, int arg = -1) {
++  if (arg >= 0) {
++    klog_printf("CarLab: %s %d\n", what, arg);
++  } else {
++    klog_printf("CarLab: %s\n", what);
++  }
++}
++
++void Page() {
++  const bool busy = Cheats::GetStatus().spawnBusy;
++
++  Choice("Car", &g_car, kCars, 3);
++  if (Action("Spawn (warp in)", busy)) {
++    Cheats::SetSpawnWarp(true);
++    Cheats::SetDeleteOldVehicle(true);
++    Cheats::SpawnVehicleByModel(kCarHashes[g_car], kCars[g_car]);
++    Log(kCars[g_car]);
++  }
++
++  Entity veh = Vehicle();
++  const bool none = !veh;
++  if (none) {
++    Label("No vehicle: spawn or enter one");
++  }
++
++  Choice("Part", &g_door, kDoors, 6);
++  if (Action("Open part", none)) {
++    Call(kDoorOpen, veh, g_door, 0, 0);
++    Log("open", g_door);
++  }
++  if (Action("Open part (instant)", none)) {
++    Call(kDoorOpen, veh, g_door, 0, 1);
++    Log("open instant", g_door);
++  }
++  if (Action("Close part", none)) {
++    Call(kDoorShut, veh, g_door, 0);
++    Log("close", g_door);
++  }
++  if (Action("Break part off", none)) {
++    Call(kDoorBroken, veh, g_door, 0);
++    Log("break", g_door);
++  }
++  if (Action("Open all", none)) {
++    for (int d = 0; d < 6; ++d) {
++      Call(kDoorOpen, veh, d, 0, 0);
++    }
++    Log("open all");
++  }
++  if (Action("Close all", none)) {
++    Call(kDoorsShut, veh, 0);
++    Log("close all");
++  }
++  if (Action("Repair", none)) {
++    Call(kFixed, veh);
++    Cheats::RepairVehicle();
++    Log("repair");
++  }
++  if (Action("Clean", none)) {
++    Call(kDirt, veh, 0.0f);
++    Log("clean");
++  }
++  if (Action("Put on ground", none)) {
++    Call(kOnGround, veh, 5.0f);
++    Log("on ground");
++  }
++  if (Toggle("Freeze car", &g_freeze) && !none) {
++    ENTITY::FREEZE_ENTITY_POSITION(veh, g_freeze);
++    Log("freeze", g_freeze);
++  }
++
++  if (Choice("Lights", &g_lights, kLightLabels, 3) && !none) {
++    Call(kLights, veh, g_lights);
++    Log("lights", g_lights);
++  }
++  if (Toggle("Full beam", &g_fullbeam) && !none) {
++    Call(kFullbeam, veh, g_fullbeam ? 1 : 0);
++    Log("fullbeam", g_fullbeam);
++  }
++  if (Toggle("Indicator L", &g_indL) && !none) {
++    Call(kIndicator, veh, 1, g_indL ? 1 : 0);
++    Log("indicator L", g_indL);
++  }
++  if (Toggle("Indicator R", &g_indR) && !none) {
++    Call(kIndicator, veh, 0, g_indR ? 1 : 0);
++    Log("indicator R", g_indR);
++  }
++  if (IntSlider("Clock hour", &g_hour, 0, 23, 1)) {
++    Cheats::SetClockHour(g_hour);
++    Log("hour", g_hour);
++  }
++  if (Action("Night (23:00, frozen)")) {
++    Cheats::SetClockHour(23);
++    Cheats::SetFreezeTime(true);
++    g_hour = 23;
++    Log("night");
++  }
++}
++
++}  // namespace CarLab
+diff --git a/src/menu_ui.cpp b/src/menu_ui.cpp
+index 527bf04..78c3a7d 100644
+--- a/src/menu_ui.cpp
++++ b/src/menu_ui.cpp
+@@ -4,6 +4,8 @@
+ #include "injector.hpp"
+ #include "ps5_types.hpp"
+ #include "vehicles.hpp"
++#include "invoker.hpp"
++#include "natives.hpp"
+ 
+ #include <ps5/klog.h>
+ #include <stdio.h>
+@@ -450,7 +452,10 @@ void PremiumPage() {
+   Label("https://discord.gg/qREf3Kepmb");
+ }
+ 
++#include "carlab_page.inc"
++
+ void RootPage() {
++  Submenu("Car Lab (VI-VehicleMods)", CarLab::Page);
+   Submenu("Player", PlayerPage);
+   Submenu("Wanted / Police", WantedPage);
+   Submenu("Weapons", WeaponsPage);
+-- 
+2.52.0.windows.1
+

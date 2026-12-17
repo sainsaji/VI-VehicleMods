@@ -99,8 +99,8 @@
     "lamps": "2230:2112",
     "lens_r": "2893:3352",
     "lens_f": "157:285",
-    "int_a": "10019:11768",
-    "int_b": "5025:5222"
+    "int_a": "14951:16786",
+    "int_b": "7498:7449"
   },
   "transplant": [
     "put=1.0:paint",
@@ -140,7 +140,7 @@
       "coquette_mid"
     ]
   },
-  "notes": "Slots mapped 2026-12-17 from the stock coquette_hi by shader and bones. Budgets: 65% of each slot's vertices, 68% of its triangles (the Tulip's ratios). Chosen as the i8's donor: wheelbase 2.753 m (i8 2.786), length 4.55 m (4.59), two doors.",
+  "notes": "Slots mapped 2026-12-17 from the stock coquette_hi by shader and bones. Budgets: 65% of each slot's vertices, 68% of its triangles (the Tulip's ratios). Chosen as the i8's donor: wheelbase 2.753 m (i8 2.786), length 4.55 m (4.59), two doors. Interior budgets raised to 97% of their slots on 2026-12-17 (the row still fits in place).",
   "bone_alias": {
     "taillight_l": "brakelight_l",
     "taillight_r": "brakelight_r",
@@ -156,9 +156,9 @@
     "lamps": "2230:2112",
     "lens_r": "2893:3352",
     "lens_f": "157:285",
-    "int_a": "10019:11768",
-    "int_b": "5025:5222",
-    "int_c": "1196:1457",
+    "int_a": "14951:16786",
+    "int_b": "7498:7449",
+    "int_c": "1784:2078",
     "badge": "300:300"
   },
   "model_transplant": [

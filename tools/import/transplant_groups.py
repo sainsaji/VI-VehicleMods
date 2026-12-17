@@ -20,6 +20,10 @@ partbone: partbone=<part>:<bone> binds the vertices tagged "<finish>@<part>" (an
        cut by tools/research/suzuki_groups.py: door_df, door_pf, door_dr, door_pr, bonnet, boot) to a bone.
 ownuv: ownuv=<mesh>.<prim>:<su>,<sv>,<ou>,<ov> keeps the group's own UV (wrapped into 0..1) in TEXCOORD_0,
        scaled and offset into a box of the slot's texture, after any style.
+matid: matid=<mesh>.<prim>:swatch:<axis>:<id>,<id>,... or matid=<mesh>.<prim>:@<rules.json> sets the
+       material index (COLOR_0 lane 3 = channel 24 lane 3, x255) per vertex: in strips along x, y or z
+       across the group (a swatch test), or by boxes in the model frame, [{"id": 186, "box": [[x0,y0,z0],
+       [x1,y1,z1]], "nz": [lo, hi]}, ...], later rules winning; "nz" limits by the normal's z.
 empty: the primitive keeps only one tiny triangle (its first three vertices, 1 mm apart at the
        bone's origin), so the part disappears.
 The geometry must stay within the old vertex and triangle counts to be patched in place.
@@ -32,7 +36,7 @@ from pathlib import Path
 import numpy as np
 
 src_dir, stem, groups_dir, out_dir, bone = sys.argv[1:6]
-puts, empties, styles, tag_rules, part_bones, bone_styles, own_uv = {}, set(), {}, {}, {}, {}, {}
+puts, empties, styles, tag_rules, part_bones, bone_styles, own_uv, mat_ids = {}, set(), {}, {}, {}, {}, {}, {}
 for a in sys.argv[6:]:
     if a.startswith("put="):
         where, grp = a[4:].split(":")
@@ -64,6 +68,10 @@ for a in sys.argv[6:]:
         where, xf = a[6:].split(":")
         m, p = map(int, where.split("."))
         own_uv[(m, p)] = tuple(float(x) for x in xf.split(","))
+    elif a.startswith("matid="):
+        where, spec = a[6:].split(":", 1)
+        m, p = map(int, where.split("."))
+        mat_ids[(m, p)] = spec
     elif a.startswith("empty="):
         for w in a[6:].split(","):
             m, p = map(int, w.split("."))
@@ -208,6 +216,50 @@ def style_values(sm, sp, selector):
     return out
 
 
+def material_ids(spec, pos, nrm, idx=None):
+    """Per vertex material index from a matid spec, -1 where it leaves the vertex alone."""
+    ids = np.full(len(pos), -1)
+    if spec.startswith("swatch:"):
+        _, axis, lst = spec.split(":")
+        vals = [int(x) for x in lst.split(",")]
+        c = pos[:, "xyz".index(axis)]
+        k = ((c - c.min()) / (c.max() - c.min() + 1e-9) * len(vals)).astype(int).clip(0, len(vals) - 1)
+        return np.array(vals)[k]
+    nz = nrm[:, 2] / (np.linalg.norm(nrm, axis=1) + 1e-9)
+    piece = None
+    for r in json.load(open(spec.lstrip("@"))):
+        sel = np.ones(len(pos), bool)
+        if "box" in r:
+            lo, hi = np.array(r["box"][0]), np.array(r["box"][1])
+            if r.get("piece"):
+                # whole connected pieces whose centre is in the box: the index is blended across a
+                # triangle, so a triangle must not span two materials (2026-12-17 swatch test)
+                if piece is None:
+                    piece = pieces(pos, idx)
+                cen = np.array([np.bincount(piece, pos[:, a]) / np.bincount(piece) for a in range(3)]).T
+                inside = ((cen >= lo) & (cen <= hi)).all(1)
+                sel &= inside[piece]
+            else:
+                sel &= ((pos >= lo) & (pos <= hi)).all(1)
+        if "nz" in r:
+            sel &= (nz >= r["nz"][0]) & (nz <= r["nz"][1])
+        ids[sel] = r["id"]
+    return ids
+
+
+def pieces(pos, idx):
+    """Connected piece number per vertex, corners at one position joined."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    _, weld = np.unique(np.round(pos, 5), axis=0, return_inverse=True)
+    weld = weld.ravel()
+    t = weld[idx]
+    n = weld.max() + 1
+    a = coo_matrix((np.ones(2 * len(t)), (np.r_[t[:, 0], t[:, 1]], np.r_[t[:, 1], t[:, 2]])), shape=(n, n))
+    _, lab = connected_components(a, directed=False)
+    return lab[weld]
+
+
 def tangents(n):
     up = np.where(np.abs(n[:, 2:3]) < 0.9, [[0, 0, 1]], [[1, 0, 0]])
     t = np.cross(up, n)
@@ -243,8 +295,13 @@ for mi, mesh in enumerate(g["meshes"]):
             grp = first_use_order(dict(np.load(Path(groups_dir) / f"{puts[key]}.npz")))
             pos, nrm, uv, idx = grp["pos"], grp["nrm"], grp["uv"], grp["idx"]
             n = len(pos)
+            # A slot may now take more than the donor held: openrage moves a grown buffer into room
+            # other slots gave up (the model's total size is fixed by the archive table). Past that
+            # room the import refuses the row. A geometry holds at most 65,536 vertices.
+            if n > 65536:
+                sys.exit(f"{mi}.{pi} {puts[key]}: {n} verts > 65,536")
             if n > old_n or len(idx) > old_t:
-                sys.exit(f"{mi}.{pi} {puts[key]}: {n} verts / {len(idx)} tris > {old_n} / {old_t}")
+                print(f"{mi}.{pi} {puts[key]}: grows past the donor's {old_n} verts / {old_t} tris to {n} / {len(idx)}")
             new = {}
             style = style_values(*styles[key]) if key in styles else {}
             # per-finish overrides: (vertex mask, style values, bone index)
@@ -297,6 +354,12 @@ for mi, mesh in enumerate(g["meshes"]):
                 for mask, values in overrides:
                     if name in values:
                         arr[mask] = values[name]
+                if name == "COLOR_0" and key in mat_ids:
+                    ids = material_ids(mat_ids[key], pos, nrm, idx)
+                    sel = ids >= 0
+                    arr[sel, 3] = ids[sel] / 255.0
+                    print(f"      material index: {int(sel.sum())} verts, "
+                          + ", ".join(f"{i}x{c}" for i, c in sorted(Counter(ids[sel].tolist()).items())))
                 if name == "TEXCOORD_0" and key in own_uv:
                     su, sv, ou, ov = own_uv[key]
                     u, v = uv[:, 0] - np.floor(uv[:, 0]), (1.0 - uv[:, 1]) - np.floor(1.0 - uv[:, 1])
