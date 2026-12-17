@@ -1416,3 +1416,22 @@ landed in body cells), but on a donor whose rear window shares the boot's cells 
   "Switch view (1st / 3rd)" (top of the root page and on Game) sets it to R3|Right for 8 menu ticks
   (~130 ms) and turns the patch on if needed. Cleared when the menu starts. Cave stub 6,000 of 6,144 bytes.
   Untested in game; the view-mode natives in the DB are only guesses, so they are not used.
+
+## In game 12:33 (two-tone + glow build)
+
+- Shots `20261217_1233*`. Dash and trim now black; seats not in view. A cream panel shows left of the
+  steering wheel: the seat rule (`piece`, centre in a box reaching y 0.36) also caught non-seat pieces of
+  int_b. Next: pick the six seat pieces only (backrests 1,732, cushions 1,012, headrests 420 vertices).
+- The thin lines are still there (`_123356`): two near-vertical lines in front of the passenger door,
+  crossing the window, the mirror and the door card. Not in our data (see above).
+- Trunk: red, faceted pieces along both sides of the hatch opening and inside the tail lamps. They are
+  the tail lamps' housings and lenses seen from behind: the source has no trunk side liner, so with the
+  hatch up their back faces show. They sit on the lamp bones, not the boot, so they do not move.
+- The user asks whether adding a new car slot instead of replacing would fix this. It would not: these
+  are conversion faults, and a new slot still needs a donor's skeleton, damage cells and shaders. And new
+  rows are blocked: rebuilt archive tables are signed (2026-12-16 crash).
+- Bonnet open (`_123744`, `_123748`): the lid's underside draws light grey, like bare metal, not dark;
+  its front tip ends in torn spikes; seen from the side, the front part twists into dark crumpled sheets
+  near the windscreen end. These are probably the ~710 front vertices that lie up to 22 cm outside the
+  Coquette's bonnet cell lattice: `fix_cells.py` clamps them into the nearest bonnet cell (no bone form
+  allowed on a cell-owning part), and the shot shows that clamping does not hold.
