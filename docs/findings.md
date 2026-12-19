@@ -2320,3 +2320,30 @@ capstone); the console was not touched.
   now holds the detailed i8 body (`newcar2/bodies/sec_hi`, `rpf9 replace --resource`, `VIMOD_STORE_AS_IS=1`)
   and shares `coquette_hi`'s dependency and 0xD07A rows (`rename --name @copyrow:0x62367f8c81abab61`; 118 deps,
   same as `coquette_hi`). Read back: the row body equals `vimod590_hi`'s. Needs sigoff; next start.
+
+### Why vimod590 is blocky: it has no BVH fragment (2026-12-19, 15:3x)
+
+- **In game 15:33 (shot `20261219_210333_*`): still blocky** with the detailed i8 body in the `vimod590` row. So
+  the blocky car is not that row's model: it is a stand-in drawn while the real model is not ready.
+- `payload/archprobe` (read-only): name -> archetype map value; model index = value & 0x3FFFFF; archetype =
+  `*(*(eboot+0xE758058) + index * *(u32*)(eboot+0xE758060))` (stride 8), valid bit in the bitset at
+  `*(eboot+0xE758078)` (the same store the step-2 crashes read with index "none"). coquette 0x0B004E66,
+  vimod590 0x0B004DD6, italirsx 0x0B008F77, tulip 0x0B00AF35; all valid, same vtable 0xA3B8508.
+- Record diff: +0x58 = fragment ref (tag 5 = module 3, `.pft`): coquette 0x0140A4F2 (slot 42226),
+  **vimod590 0x0140A263 (slot 41571, its own fragment: right)**. **+0x78: coquette 0x04404238, italirsx
+  0x04404240, vimod590 0x003FFFFF (none).** From +0x2C0 on vimod590's record is almost all zero (coquette and
+  italirsx have a sub-object with vtable 0xA7B8508 at +0x430, more model refs at +0x488, floats...): the car is
+  never completed.
+- Module tags (module+0xC & 0x3F) differ from file types: type 2 tag 3, **type 3 (.pft) tag 5**, type 4 tag 2,
+  type 5 tag 4, type 6 tag 29, type 11 tag 10, type 14 tag 18, 15/16/17 tags 15/16/17, type 18 tag 47.
+  **Tag 17 = type 17 = `.pbft`**: slot 16952 is named `coquette`, 16960 `italirsx`. So +0x78 is the car's
+  `.pbft`, a fragment of the same name as the car.
+- Handle of the coquette `.pbft` (stream 742707): 0x05FF003A, collection 1535 =
+  **`bvhpack:/levels/americas/vehicles/vehicles_cars_sport_bvh.rpf`** (the coquette `.pft` comes from
+  `platform:/levels/americas/vehicles/vehicles_cars_sport.rpf`, collection 3905). Every vehicle archive has a BVH
+  companion; the BVH packs are `/app0/pack/core_bvh4/` and `core_bvh8/` (`core_bvhN.rpf` 944,944 bytes +
+  `core_bvhN_concat.rpf` ~35 GB).
+- **So a new car also needs a `<name>` `.pbft` row in `vehicles_cars_sport_bvh.rpf`** (a copy of coquette's,
+  renamed). Next: fetch `core_bvh8.rpf` / `core_bvh4.rpf` at the main menu, find the sport BVH archive in the
+  concat, fetch it, add `vimod590` (copy of coquette's row), and work out the loose path the `bvhpack:`
+  device probes.

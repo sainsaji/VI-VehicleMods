@@ -45,8 +45,8 @@ int main(void) {
   }
   if (!base) { printf("lodprobe: game not found\n"); return 1; }
   printf("lodprobe: pid %d base %lx\n", pid, (unsigned long)base);
-  int types[] = {3, 2};
-  for (int t = 0; t < 2; t++) {
+  int types[] = {3};
+  for (int t = 0; t < 1; t++) {
     uint64_t m = q(base + MODULES + 8 * types[t]);
     uint64_t nodes = q(m + 0x78), bk = q(m + 0x88); uint32_t cnt = d(m + 0x90), mbase = d(m + 8);
     printf("module %d at %lx: buckets %u, base %u\n", types[t], (unsigned long)m, cnt, mbase);
@@ -59,8 +59,57 @@ int main(void) {
         s = d(nd + 12);
       }
       if (slot < 0) printf("  %-14s %016lx none\n", NAMES[i].n, (unsigned long)NAMES[i].h);
-      else printf("  %-14s %016lx slot %ld (stream index %ld)\n", NAMES[i].n, (unsigned long)NAMES[i].h,
-                  slot & 0x3FFFFF, (slot & 0x3FFFFF) + mbase);
+      else {
+        uint32_t idx = (uint32_t)(slot & 0x3FFFFF) + mbase; uint64_t bits = q(base + 0x0E758078ul);
+        uint8_t by = 0; mdbg_copyout(pid, bits + (idx >> 3), &by, 1);
+        uint64_t info = q(base + 0x0E758080ul); uint8_t inf[16] = {0};
+        if (info) mdbg_copyout(pid, info + 16ull * idx, inf, 16);
+        printf("  %-14s %016lx slot %ld (stream index %u) bit %d  rec@E758080:", NAMES[i].n,
+               (unsigned long)NAMES[i].h, slot & 0x3FFFFF, idx, (by >> (idx & 7)) & 1);
+        for (int k = 0; k < 16; k++) printf(" %02x", inf[k]);
+        printf("\n");
+      }
+    }
+  }
+  for (int t = 0; t < 26; t++) {
+    uint64_t m = q(base + MODULES + 8 * t); if (!m) continue;
+    uint32_t tag = d(m + 0xc) & 0x3f, cnt = d(m + 0x90);
+    printf("type %2d module %lx tag %u base %u buckets %u\n", t, (unsigned long)m, tag, d(m + 8), cnt);
+    if (tag != 17 && tag != 5) continue;
+    /* reverse: which hashes own the Coquette's / Italirsx's slots in this module */
+    uint64_t nodes = q(m + 0x78), bk = q(m + 0x88);
+    uint32_t want[] = {16952, 16960, 42226, 41571};
+    for (uint32_t b = 0; b < cnt && cnt < 200000; b++) {
+      uint32_t s2 = d(bk + 4 * b); int hops = 0;
+      while (s2 != 0xFFFFFFFFu && hops++ < 64) {
+        uint64_t nd = nodes + 16ull * s2; uint32_t sl = d(nd + 8) & 0x3FFFFF;
+        for (int w = 0; w < 4; w++) if (sl == want[w]) printf("  tag %u slot %u <- hash %016lx\n", tag, sl, (unsigned long)q(nd));
+        s2 = d(nd + 12);
+      }
+    }
+  }
+  {
+    uint64_t ht = q(base + 0x0E7C3600ul), reg = q(base + 0x0E758088ul);
+    uint32_t idxs[] = {725755 + 16952, 725755 + 16960, 247753 + 42226};
+    for (int k = 0; k < 3; k++) {
+      uint32_t h = d(ht + 4ull * idxs[k]); uint32_t cid = h >> 16;
+      uint64_t c = q(q(reg + (cid < 1000 ? 0x10 : 0x20)) + 8ull * (cid < 1000 ? cid : cid - 1000));
+      printf("stream %u handle %08x collection %u obj %lx vt +%lx\n", idxs[k], h, cid, (unsigned long)c,
+             (unsigned long)(q(c) - base));
+      for (int o = 0; o < 0x200; o += 8) {
+        uint64_t v = q(c + o); char str[96] = {0};
+        if (v > 0x1000000000ul && v < 0x2000000000ul) { mdbg_copyout(pid, v, str, 95);
+          int ok = 1; for (int z = 0; z < 6; z++) if (str[z] < 0x20 || str[z] > 0x7e) ok = 0;
+          if (ok) printf("  +%03x -> \"%s\"\n", o, str); }
+        else { memcpy(str, &v, 8); int ok = 1; for (int z = 0; z < 6; z++) if (str[z] < 0x20 || str[z] > 0x7e) ok = 0;
+          if (ok) printf("  +%03x inline \"%.40s\"\n", o, (char *)(uintptr_t)0 + 0 == 0 ? str : str); }
+      }
+      uint64_t inner = q(c + 0x58);
+      if (inner) { printf("  inner +0x58 %lx\n", (unsigned long)inner);
+        for (int o = 0; o < 0x300; o += 8) { uint64_t v = q(inner + o); char str[96] = {0};
+          if (v > 0x1000000000ul && v < 0x2000000000ul) { mdbg_copyout(pid, v, str, 95);
+            int ok = 1; for (int z = 0; z < 6; z++) if (str[z] < 0x20 || str[z] > 0x7e) ok = 0;
+            if (ok) printf("    +%03x -> \"%s\"\n", o, str); } } }
     }
   }
   return 0;
