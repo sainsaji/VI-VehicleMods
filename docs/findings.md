@@ -1754,3 +1754,67 @@ Model: `2015_w_motors_lykan_hypersport.glb` (same exporter layout as the vecarz 
   not yet known (no gaps; Itanium has two destructors to MSVC's one, so slots may move by 8).
 - Their mesh compiler (GLB to Xbox fragment 0x62 and textures) targets Xbox GPU formats, so we keep our own
   transplant pipeline for the PS5 resources. Textures may be worth a later look (`texture_dictionary/`).
+
+## A new car without the signature check: PS5 addresses and the in-place pack (2026-12-19)
+
+Goal: the Xbox 1.0.2.1 route of Vehicle Forge / Vise Forge (previous section) on PS5. Static work on
+`game/eboot.bin` with `tools/research/eboot.py` (segments, the 621,613 R_X86_64_RELATIVE relocations,
+capstone); the console was not touched.
+
+- **RawStreamer vtable** 0xA3DCE90 to 0xA3DD2A0: 131 slots, no RTTI (two zero words before it).
+  `GetName` (0x84183A0) is in it twice, at +0x1F8 and +0x330. Object 0x27C0 bytes. Loose-file entries:
+  page table at +0x25A8 (64 pages of 1,024 entries of 48 bytes), count +0x27A8, name map capacity
+  +0x27B0, buckets +0x27B8. Entry: +0 `RSC8` magic, +4 version byte and flags (bits 8 to 12), +8 packed
+  resource info (two u32), +0x10 a qword, +0x20 the path (copied), +0x28 type byte (0xFF: from the
+  extension). Handles: bits 10 to 15 page, 0 to 9 index.
+- **Slots: PS5 = Xbox - 8** (checked by what each one does):
+
+  | Xbox | PS5 | PS5 function | does |
+  |---|---|---|---|
+  | +0x2A8 GetEntryIndex | +0x2A0 | 0x135C470 (calls 0x135C480 with type 0xFF) | lower-cases, `\` to `/`, looks the path up; adds it when missing |
+  | +0x2B0 Hash32 | +0x2A8 | 0x8418230 | joaat of the base name (no folder, no extension) |
+  | +0x2B8 Hash64 | +0x2B0 | 0x8D8BD0 | 64-bit name hash, same shape |
+  | +0x2C0 FileTypeId | +0x2B8 | 0x1CC0CF0 | type byte, or from the extension (0xFF unknown) |
+  | +0x2E8 Size | +0x2E0 | 0x84180D0 | from the resource info when `RSC8` |
+  | +0x308 IsResource | +0x300 | 0x8418120 | `RSC8` and version not 0 |
+  | +0x318 ResourceInfo | +0x310 | 0x8418200 | entry +8, returned in rax (System V; MSVC used an out-pointer) |
+
+- **RawStreamer::sm_Instance = 0xE758090** (InitClass 0x4010EB0: refcount 0xE066090, new 0x27C0,
+  constructor 0x4010F00, the only code reference to the vtable).
+- **GetEntryIndex** (0x135C480) adds a loose file: when the path is not in the map it calls
+  **fiDevice::GetDevice(path, 1) = 0x1C9D9E0** (the Xbox hook target 0x968490's twin; null: returns
+  0xFFFF), the device's vt+0x148 (canonical name, 0x100 bytes), takes entry `count++`, lets the device
+  fill the header (vt+0x1A8), and stores the path and type.
+- **RegisterStreamingFile = 0x8ADCB80**, `u32 f(u32 handle)`: the stream index comes back in eax (Xbox:
+  out-pointer). Collection = registry **0xE758088** -> table (+0x10 for id < 1000, +0x20 for id >= 1000)
+  [handle >> 16]; a wrapper whose vt+0x78 is 0x55CAB0 is unwrapped to its +0x58. Then FileTypeId (0xFF:
+  fail), module = **module table 0xE555D70**[type] (GetStreamingModuleByTypeId is inlined), for resources
+  ResourceInfo against the module's version (+0x2C), Hash32, Hash64; key {3 or 4, hash}; module
+  vt+0x18 finds the slot (0x3FFFFF: none), vt+0xE8(hash32, hash64) adds one; **stream index = local +
+  module+8**; the **handle table** (pointer at 0xE7C3600)[index] = handle; resource bit in 0xE7C3618;
+  module vt+0x10(local, size). So on PS5 the function finds or adds the slot itself.
+- **Extensions by type id** (table 0x9ED4220): 0 rpf, 1 pmf, 2 pdr, **3 pft** (fragments; Xbox .zft),
+  4 pdd, 5 ptd, 6 pbn, 7 pbd, 8 ppd, 9 pbs, 10 psd, **11 pmt** (Xbox .zmt) ...
+- **The pack is stored uncompressed on PS5**: `lights_and_vehicleinfo` (0x6C515F365F7BDF08) spans
+  25,886,736 bytes = its virtual size + 16, ending in 20,912 zero bytes. Xbox recompresses it and pads to
+  the stored size; here there is no slack, and the row's size and compression are in the signed table.
+  So a definition can only change in place: give a spare car's definition the new name.
+  `tools/research/rename_car_inplace.py`: `italirsx` (Grotti, 12 hash uses like the Coquette) ->
+  `vimod590`: 12 h64 and the name in the pack, 2 names in the definition index (0xFBDBCF412C1E487F, after
+  a flag byte such as 0x84). **File test passed**: same size, table bytes identical, `openrage rpf9 list`
+  row-for-row identical (1,962), the index re-exports with `vimod590`.
+  `game/research/exp/inplace/vehicle_metadata.rpf`. Not on the console.
+- `payload/streamprobe` (read-only, built): compares the first 16 bytes of each function above with
+  the eboot, follows sm_Instance and lists its loose entries, the registry's first collections, the
+  module table (type, base, version, find/add) and the handle table. Not run yet: the game was not
+  running.
+- **Next (step 4)**, through our menu's RPC (`Invoker::CallEngine`, main thread): path into the game heap
+  (allocator 0x5D0100(size, 1), as GetEntryIndex uses), `idx = 0x135C470(raw, path)`, then
+  `RegisterStreamingFile(idx)` (collection 0 = RawStreamer: streamprobe shows table[0]), then check
+  modules[3]'s find with h64("vimod590_hi"). Files `vimod590.pft`, `_hi.pft`, `_mid.pft` as /app0
+  backports listed in `ampr_emu.index`. Open: (a) whether the car's archetype, made at startup from the
+  pack, takes fragments registered later (Vise Forge registers during the startup mount); the rename
+  alone answers part of it ("Unknown model" or a car with no model); (b) standalone RSC8 `.pft` files from
+  our builds (openrage writes rows inside archives; a loose file needs the RSC8 header and PS5 page
+  compression); (c) other files that name `italirsx` by h64 (its vehicle archive's registry) may
+  complain once it is renamed.
