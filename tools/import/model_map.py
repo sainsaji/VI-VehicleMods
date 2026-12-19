@@ -42,6 +42,7 @@ FIELDS = [
     ("mirror.centre_y", "range", "the mirror's centre, front to back"),
     ("mirror.centre_z", "range", "the mirror's centre, height"),
     ("bonnet.roles", "list", "material roles a bonnet piece can have (empty: no opening bonnet)"),
+    ("bonnet.objects", "list", "objects that are the bonnet, whole (for a bonnet cut into strips, with its vents)"),
     ("bonnet.y_min", "num", "a bonnet piece starts in front of this y"),
     ("bonnet.z_min", "num", "and above this height"),
     ("bonnet.min_width", "num", "and is wider than this"),
@@ -70,7 +71,7 @@ STARTER = {
         "door": {"abs_x": [0.55, 1.0], "inner_x_or_long": [0.65, 0.8], "y": [-0.9, 1.0], "z": [0.1, 1.15],
                  "not_objects": []},
         "mirror": {"abs_x_min": 0.95, "centre_y": [0.3, 0.9], "centre_z": [0.75, 1.05]},
-        "bonnet": {"roles": ["paint"], "y_min": 0.9, "z_min": 0.6, "min_width": 0.6, "abs_centre_x_max": 0.2},
+        "bonnet": {"roles": ["paint"], "objects": [], "y_min": 0.9, "z_min": 0.6, "min_width": 0.6, "abs_centre_x_max": 0.2},
         "boot": {"abs_x_max": 0.85, "y": [-2.4, -1.2], "z_min": 0.7, "surface": 0.08},
         "seats": {"abs_x": [0.05, 0.62], "y": [-0.6, 0.4], "z": [0.1, 1.05]},
         "underside_z_max": 0.3,
@@ -209,6 +210,9 @@ def part_of(lo, hi, role, obj, P):
     one_side = lo[0] * hi[0] >= 0 or min(abs(lo[0]), abs(hi[0])) < 0.02
     ax0, ax1 = sorted((abs(lo[0]), abs(hi[0])))
     side = "d" if c[0] < 0 else "p"
+    # objects named as the bonnet go to it whole (a bonnet cut into strips, with its vents)
+    if any(obj == o or obj.startswith(o + ".") for o in P["bonnet"].get("objects", [])):
+        return "bonnet"
     m = P["mirror"]
     if one_side and ax1 > m["abs_x_min"] and _within(c[1], m["centre_y"]) and _within(c[2], m["centre_z"]):
         return "mirror_" + side

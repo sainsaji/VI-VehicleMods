@@ -1906,3 +1906,23 @@ capstone); the console was not touched.
   (auto, +Y, -Y, +X, -X).
 - Both cars prepared again through the UI (37 s and 64 s), both "Ready to map", wheels picked.
   `~/Downloads/bmw_m3_competition_g80_ready.glb` replaced with the corrected one.
+
+### m3-competition map, made for the user (2026-12-19, 14:20)
+
+- Validate showed "No piece of the model is paint", no bonnet, and 78 generic material names
+  (`Material.032`, `3erg20_stitch_WHEEL.001_N`, `3erg20_screen2.001_N`). Roles were set from each
+  material's colour, alpha, emission and place in the scan: `Material.032` (whole outer body, 71k) and
+  `Material.001` (lower body and arches, 30k) paint; `Material.011`, `.058`, `.060` (alpha BLEND) glass;
+  `_29` (under the bonnet, 31k) engine; emissive `screen2` at the ends lamps, in the cabin interior;
+  cabin stitch materials interior; `Material.051` (exhaust tips) chrome; the brake/tyre bits left at the
+  left wheels (`Material.028`, `.039`, `.045`, `.064`, `_41`) drop; the remaining 16 black.
+- Material rules match by substring, so `…WHEEL.001_2` would also catch `_20`..`_29`. Rules are written as
+  `|<material>` (the material starts after the object name) and sorted longest first.
+- The "mod-shop parts" were wrong to drop: `bonnet1` (carbon, vented), `roof3` (roof scoop) and `spoiler2`
+  (wing) are the model's only bonnet, roof and wing. Only `chassis1` (an emissive underglow strip,
+  Object_29/32) is left out.
+- The bonnet is cut into 8 strips, each under 0.6 m wide and off centre, plus 12 vents, so no single piece
+  matched the bonnet rule. New map field **`bonnet.objects`**: objects that go to the bonnet whole,
+  in both `model_map.part_of` (editor) and `model_car_groups.part_of` (build). Here Object_14/17/20,
+  role black (the i8 map already built a black-trim bonnet). Result: bonnet 23 pieces, doors 526/317,
+  boot 718, mirrors 9/9; paint 106k triangles. Validate: only the interior-colours note.

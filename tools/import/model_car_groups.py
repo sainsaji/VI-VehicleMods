@@ -118,6 +118,9 @@ def part_of(pc):
     one_side = lo[0] * hi[0] >= 0 or min(abs(lo[0]), abs(hi[0])) < 0.02
     ax0, ax1 = sorted((abs(lo[0]), abs(hi[0])))
     side = "d" if c[0] < 0 else "p"
+    # objects named as the bonnet go to it whole (a bonnet cut into strips, with its vents)
+    if any(pc["obj"] == o or pc["obj"].startswith(o + ".") for o in P["bonnet"].get("objects", [])):
+        return "bonnet"
     m = P["mirror"]
     if one_side and ax1 > m["abs_x_min"] and within(c[1], m["centre_y"]) and within(c[2], m["centre_z"]):
         return "mirror_" + side
