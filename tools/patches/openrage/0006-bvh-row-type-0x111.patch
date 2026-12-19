@@ -1,0 +1,23 @@
+Vehicle BVH archives: rows of type 0x111 (acceleration structure, version 6), so rpf9 add can write one.
+
+diff --git a/crates/io/or-io/src/container/rpf/gta6_form_h.rs b/crates/io/or-io/src/container/rpf/gta6_form_h.rs
+index 10773571..6e2d9186 100644
+--- a/crates/io/or-io/src/container/rpf/gta6_form_h.rs
++++ b/crates/io/or-io/src/container/rpf/gta6_form_h.rs
+@@ -9,7 +9,7 @@ use super::rpf9_write::{cuts, SECTION_LIMIT};
+ use crate::error::{Error, Result};
+ 
+ /// The resource version of each headerless type code, the same on every row of that code.
+-pub const VERSIONS: [(u32, u8); 36] = [
++pub const VERSIONS: [(u32, u8); 37] = [
+     (0x02, 0xB1), // drawable
+     (0x03, 0x62), // fragment
+     (0x04, 0xB1), // drawable dictionary
+@@ -19,6 +19,7 @@ pub const VERSIONS: [(u32, u8); 36] = [
+     (0x0F, 0x06), // acceleration structure
+     (0x10, 0x07), // dictionary-shaped, acceleration archives
+     (0x11, 0x06), // acceleration structure
++    (0x111, 0x06), // acceleration structure, the vehicle BVH archives' rows (VI-VehicleMods)
+     (0x12, 0x17),
+     (0x43, 0x41), // clip dictionary
+     (0x45, 0x20),
