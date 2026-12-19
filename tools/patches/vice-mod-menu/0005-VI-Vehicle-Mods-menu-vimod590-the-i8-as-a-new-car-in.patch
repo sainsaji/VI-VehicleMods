@@ -1,0 +1,48 @@
+From 7d4bf06a9a6c95d75524ef97a1c759dc297cf051 Mon Sep 17 00:00:00 2001
+From: vimod <vimod@localhost>
+Date: Sat, 19 Dec 2026 17:24:19 +0530
+Subject: [PATCH 5/6] VI Vehicle Mods menu: vimod590 (the i8 as a new car) in
+ the spawner
+
+---
+ include/vehicles.hpp | 3 ++-
+ src/menu_ui.cpp      | 2 ++
+ 2 files changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/include/vehicles.hpp b/include/vehicles.hpp
+index cf409d8..9a0fe39 100644
+--- a/include/vehicles.hpp
++++ b/include/vehicles.hpp
+@@ -41,7 +41,7 @@ static constexpr CategoryInfo kCategories[] = {
+     { Category::CommercialUtility, "Commercial & Utility" },
+ };
+ 
+-static constexpr int kModelCount = 254;
++static constexpr int kModelCount = 255;
+ static constexpr Model kModels[kModelCount] = {
+     { "Cheetah2", 0xA7F6AF9F0637077Cull, Category::Supercars },
+     { "eboost", 0x8EA8FC103C513F9Aull, Category::Supercars },
+@@ -62,6 +62,7 @@ static constexpr Model kModels[kModelCount] = {
+     { "comet7", 0xF061C09618DF81F2ull, Category::Sports },
+     { "CometRetro", 0xD13C87879EDBAE35ull, Category::Sports },
+     { "Coquette", 0xEAAF21F38026627Dull, Category::Sports },
++    { "vimod590", 0x85CE19390F6E340Aull, Category::Sports }, /* VI Vehicle Mods: the i8 as a new car */
+     { "Coquette2", 0xD71B36A1BD18A62Cull, Category::Sports },
+     { "Coquette4", 0x96F79E5E3405B7E9ull, Category::Sports },
+     { "Cypher", 0x321B763D05866BADull, Category::Sports },
+diff --git a/src/menu_ui.cpp b/src/menu_ui.cpp
+index 5e9f87b..1bc05ef 100644
+--- a/src/menu_ui.cpp
++++ b/src/menu_ui.cpp
+@@ -234,6 +234,8 @@ void VehicleSpawnerPage() {
+   }
+   if (Action("Quick: Coquette", busy))
+     SpawnByName("coquette");
++  if (Action("Quick: i8 (new car, vimod590)", busy))
++    SpawnByName("vimod590");
+   if (Action("Quick: Tulip", busy))
+     SpawnByName("tulip");
+   if (Action("Quick: tulip2", busy))
+-- 
+2.52.0.windows.1
+

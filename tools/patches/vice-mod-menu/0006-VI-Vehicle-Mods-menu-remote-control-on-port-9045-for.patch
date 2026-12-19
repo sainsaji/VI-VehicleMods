@@ -1,0 +1,362 @@
+From bd77329d5774257ae5d8980d850f96167aebe16b Mon Sep 17 00:00:00 2001
+From: vimod <vimod@localhost>
+Date: Sat, 19 Dec 2026 17:28:44 +0530
+Subject: [PATCH 6/6] VI Vehicle Mods menu: remote control on port 9045 for the
+ PC's web UI (state, keys, pick, set, spawn)
+
+---
+ include/menu_ui.hpp |   3 +
+ src/main.cpp        |   3 +
+ src/menu_ui.cpp     | 144 ++++++++++++++++++++++++++++++++++++++++++--
+ src/remote.cpp      | 102 +++++++++++++++++++++++++++++++
+ 4 files changed, 248 insertions(+), 4 deletions(-)
+ create mode 100644 src/remote.cpp
+
+diff --git a/include/menu_ui.hpp b/include/menu_ui.hpp
+index cf7025e..c038c82 100644
+--- a/include/menu_ui.hpp
++++ b/include/menu_ui.hpp
+@@ -6,5 +6,8 @@ namespace MenuUI {
+ void Init();
+ void Tick(uint32_t liveButtons);
+ bool IsOpen();
++// VI-VehicleMods remote control (src/remote.cpp): runs one text command, writes a one-line
++// JSON reply, returns its length. Called from the remote thread.
++int RemoteCommand(const char *line, char *out, int cap);
+ 
+ } // namespace MenuUI
+diff --git a/src/main.cpp b/src/main.cpp
+index c39c085..b42fd67 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -4,6 +4,8 @@
+ #include "cave_ipc.hpp"
+ #include "ps5_types.hpp"
+ 
++namespace Remote { void Start(); }
++
+ #include <ps5/klog.h>
+ #include <stdio.h>
+ #include <unistd.h>
+@@ -37,6 +39,7 @@ int main() {
+     MenuUI::Init();
+     Injector::SyncVideoBuffers();
+     Injector::LogVideoDiagnostics("startup");
++    Remote::Start();
+     Injector::Notify("VI Vehicle Mods menu active: L3 + R3");
+ 
+     bool loggedFirstOpen = false;
+diff --git a/src/menu_ui.cpp b/src/menu_ui.cpp
+index 1bc05ef..8393149 100644
+--- a/src/menu_ui.cpp
++++ b/src/menu_ui.cpp
+@@ -11,6 +11,9 @@
+ #include <stdio.h>
+ #include <string.h>
+ #include <sys/time.h>
++#include <pthread.h>
++#include <stdlib.h>
++#include <unistd.h>
+ 
+ namespace MenuUI {
+ 
+@@ -53,6 +56,16 @@ uint64_t g_repeatMs[32] = {};
+ uint64_t g_lastToggleMs = 0;
+ bool g_comboLatch = false;
+ 
++// VI-VehicleMods remote control: the PC's web UI presses buttons through src/remote.cpp
++pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
++uint32_t g_remotePress = 0;      // buttons pressed once, on the next tick
++int g_remotePick = -1;           // row to select before that press
++bool g_remoteHome = false;
++char g_remoteSpawn[32] = {};
++uint64_t g_remoteSeenMs = 0;     // the pages run while the PC asked within the last 3 s
++volatile uint64_t g_tickNo = 0;
++bool g_padLive = true;           // the controller drives the menu only while it is open
++
+ bool g_select = false;
+ bool g_left = false;
+ bool g_right = false;
+@@ -91,7 +104,7 @@ bool Repeat(uint32_t button) {
+   if (g_pressed & button) {
+     return true;
+   }
+-  if (!(g_held & button)) {
++  if (!g_padLive || !(g_held & button)) {
+     return false;
+   }
+   int bit = __builtin_ctz(button);
+@@ -572,7 +585,16 @@ void Init() {
+   snprintf(g_stack[0].title, sizeof(g_stack[0].title), "VI Vehicle Mods");
+ }
+ 
++static void TickLocked(uint32_t liveButtons);
++
+ void Tick(uint32_t liveButtons) {
++  pthread_mutex_lock(&g_lock);
++  TickLocked(liveButtons);
++  g_tickNo = g_tickNo + 1;
++  pthread_mutex_unlock(&g_lock);
++}
++
++static void TickLocked(uint32_t liveButtons) {
+   TickInject();
+   UpdateInput(liveButtons);
+ 
+@@ -605,9 +627,30 @@ void Tick(uint32_t liveButtons) {
+     return;
+   }
+ 
+-  if (!g_open) {
++  // remote control: a spawn, a jump home, a row to pick and buttons pressed once
++  const bool remote = now - g_remoteSeenMs < 3000ULL;
++  if (g_remoteSpawn[0]) {
++    SpawnByName(g_remoteSpawn);
++    g_remoteSpawn[0] = '\0';
++  }
++  if (g_remoteHome) {
++    g_remoteHome = false;
++    g_depth = 0;
++  }
++  if (!g_open && !remote) {
++    g_remotePress = 0;
+     return;
+   }
++  g_padLive = g_open;
++  if (!g_open) {
++    g_pressed = 0;  // menu closed on the TV: the controller is the game's
++  }
++  if (g_remotePick >= 0) {
++    g_stack[g_depth].selected = g_remotePick;
++    g_remotePick = -1;
++  }
++  g_pressed |= g_remotePress;
++  g_remotePress = 0;
+ 
+   Level &lvl = g_stack[g_depth];
+   g_select = (g_pressed & Ps5Types::PAD_CROSS) != 0;
+@@ -650,18 +693,111 @@ void Tick(uint32_t liveButtons) {
+       g_count = 0;
+       g_select = g_left = g_right = false;
+       g_stack[g_depth].page();
+-    } else {
++    } else if (g_open) {
+       g_open = false;
+     }
+   }
+ 
+   static uint32_t s_idlePublish = 0;
+   const bool anyInput = up || down || g_select || g_left || g_right || back;
+-  if (anyInput || (++s_idlePublish % 15u) == 0u || !g_open) {
++  if (anyInput || (++s_idlePublish % 15u) == 0u) {  // closed: menuOpen 0 at most 4 times a second
+     PublishSnapshot();
+   }
+ }
+ 
+ bool IsOpen() { return g_open; }
+ 
++static int JsonStr(char *out, int cap, int n, const char *s) {
++  if (n < cap) out[n++] = '"';
++  for (; *s && n < cap - 3; ++s) {
++    unsigned char ch = (unsigned char)*s;
++    if (ch == '"' || ch == '\\') {
++      out[n++] = '\\';
++      out[n++] = (char)ch;
++    } else if (ch >= 32) {
++      out[n++] = (char)ch;
++    }
++  }
++  if (n < cap) out[n++] = '"';
++  return n;
++}
++
++static int StateJson(char *out, int cap) {
++  int n = snprintf(out, cap, "{\"ok\":true,\"open\":%s,\"busy\":%s,\"depth\":%d,\"selected\":%d,\"title\":",
++                   g_open ? "true" : "false", Cheats::GetStatus().spawnBusy ? "true" : "false", g_depth,
++                   g_stack[g_depth].selected);
++  n = JsonStr(out, cap, n, g_stack[g_depth].title);
++  n += snprintf(out + n, cap - n, ",\"path\":[");
++  for (int d = 0; d <= g_depth && n < cap - 64; ++d) {
++    if (d) out[n++] = ',';
++    n = JsonStr(out, cap, n, g_stack[d].title);
++  }
++  n += snprintf(out + n, cap - n, "],\"items\":[");
++  for (int i = 0; i < g_count && n < cap - 160; ++i) {
++    if (i) out[n++] = ',';
++    out[n++] = '[';
++    n = JsonStr(out, cap, n, g_items[i].text);
++    out[n++] = ',';
++    n = JsonStr(out, cap, n, g_items[i].value);
++    n += snprintf(out + n, cap - n, ",%s]", g_items[i].disabled ? "true" : "false");
++  }
++  n += snprintf(out + n, cap - n, "]}");
++  return n < cap ? n : cap - 1;
++}
++
++int RemoteCommand(const char *line, char *out, int cap) {
++  static const struct {
++    const char *name;
++    uint32_t btn;
++  } kKeys[] = {{"up", Ps5Types::PAD_UP},         {"down", Ps5Types::PAD_DOWN},
++               {"left", Ps5Types::PAD_LEFT},     {"right", Ps5Types::PAD_RIGHT},
++               {"select", Ps5Types::PAD_CROSS}, {"back", Ps5Types::PAD_CIRCLE}};
++  char cmd[16] = {}, arg[40] = {}, arg2[16] = {};
++  sscanf(line, "%15s %39s %15s", cmd, arg, arg2);
++  bool known = true;
++  pthread_mutex_lock(&g_lock);
++  const uint64_t start = g_tickNo, now = NowMs();
++  // the pages were not running (menu closed, PC quiet): let them run before answering
++  const bool wasIdle = !g_open && (!g_remoteSeenMs || now - g_remoteSeenMs >= 3000ULL);
++  g_remoteSeenMs = now;
++  if (!strcmp(cmd, "state")) {
++  } else if (!strcmp(cmd, "pick") || !strcmp(cmd, "set")) {
++    g_remotePick = atoi(arg);
++    g_remotePress = !strcmp(cmd, "pick")    ? Ps5Types::PAD_CROSS
++                    : !strcmp(arg2, "left") ? Ps5Types::PAD_LEFT
++                                            : Ps5Types::PAD_RIGHT;
++  } else if (!strcmp(cmd, "home")) {
++    g_remoteHome = true;
++  } else if (!strcmp(cmd, "open")) {
++    g_open = true;
++  } else if (!strcmp(cmd, "close")) {
++    g_open = false;
++  } else if (!strcmp(cmd, "spawn") && arg[0]) {
++    snprintf(g_remoteSpawn, sizeof(g_remoteSpawn), "%s", arg);
++  } else {
++    known = false;
++    for (const auto &k : kKeys) {
++      if (!strcmp(cmd, k.name)) {
++        g_remotePress = k.btn;
++        known = true;
++      }
++    }
++  }
++  pthread_mutex_unlock(&g_lock);
++  if (!known) {
++    return snprintf(out, cap, "{\"ok\":false,\"error\":\"unknown command\"}");
++  }
++  // two menu ticks (~35 ms): the first runs the command, the second draws the page again
++  if (strcmp(cmd, "state") || wasIdle) {
++    for (int i = 0; i < 40 && g_tickNo < start + 2; ++i) {
++      usleep(10000);
++    }
++  }
++  pthread_mutex_lock(&g_lock);
++  int n = StateJson(out, cap);
++  pthread_mutex_unlock(&g_lock);
++  return n;
++}
++
++
+ } // namespace MenuUI
+diff --git a/src/remote.cpp b/src/remote.cpp
+new file mode 100644
+index 0000000..22ea636
+--- /dev/null
++++ b/src/remote.cpp
+@@ -0,0 +1,102 @@
++// VI-VehicleMods: remote control for the menu over TCP, so the PC's web UI can drive it.
++//
++// Port 9045, one text command per line, one reply line per command:
++//   state                  -> {"ok":true,"open":..,"title":..,"path":[..],"selected":n,"items":[[text,value,disabled],..]}
++//   up | down | left | right | select | back | home | open | close
++//   pick <n>               select row n and press Cross
++//   set <n> left|right     select row n and press Left or Right (sliders, choices)
++//   spawn <model name>     spawn a vehicle by its model name (vimod590, coquette, ...)
++// Every command but "state" waits for the menu to run it and answers with the new state.
++// While the PC asks, the menu's pages run even when the overlay is closed on the TV; the
++// controller then drives the game as usual.
++#include "menu_ui.hpp"
++
++#include <ps5/klog.h>
++#include <netinet/in.h>
++#include <pthread.h>
++#include <stdio.h>
++#include <string.h>
++#include <sys/socket.h>
++#include <unistd.h>
++
++namespace Remote {
++
++namespace {
++
++constexpr int kPort = 9045;
++char g_reply[16384];
++
++void Serve(int c) {
++  char buf[512];
++  int have = 0;
++  for (;;) {
++    int n = (int)recv(c, buf + have, sizeof(buf) - 1 - have, 0);
++    if (n <= 0) {
++      return;
++    }
++    have += n;
++    buf[have] = '\0';
++    char *nl;
++    while ((nl = strchr(buf, '\n')) != nullptr) {
++      *nl = '\0';
++      if (nl > buf && nl[-1] == '\r') {
++        nl[-1] = '\0';
++      }
++      int len = MenuUI::RemoteCommand(buf, g_reply, sizeof(g_reply) - 2);
++      g_reply[len++] = '\n';
++      if (send(c, g_reply, len, 0) != len) {
++        return;
++      }
++      int rest = have - (int)(nl + 1 - buf);
++      memmove(buf, nl + 1, rest);
++      have = rest;
++      buf[have] = '\0';
++    }
++    if (have >= (int)sizeof(buf) - 1) {
++      return;  // a line too long: drop the client
++    }
++  }
++}
++
++void *Thread(void *) {
++  int s = socket(AF_INET, SOCK_STREAM, 0);
++  if (s < 0) {
++    klog_printf("VIVM remote: socket failed\n");
++    return nullptr;
++  }
++  int one = 1;
++  setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
++  sockaddr_in a{};
++  a.sin_family = AF_INET;
++  a.sin_port = htons(kPort);
++  a.sin_addr.s_addr = htonl(INADDR_ANY);
++  if (bind(s, (sockaddr *)&a, sizeof(a)) < 0 || listen(s, 2) < 0) {
++    klog_printf("VIVM remote: port %d busy\n", kPort);
++    close(s);
++    return nullptr;
++  }
++  printf("[ViceModMenu] remote control on port %d\n", kPort);
++  fflush(stdout);
++  klog_printf("VIVM remote: listening on %d\n", kPort);
++  for (;;) {
++    int c = accept(s, nullptr, nullptr);
++    if (c < 0) {
++      usleep(100000);
++      continue;
++    }
++    Serve(c);
++    close(c);
++  }
++  return nullptr;
++}
++
++}  // namespace
++
++void Start() {
++  pthread_t t;
++  if (pthread_create(&t, nullptr, Thread, nullptr) == 0) {
++    pthread_detach(t);
++  }
++}
++
++}  // namespace Remote
+-- 
+2.52.0.windows.1
+
