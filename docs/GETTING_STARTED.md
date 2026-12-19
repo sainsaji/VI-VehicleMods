@@ -74,8 +74,10 @@ step before you look for a model. On the Setup page press **Open the sample coup
    ![Build and check](img/ui_build.png)
 
 3. **Install.** Press **Install on the console**. Uploading while the game runs is fine.
-4. **Play.** Follow the list: payloads loaded, game (re)started, **Send the menu**, then in the game
-   press **L3 + R3** and spawn the donor car (the Coquette, under Sports). It is the coupe now.
+4. **Play.** Follow the list: payloads loaded, **Send the menu** (before starting the game: it puts in the
+   close game fix and skips the intro logos the moment the game starts), then start the game. In the game
+   press **L3 + R3**, or use **Menu remote** in the web UI, and spawn the donor car (the Coquette, under
+   Sports). It is the coupe now.
 
    ![Play: the order of things, with live status](img/ui_play.png)
 

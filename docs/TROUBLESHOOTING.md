@@ -86,7 +86,8 @@ Press **Back to the stock car** (it removes the entry first), restart, and insta
 archives renamed to `.rpf.off` must not be in the index either.
 
 **The menu does not open.** It cannot run next to VI-Patch: start the game without it. Send the menu
-once the game has loaded, then press L3 + R3.
+before starting the game (or with it running: it attaches at once), then press L3 + R3 about a minute
+after the game starts. Web UI, Menu remote: "Connected" means it is attached.
 
 **The car drives like the donor.** It does: handling, wheels and collision stay the donor's.
 

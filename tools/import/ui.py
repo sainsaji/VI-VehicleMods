@@ -515,9 +515,9 @@ def flow_state(name):
     if not on_console:
         steps["play"] = ("blocked", "Install first", "")
     elif con["game"]:
-        steps["play"] = ("todo", "The game is running", "Send the menu, then spawn the car (L3 + R3).")
+        steps["play"] = ("todo", "The game is running", "Spawn the car (Menu remote, or L3 + R3). No menu? Send it: it attaches at once.")
     elif con["ports"]["elfldr"]["open"]:
-        steps["play"] = ("todo", "The game is not running", "Start GTA VI on the console.")
+        steps["play"] = ("todo", "The game is not running", "Send the menu first, then start GTA VI: the close game fix and skip intro logos go in as it starts.")
     else:
         steps["play"] = ("todo", "The console does not answer", "Load the ELF loader and the payloads, then start the game.")
     return {"project": p, "steps": steps, "build": b}
@@ -625,6 +625,14 @@ class Handler(BaseHTTPRequestHandler):
             fl = flow_state(q.get("name", [""])[0])
             fl["menu_sent"] = next((h["started"] for h in JOB.history if h["title"].startswith("Send VI Vehicle Mods menu")
                                     and h["code"] == 0), "")
+            # the menu answers on its remote port once it is attached to the running game
+            fl["menu_live"] = False
+            if ps5.HOST and console_state().get("game"):
+                try:
+                    socket.create_connection((ps5.HOST, MENU_PORT), timeout=0.4).close()
+                    fl["menu_live"] = True
+                except OSError:
+                    pass
             self._json(fl)
         elif u.path == "/api/projects":
             out = []

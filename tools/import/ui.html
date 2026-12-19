@@ -412,12 +412,12 @@
 
     <!-- 6 PLAY -->
     <div class="page" id="p-play">
-      <div class="pagehead"><span class="num big" id="h-play">6</span><div><h2>Play</h2><p>Load the payloads, start the game, send the menu and spawn your car.</p></div></div>
+      <div class="pagehead"><span class="num big" id="h-play">6</span><div><h2>Play</h2><p>Load the payloads, send the menu, start the game and spawn your car.</p></div></div>
       <div class="next" id="x-play"></div>
       <section class="card">
         <h3>In this order</h3>
         <div class="list playlist" id="playlist"></div>
-        <div class="row"><button class="primary" id="b-menu">Send the menu</button><span class="note" style="margin:0">Waits about 15 s for the menu's answer.</span>
+        <div class="row"><button class="primary" id="b-menu">Send the menu</button><span class="note" style="margin:0">Best before starting the game (the console then says "start GTA VI now"). Waits about 15 s for the menu's answer.</span>
           <button data-go="remote">Menu remote</button></div>
       </section>
       <section class="card" id="sharebox">
@@ -493,7 +493,7 @@
               <button id="b-firstperson" title="First-person camera: R3 + D-pad Right in game">First person</button>
               <button id="b-sigoff" title="Research only: send before the game starts. Not needed to import cars.">Signature check off (research)</button>
             </div>
-            <p class="note">Send once the game has loaded. Signature check off is for research on new cars only; normal imports never need it.</p></section>
+            <p class="note">The menu already applies the close game fix and first person; these are for use without it. Send once the game has loaded. Signature check off is for research on new cars only; normal imports never need it.</p></section>
           <section class="card"><h3>Recordings</h3><div id="recs" class="note">Press Refresh to list the game's latest recordings.</div>
             <div class="row"><button id="b-recs">Refresh</button></div><p class="note" id="recfolder"></p></section>
           <section class="card"><h3>Recent steps</h3><div id="hist" class="list note">Nothing has run since the tool started.</div>
@@ -712,7 +712,7 @@ function renderMenu(st) {
   MR.st = st;
   const box = $("mr-list");
   if (!st.ok) {
-    $("mr-state").innerHTML = item("warn", esc(st.error || "no answer"), "", "Send the menu from Play (Send the menu) with the game running, then come back here.");
+    $("mr-state").innerHTML = item("warn", esc(st.error || "no answer"), "", "Send the menu from Play (best before starting the game; it attaches about a minute after the game starts), then come back here.");
     box.innerHTML = ""; $("mr-path").textContent = ""; return;
   }
   $("mr-state").innerHTML = `<span class="chip ok">Connected</span> <span class="chip ${st.open ? "warn" : "muted"}">${st.open ? "Shown on the TV" : "Hidden on the TV"}</span>${st.busy ? ` <span class="chip warn">Spawning…</span>` : ""}`;
@@ -1034,9 +1034,10 @@ function renderPlay(f) {
     [P.ftp.open, "ftpsrv loaded (port 2121)", P.ftp.open ? "" : "Send ftpsrv.elf to the ELF loader."],
     [P.klog.open, "klogsrv loaded (port 3232), optional", P.klog.open ? "" : "Helps when something goes wrong; not needed to play."],
     [P.smp.open, "ShadowMount+ running", P.smp.open ? "" : "Send ShadowMount+ (1.7beta12 or newer) before starting the game."],
-    [!!f.menu_sent, "Menu sent", f.menu_sent ? "sent " + f.menu_sent : "Press Send the menu, best before starting the game: it waits for GTA VI and puts in the close game fix and skip intro logos the moment it starts (not next to VI-Patch)."],
-    [c.game, "GTA VI started", c.game ? "" : "Start the game. If it was running before Install, restart it (and send the menu again first)."],
-    [null, `In game: press L3 + R3, open the spawner and spawn the ${esc(donorName(p ? p.donor : ""))}`, "", "Or find one in traffic. Your car shows in its place. Not there? See docs/TROUBLESHOOTING.md."],
+    [f.menu_live || (!!f.menu_sent && !c.game), "Menu sent", f.menu_live ? "running in the game" : f.menu_sent ? (c.game ? "sent " + f.menu_sent + ", not answering yet (it attaches about a minute after the game starts; after a game restart, send it again)" : "sent " + f.menu_sent + ": waiting for the game") : "",
+      f.menu_live ? "" : "Press Send the menu before starting the game: it waits for GTA VI and puts in the close game fix and skip intro logos the moment it starts. Sent with the game running, it attaches at once. Not next to VI-Patch."],
+    [c.game, "GTA VI started", c.game ? "" : "Start the game now. If it was running before Install, close it, send the menu, and start it again."],
+    [null, `Spawn the ${esc(donorName(p ? p.donor : ""))}: Menu remote here, or L3 + R3 and the spawner in game`, "", "Or find one in traffic. Your car shows in its place. Not there? See docs/TROUBLESHOOTING.md."],
   ];
   $("playlist").innerHTML = rows.map(([ok, t, d, fix], i) => `<div class="item"><span class="num ${ok ? "done" : ok === null ? "" : "todo"}">${i + 1}</span><span>${t}${d ? `<div class="d">${esc(d)}</div>` : ""}</span><span></span>${fix ? `<div class="fix">${esc(fix)}</div>` : ""}</div>`).join("");
   $("b-menu").disabled = S.running || !P.elfldr.open;

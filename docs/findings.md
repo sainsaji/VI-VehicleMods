@@ -2143,3 +2143,8 @@ capstone); the console was not touched.
   process name (as `FindGameProcess` does). Menu patch **0008**: the same name test, plus the full search
   every 3 s as a last resort. Sent again with the game running: attached, "menu active", remote on 9045,
   `/api/menu` answers. The before-the-game path (logos skipped) is still to be seen by the user.
+- UI and docs now say "send the menu, then start the game": Play page header, the list (Menu sent before GTA
+  VI started; the menu step is done when it answers on port 9045 with the game running, or "waiting for the
+  game" before it), the flow's next step ("Send the menu first, then start GTA VI"), Menu remote's hint,
+  GETTING_STARTED, TROUBLESHOOTING, README. `/api/flow` has `menu_live` (port 9045, 0.4 s, only while the
+  game runs). Checked on 8777 with headless Edge; the user's server restarted.

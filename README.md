@@ -47,7 +47,7 @@ On Linux or macOS: `./start.sh`. Then follow [Getting started](docs/GETTING_STAR
 4. **Build and check:** validate, cut the model in Blender, patch the donor's archive at its exact size,
    run the offline checks.
 5. **Install:** upload over FTP; ShadowMount+ serves it in place of the game's own archive.
-6. **Play:** payloads, start the game, send the menu, spawn the donor: it is your car.
+6. **Play:** payloads, send the menu, start the game, spawn the donor: it is your car.
 
 ![Map parts: the model coloured by part, with the part boxes](docs/img/ui_map.png)
 
