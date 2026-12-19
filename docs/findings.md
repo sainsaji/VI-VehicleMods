@@ -2036,3 +2036,13 @@ capstone); the console was not touched.
 - Encoding: edit scripts that open files without `encoding="utf-8"` use cp1252 here. One such edit put a
   bare 0x85 byte ("…") into ui.html in the Guess roles commit, and a failed write truncated ui.html (restored
   from git). Fixed; open files as UTF-8 in edit scripts.
+
+### ford_mustang_gt3 imported (2026-12-19, 17:00)
+
+- `ford_mustang_gt3.glb` (Sketchfab, VTX, CC-BY-NC-SA-4.0), car `ford_mustang_gt3`, no map yet. 358k body
+  triangles + 17k glass, 85 objects, 39 materials (generic `mat_5xx` plus some named: Window, Glass_Yellow,
+  Plastic_black_material), no hub empties. Drawn from its vertices: straight along the file's Z axis, wheels on,
+  wing at -Z, 2.10 m wide, 1.45 m high, 5.06 m long (with the wing).
+- **The model check's size is wrong for this file:** it says 5.57 x 3.48 x 2.08 m. `model_report.facts` takes
+  each mesh's accessor min/max box through the node transforms; rotated nodes blow the box up. Prepare model
+  measures the real vertices, so it is not affected. To fix: report from the vertices, or say "about".
