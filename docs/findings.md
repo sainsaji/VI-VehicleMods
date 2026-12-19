@@ -2278,3 +2278,19 @@ capstone); the console was not touched.
   186-file index; each checked at four ranges including the end. Undo if it crashes: delete or `.off`
   `data.rpf` and `common.rpf` (they would otherwise shadow the game's own), `vehicle_metadata.rpf` ->
   `.inplace.off`, `ampr_emu.sizefix.index`, the ford_mustang_gt3 sport build back.
+
+### Test 2c result, and the switch to the signature check off (2026-12-19, 15:1x)
+
+- Test 2c (every outside reference renamed too) crashed at the same RIP 0x3E397AD / backtrace 0x2188867. Taken
+  off: `data.rpf`, `common.rpf` -> `.inplace.off`, metadata `.inplace.off`, size-fix index, Mustang sport build
+  back (read back). Three crashes at one address whatever was renamed around it: the outside references are not
+  the cause. Most likely the archetype's own model: every car has a fragment named exactly as the car, and
+  `vimod590` has none in the sport archive. Renaming or adding a fragment row changes the signed table.
+- **The user chose the signature check off** for the new-car work (it was dropped on 2026-12-17).
+- On the console now (15:13, each read back at 4 ranges): the 2026-12-17 set that spawned vimod590 —
+  `newcar2/lodtest` sport archive (389,077,280: i8 on the Coquette, vimod590 with its own three fragments,
+  registry lods coquette_hi/coquette_mid/vimod590) and `newcar3/pack` `vehicle_metadata.rpf` (169,837,904,
+  the `.off` copy renamed back), index `game/research/exp/sigoff/ampr_emu.index` (186).
+- Sent: the menu (it was waiting for the game: klog shows its full search; `ps5.py send --wait` did not
+  return with the menu, stopped after 90 s), then `sigoff.elf` (sent after the menu, which ends other
+  `payload.elf` processes).
