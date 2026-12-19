@@ -57,13 +57,14 @@ int main(void) {
   sysctl(mib, 4, kp, &len, NULL, 0); size_t step = ((struct kinfo_proc *)kp)->ki_structsize;
   for (size_t i = 0; i < len / step; i++) {
     struct kinfo_proc *p = (struct kinfo_proc *)(kp + i * step);
-    if (strcmp(p->ki_comm, "eboot.bin")) continue;
+    /* Any process with an eboot.bin module: under ShadowMount+ the game's process name can differ. */
+    if (p->ki_pid < 10) continue;
     uint32_t hd = 0; if (kernel_dynlib_handle(p->ki_pid, "eboot.bin", &hd)) continue;
     /* Other homebrew apps run as eboot.bin too: take the one whose code matches the game's. */
     uint64_t b0 = kernel_dynlib_mapbase_addr(p->ki_pid, hd); uint8_t h0[16] = {0};
     mdbg_copyout(p->ki_pid, b0 + FNS[0].va, h0, 16);
     int match = !memcmp(h0, FNS[0].head, 16);
-    printf("candidate pid %d base %lx %s\n", p->ki_pid, (unsigned long)b0, match ? "is the game" : "not the game");
+    printf("candidate pid %d (%s) base %lx %s\n", p->ki_pid, p->ki_comm, (unsigned long)b0, match ? "is the game" : "not the game");
     if (match) { pid = p->ki_pid; base = b0; }
   }
   if (!base) { printf("streamprobe: game not found\n"); return 1; }

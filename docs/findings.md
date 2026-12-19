@@ -2172,3 +2172,25 @@ capstone); the console was not touched.
   is sent before the game (close game fix and skip intro logos at start; menu patches 0005 to 0008), and
   `Invoker::CallEngine` is the way for step 4's RPC. Build: the build turns inside-out paint, glass and lamp
   groups (`face_out`), Validate reports them.
+
+## Renamed spare car: streamprobe in play and the step-2 upload (2026-12-19, 14:1x)
+
+- **streamprobe, second run (14:1x):** "game not found" again, with no `candidate` line at all. Cause 1: the probe
+  took only processes named exactly `eboot.bin`; under ShadowMount+ the game's process name can differ (the menu
+  had the same bug, patch 0008). Fixed: every process (pid >= 10) with an `eboot.bin` module is a candidate, the
+  one whose code at RawStreamer::GetName matches is the game, and each line names the process. Cause 2: the game
+  was not running. The rebuilt probe listed 24 candidates (payload.elf x2, shadowmountplus, klogsrv, ftpsrv,
+  kstuff, pldmgr, elfldr, Sce* daemons, SceShellUI), none the game. The menu's remote on 9045 answered anyway: it
+  runs as `payload.elf` and waits for the game (patch 0007), so an answer on 9045 does not by itself mean the
+  game is up. Step 1 waits for the game to be in play.
+- **Stale index row found:** the console's `ampr_emu.index` (185 files, Dec 17 15:00, same as `game/ampr_emu.index`)
+  lists `vehicles_cars_sport.rpf` at 389,077,280 bytes (the sigoff `newcar2` build), but the backport file is
+  370,294,544 (stock size, the Mustang build of 12:29). It loads, but the index claims 18.8 MB that is not there.
+  The backport folder also holds `vehicle_metadata.rpf.off` (169,837,904, the sigoff pack test, not in the index)
+  and `common.rpf.off`.
+- **Step 2 prepared, not uploaded** (`game/research/exp/inplace/console/`): `ampr_emu.index` (186 files: sport at
+  370,294,544, plus `/app0/data/packs/base/data/vehicles/vehicle_metadata.rpf` = 185,378,656);
+  `ampr_emu.sizefix.index` (185, only the sport size fixed: the one to put back if step 2 fails);
+  `ampr_emu.before.index` (the console's copy). Archive `game/research/exp/inplace/vehicle_metadata.rpf`
+  sha1 7a2e27bb... Note: run `add_ampr_index_entry.py` from Git Bash with `MSYS_NO_PATHCONV=1`, or `/app0/...`
+  turns into `C:/Program Files/Git/app0/...`.
