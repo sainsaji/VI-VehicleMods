@@ -1,0 +1,73 @@
+{
+  "about": "W Motors Lykan HyperSport 2015 (.glb, same exporter layout as the vecarz i8: wheel empties, Icosphere, split by material, panels as loose pieces). Boxes are in the model frame: metres, +Y front, Z up, ground at 0, before the fit to the donor. The front clip (hood and front wings) and the rear deck (engine cover and rear wings) are single pieces, so the bonnet and boot rules never match: only the doors open.",
+  "import": {
+    "scale": 100,
+    "turn_z_deg": 180,
+    "drop_objects": [
+      "Icosphere"
+    ]
+  },
+  "wheels": {
+    "empties": [
+      "3DWheel Front L",
+      "3DWheel Front R",
+      "3DWheel Rear L",
+      "3DWheel Rear R"
+    ],
+    "drop_children": true
+  },
+  "materials": [
+    ["Calliper", "drop"],
+    ["ManufacturerP", "drop"],
+    ["BadgeA", "drop"],
+    ["Red_glass", "lens"],
+    ["Paint_Material", "paint"],
+    ["Coloured_Material", "accent"],
+    ["Carbon1", "black"],
+    ["Grille", "black"],
+    ["Window_Material", "glass"],
+    ["LightA", "lamp"],
+    ["EngineA", "engine"],
+    ["InteriorA", "interior"],
+    ["SeatBelt", "interior"],
+    ["Base_Material", "underside"],
+    ["", "black"]
+  ],
+  "parts": {
+    "door": {
+      "abs_x": [0.5, 0.95],
+      "inner_x_or_long": [0.58, 0.8],
+      "y": [-0.97, 1.2],
+      "z": [0.09, 1.1],
+      "not_objects": ["SeatBelt"]
+    },
+    "mirror": {
+      "abs_x_min": 0.95,
+      "centre_y": [0.3, 0.75],
+      "centre_z": [0.75, 1.0]
+    },
+    "bonnet": {
+      "roles": [],
+      "y_min": 9,
+      "z_min": 9,
+      "min_width": 9,
+      "abs_centre_x_max": 0
+    },
+    "boot": {
+      "abs_x_max": -1,
+      "y": [9, 9],
+      "z_min": 9,
+      "surface": 0.08
+    },
+    "seats": {
+      "abs_x": [0.05, 0.62],
+      "y": [-0.5, 0.42],
+      "z": [0.12, 1.05]
+    },
+    "underside_z_max": 0.3,
+    "lamp_y": [1.2, -1.2],
+    "lens_front_y_min": 1.5,
+    "lens_rear_y_max": -1.5,
+    "floor_z_max": 0.45
+  }
+}

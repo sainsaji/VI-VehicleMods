@@ -1699,3 +1699,58 @@ landed in body cells), but on a donor whose rear window shares the boot's cells 
 - Test now (one change): vimod590's registry lods = coquette_hi, coquette_mid, vimod590
   (`game/research/exp/newcar2/lodtest/`). Detailed -> our renamed hi/mid rows are not loadable; still
   blocky -> the car never asks for a hi/mid model.
+
+## 2026-12-17: W Motors Lykan HyperSport on the Coquette
+
+Model: `2015_w_motors_lykan_hypersport.glb` (same exporter layout as the vecarz i8), map
+`tools/import/models/lykan_hypersport.json`, build `game/custom/lykan/out/coquette_hatch/`, installed.
+
+- Wheelbase 2.626 m -> 2.753 m (scale 1.048). 130k triangles; paint fits its slot whole (11.6k), doors 1.7k paint each.
+- The front clip (hood with both front wings) and the rear deck (engine cover with rear wings) are each one
+  loose piece, so there is no bonnet or boot to open: the map's bonnet and boot rules never match. Doors open
+  (hinges moved 0.68 m forward to the door's front edge); the side intakes are on the doors and swing with them.
+- Badges dropped (the badge code picks the i8's BMW roundel); the badge slot is left empty, and
+  `tri_check.py` now accepts an empty slot with no group file.
+- Front lamp lenses thinned hard (272 -> 54 triangles per side; the Coquette's lens_f slot is small).
+- Offline checks PASS. **Seen in game 2026-12-17 20:40** (`~/Videos/GTA6 mods/20261217_203959_00540485.webm`): spawns as the Coquette, drives, a door opens. Pale wedges show at the side window behind the door glass.
+- The crash on the restart before was the experimental `vehicle_metadata.rpf` (vimod590, needs sigoff), not the Lykan: renamed to `.rpf.off` on the console and dropped from `ampr_emu.index`. A stock Coquette after a console restart meant ShadowMount+ was not loaded.
+- Both cars at once (2026-12-17 21:00): the detailed i8 rebuilt on the '72 Tulip (`i8tulip`, `--donor tulip`,
+  `vehicles_cars_muscle.rpf`) next to the Lykan on the Coquette. Offline checks PASS; lattice WARN (boot up to
+  77 cm, bonnet 11 cm, doors 15 cm past their stock lattice: expect hatch or bonnet twisting when opened). This
+  replaced the GTA V add-on i8 that was on the Tulip 2. Not yet seen in game.
+
+## Vehicle Forge / Vise Forge (zexrox, PC): what carries over to PS5 (2026-12-19)
+
+- Repos cloned read-only to `d:/tmp/forge/` (vehicle-forge GPL-3.0-only, vise-forge MIT). They run the
+  **Xbox Series 1.0.2.1** title on Windows under the "Vodka" runner and add a car **next to** its donor
+  (Phoenix), with its own name and handling, spawned through the Vise menu.
+- **Same data as ours:** our PS5 `common.rpf` row 173 `changesets/ccs_core_vehicle_nonrpf.meta` (1,590
+  bytes) decrypts to SHA-256 `419b78c9…38a3`, exactly their pinned Xbox `XML_EXPORT_SHA`. Copy at
+  `game/research/forge/hash_045d1fc0b029af8e`. (Extract by hash: `rpf9 extract … --entry 0x045D1FC0B029AF8E
+  --decrypt --exe game/eboot.self.bin`; the path form finds no entry.)
+- **Their add-on route, three parts** (`vehicle_runtime/startup.py`, `reference_host.py`, vise-vfs):
+  1. Car definition: the 26,083,328-byte type-0x7a "startup body" (`lights_and_vehicleinfo`, our 25.9 MB
+     pack in `vehicle_metadata.rpf`) gets the new car (`research/startup_family.py: extend`), is
+     zopfli-compressed and padded to the **same stored size** (9,105,758) and written **in place**, so
+     the archive table does not change. (Our vimod590 added a second pack, which changed the table and
+     needed sigoff.)
+  2. Model files served loose: `<car>.zft`, `_hi`, `_mid` (RSC8 0x62 fragments) and
+     `<car>_vehicleinfostr.zmt` (+ optional `_handlinginfo.zmt`) under `common:/sdk_addons/`. The
+     changeset above gets one `STREAMING_FILE` item per fragment and its `HANDLING_FILE` points at an
+     extended copy. A hook on `rage::fiDevice::GetDevice` (Xbox RVA 0x968490) sends those paths to a loose
+     device.
+  3. In-game registration: a hook on `strPackfileManager::RegisterStreamingFile` (0x258E220) plus
+     `RawStreamer::sm_Instance` (0x7BC7FC0), `GetStreamingModuleByTypeId` (0x55AEC90), `MakeStrIndex`
+     (0x4D9EDB0), the fiCollection registry (0x98D4B30) and others register the loose files with the
+     streamer, like FiveM's `stream/` folder.
+  No part adds rows to a signed table, so **no signature check off**.
+- **What PS5 needs:** the same calls at PS5 addresses, in a payload in the game (as the menu and
+  scripthook-vi already are). Their addresses are Xbox (MSVC) only, and the PS5 eboot has almost no
+  strings, so each function has to be found by structure.
+- Start: PS5 `RawStreamer` name string VA 0x9C68F15. Its only user is the `GetName()` method at
+  **0x84183A0** (`lea rax,[str]; ret`). That method appears in two vtables, at **0xA3DD088** and
+  0xA3DD1C0 (found from the RELA entries: R_X86_64_RELATIVE, addend = the method). The relocation table
+  at file 0xABED058 has 622,349 entries; a numpy copy is in the scratchpad (`rela.npy`). Vtable bounds are
+  not yet known (no gaps; Itanium has two destructors to MSVC's one, so slots may move by 8).
+- Their mesh compiler (GLB to Xbox fragment 0x62 and textures) targets Xbox GPU formats, so we keep our own
+  transplant pipeline for the PS5 resources. Textures may be worth a later look (`texture_dictionary/`).

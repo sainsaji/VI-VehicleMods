@@ -60,6 +60,10 @@ def main():
     for (mi, pi), grp in sorted(slots.items()):
         g = geos.get((mi, pi))
         path = os.path.join(groups, grp + ".npz")
+        if g is not None and not os.path.exists(path) and len(g.triangles) <= 1:
+            # the car has nothing for this group (no badge, say): transplant_groups left the slot empty
+            print(f"ok   {mi}.{pi} {grp}: no group, slot empty ({len(g.triangles)} triangles)")
+            continue
         if g is None or not os.path.exists(path):
             print(f"FAIL {mi}.{pi} {grp}: {'no such geometry' if g is None else 'no group file'}")
             fails += 1
