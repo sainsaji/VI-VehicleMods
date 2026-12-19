@@ -1,0 +1,260 @@
+{
+  "about": "",
+  "import": {
+    "scale": 1,
+    "turn_z_deg": 0,
+    "drop_objects": []
+  },
+  "wheels": {
+    "empties": [
+      "wheel_lf",
+      "wheel_rf",
+      "wheel_lr",
+      "wheel_rr"
+    ],
+    "drop_children": true
+  },
+  "materials": [
+    [
+      "|AR3DMat_Procedural_Realistic_Mirror",
+      "black"
+    ],
+    [
+      "|AR3DMat_PBR_Light_Cool_White",
+      "lamp"
+    ],
+    [
+      "|Light_grey_metallic_plastic",
+      "interior"
+    ],
+    [
+      "|Plastic_black_material",
+      "interior"
+    ],
+    [
+      "|Black_Plastic_Glossy",
+      "black"
+    ],
+    [
+      "|Glass_Yellow",
+      "glass"
+    ],
+    [
+      "|mat_607",
+      "paint"
+    ],
+    [
+      "|mat_588",
+      "interior"
+    ],
+    [
+      "|mat_589",
+      "interior"
+    ],
+    [
+      "|mat_572",
+      "black"
+    ],
+    [
+      "|mat_751",
+      "interior"
+    ],
+    [
+      "|mat_591",
+      "interior"
+    ],
+    [
+      "|mat_577",
+      "black"
+    ],
+    [
+      "|mat_583",
+      "interior"
+    ],
+    [
+      "|mat_608",
+      "interior"
+    ],
+    [
+      "|mat_580",
+      "interior"
+    ],
+    [
+      "|mat_578",
+      "black"
+    ],
+    [
+      "|mat_584",
+      "black"
+    ],
+    [
+      "|mat_575",
+      "interior"
+    ],
+    [
+      "|mat_582",
+      "interior"
+    ],
+    [
+      "|mat_586",
+      "interior"
+    ],
+    [
+      "|mat_576",
+      "interior"
+    ],
+    [
+      "|mat_797",
+      "black"
+    ],
+    [
+      "|mat_804",
+      "drop"
+    ],
+    [
+      "|mat_791",
+      "interior"
+    ],
+    [
+      "|mat_306",
+      "lamp"
+    ],
+    [
+      "|mat_579",
+      "black"
+    ],
+    [
+      "|mat_305",
+      "black"
+    ],
+    [
+      "|mat_790",
+      "black"
+    ],
+    [
+      "|mat_350",
+      "black"
+    ],
+    [
+      "|mat_789",
+      "interior"
+    ],
+    [
+      "|mat_590",
+      "interior"
+    ],
+    [
+      "|mat_754",
+      "black"
+    ],
+    [
+      "|mat_347",
+      "black"
+    ],
+    [
+      "|Window",
+      "glass"
+    ],
+    [
+      "paint",
+      "paint"
+    ],
+    [
+      "glass",
+      "glass"
+    ],
+    [
+      "window",
+      "glass"
+    ],
+    [
+      "light",
+      "lamp"
+    ],
+    [
+      "interior",
+      "interior"
+    ],
+    [
+      "seat",
+      "interior"
+    ],
+    [
+      "",
+      "black"
+    ]
+  ],
+  "parts": {
+    "door": {
+      "abs_x": [
+        0.55,
+        1
+      ],
+      "inner_x_or_long": [
+        0.65,
+        0.8
+      ],
+      "y": [
+        -0.9,
+        1
+      ],
+      "z": [
+        0.1,
+        1.15
+      ],
+      "not_objects": []
+    },
+    "mirror": {
+      "abs_x_min": 0.95,
+      "centre_y": [
+        0.3,
+        0.9
+      ],
+      "centre_z": [
+        0.75,
+        1.05
+      ]
+    },
+    "bonnet": {
+      "roles": [
+        "paint"
+      ],
+      "objects": [],
+      "y_min": 0.9,
+      "z_min": 0.6,
+      "min_width": 0.6,
+      "abs_centre_x_max": 0.2
+    },
+    "boot": {
+      "abs_x_max": 0.85,
+      "y": [
+        -2.4,
+        -1.2
+      ],
+      "z_min": 0.7,
+      "surface": 0.08
+    },
+    "seats": {
+      "abs_x": [
+        0.05,
+        0.62
+      ],
+      "y": [
+        -0.6,
+        0.4
+      ],
+      "z": [
+        0.1,
+        1.05
+      ]
+    },
+    "underside_z_max": 0.3,
+    "lamp_y": [
+      1.3,
+      -1.3
+    ],
+    "lens_front_y_min": 1.5,
+    "lens_rear_y_max": -1.5,
+    "floor_z_max": 0.4
+  }
+}
