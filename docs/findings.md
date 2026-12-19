@@ -2064,3 +2064,9 @@ capstone); the console was not touched.
 - The user never found Guess roles: it sat under the Materials rules, a scroll down in the side panel. Now also
   a **Guess roles** button in the map toolbar (by Scan model / Save map) that opens the guesses. Checked with
   headless Edge on 8765 (read only: guesses shown, nothing saved).
+- Mustang Guess roles (front -Y prepare): paint `mat_607` (textured livery body, 61k; the build paints one
+  colour, so the livery goes), interior 16 materials (roll cage and cabin, 99-100% in the cabin box), glass
+  `Window` + `Glass_Yellow`, lamps `AR3DMat_PBR_Light_Cool_White` (headlights) + `mat_306` (glowing, rear),
+  drop `mat_804` (rear-left brake bits), the rest black. `mat_572` (16k, white metal, all over the car) is small
+  hardware: black is right. Side and top views checked. The starter boxes find doors (1,121 pieces), mirrors
+  and boot (1,263, wing included) but no bonnet yet. Not saved by the user yet at 17:2x.
