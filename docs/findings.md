@@ -2420,3 +2420,24 @@ Next:
   TROUBLESHOOTING has a "New cars" section. Checked on 8777 (headless Edge; the menu was not attached yet).
   The user's server on 8765 needs a restart for the `newcars` command. The Console panel still says
   "Patched Coquette: ford_mustang_gt3" while the console has the i8 `lodtest` sport build (put there by hand).
+
+### The automatic fix in game, and vimod590 becomes the Mustang (2026-12-19, 16:3x)
+
+- **In game 21:56 / 21:59 (console clock; shots `20261219_215617_*`, `_215952_*`):** with menu patch 0009 the
+  menu reports "1 of 1 have a BVH" and archprobe shows vimod590 +0x78 = 0x04404238. A vimod590 spawned before the
+  menu attached is blocky (21:56); one spawned after it is the detailed i8 and does not change at distance
+  (21:59, photo mode). The info panel says "INVETERO COQUETTE": the definition is a copy of the Coquette's,
+  so its make and model labels are the Coquette's.
+- Restart note: sigoff and the menu each last one game start. The user restarted at once after a 4-minute run
+  (21:46 to 21:51) and the second start crashed at RIP 0x8802C67 (the signature crash): neither was sent again.
+- **vimod590 = Ford Mustang GT3 (user's choice):** `game/research/exp/sigoff/mustang/vehicles_cars_sport.rpf`
+  (397,151,712), from `newcar2/final2` (registry lods vimod590_hi / _mid / vimod590): `vimod590_hi` = the
+  Mustang build's `coquette_hi`, `vimod590_mid` = its `coquette_mid`, and the low row `vimod590` = the Mustang
+  mid as well, sharing `coquette_mid`'s dependency rows. Raw sections from `rpf9 extract` (`VIMOD_RAW=1`) with
+  the stock section sizes (in-place builds keep the table, so the VIMODSEC headers of `newcar2/bodies/sec_hi` /
+  `sec_mid` fit). Read back: all three rows hold the Mustang's sections; the registry names vimod590_hi/_mid
+  once each. The Coquette stays the i8 in this archive. Uploaded with the game running (index 190 files, sport
+  397,151,712), read back. Next start: menu, sigoff, then spawn after "menu active".
+- Labels: vehicle names are in the text archives listed by `changesets/ccs_core_language.meta` (common.rpf):
+  `data/lang/american_final.rpf` = nested 0x8410E9BB60B98D7E in `/app0/data_concat.rpf` (33,178,208 bytes, entry
+  23). To fetch at the main menu: the head of `data_concat.rpf` for the offset, then the archive.
