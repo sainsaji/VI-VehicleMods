@@ -2445,3 +2445,26 @@ Next:
   during play): `data/lang/american_final.rpf` 0x8410E9BB60B98D7E starts at **129,980,032**, 33,178,208 bytes,
   stored plain. Next: fetch it (8 MB pieces), find the Coquette's make/model labels in vimod590's definition,
   add two text entries, point the copy at them.
+
+### Own name label: FORD / MUSTANG (2026-12-19, 17:1x)
+
+- `american_final.rpf` (33,178,208, plain, from data_concat at 129,980,032; pulled during play with the user's
+  go-ahead; `game/donors/lang/`): 1,114 text tables (type 0x6F); vehicle names are in `global` (3,866,624 bytes).
+  The game probes it loose at `/app0/./data/data/lang/american_final.rpf` (klog), so it is served from the backport
+  at `data/data/lang/` with index entry `/app0/data/data/lang/american_final.rpf`.
+- `global` layout: see `tools/research/add_text_labels.py`. Hash table at +0x60 (4,096 SwissTable-like groups:
+  16 control bytes = key & 0x7F or 0x80 empty, 16 records {u32 joaat key, 0, 1, u32 string number at +11}; group
+  = (key >> 7) & 4095, linear probing; 36,928 records, 28,608 empty slots); string pages (code 4 +0x110060, 5
+  +0x210060, 6 +0x3A0460, page-6 length u32 at +0x3AD874 = 0xD3B3); +0x310060 one entry per string number
+  {0, (offset << 20) | page}. Coquette = key joaat("coquette") 0x067BC037, string 17,302; Itali RSX 2,652;
+  "Invetero" keys 0x4FB08E27 and 0x7C740677.
+- Added "Ford" (key joaat("VIMOD590_MAKE") 0xB49CF0A4) and "Mustang" (key joaat("vimod590") 0x57C78837, the
+  value vimod590's archetype has at +0x68) in the 13 free bytes after page 6; their string numbers taken from
+  two duplicate texts (their records now use the other copy). Check: all 36,928 old keys give the same text.
+  `rpf9 patch` fits in place; read back identical. `game/research/exp/label/american_final.rpf`.
+- Name record: in the packs a per-car record {joaat name, joaat name, make key, ...} (vimod590 pack at file
+  143,877,360 in `newcar3/pack/vehicle_metadata.rpf`, record at pack +0x11474A4-24 = 0x11474A4 in `sec_pack`;
+  the original pack at 76,447,664 has the same bytes for the Coquette). vimod590's set to joaat("vimod590") x2 and
+  the Ford key: `game/research/exp/label/meta/vehicle_metadata.rpf` (10 bytes changed).
+- Uploaded with the game running (index 191 files), read back incl. the record. Next start shows whether the
+  info panel says FORD / MUSTANG (and whether the Coquette's still says INVETERO COQUETTE).
