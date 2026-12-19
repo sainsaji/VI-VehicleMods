@@ -1937,3 +1937,8 @@ capstone); the console was not touched.
   with scipy failed there). Here: 37 bits, under 0.001 m2. Build m3-competition (reuse the parts, 481 s):
   hi paint 9,037 tris / 11,834 verts, mid paint 5,170 / 8,049, 156 rows fit in place, **checks PASS,
   triangle check PASS**. Not installed yet.
+- **15:56, in game:** m3-competition (widebody M3 on the Coquette) recorded by the user
+  (`~/Videos/GTA6 mods/20261219_155631_00760388.webm`, 60 s, pulled during play with
+  `pull_recording.py get`). Whole body with wing, arches, splitter and vented bonnet; the donor's wheels in
+  the arches; glossy black paint (the gold patches are the shop signs reflected); tinted glass with the
+  cabin visible; a door seen open. Not yet seen: the bonnet opening, another paint colour.
