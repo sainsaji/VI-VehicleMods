@@ -1942,3 +1942,8 @@ capstone); the console was not touched.
   `pull_recording.py get`). Whole body with wing, arches, splitter and vented bonnet; the donor's wheels in
   the arches; glossy black paint (the gold patches are the shop signs reflected); tinted glass with the
   cabin visible; a door seen open. Not yet seen: the bonnet opening, another paint colour.
+- 16:22: the map editor's 3D view of m3-competition was full of holes: `map_scan.py` kept every n-th
+  triangle of each piece to stay under 80,000 for the preview (84k of 350k shown). Raised to 250,000:
+  250,350 of 350,211 shown, scan file 13.7 MB, scan 10 s; the view is nearly solid. Only the preview
+  changes: classification and the build always use every triangle. Other cars need Scan model again.
+  A cleaner fix (a slimmed preview mesh instead of skipped triangles) is still open.

@@ -7,7 +7,7 @@
 # the map's "import" scale and turn (the editor applies those, so the scan does not depend on the map):
 #   objects:  every object: name, type, parent, material name, world position (empties)
 #   pieces:   obj, mat, lo, hi, tris (count), first/count into the preview triangles
-#   preview:  base64 float32 triangles (x, y, z per corner), thinned to about 80,000 in all
+#   preview:  base64 float32 triangles (x, y, z per corner), thinned to about 250,000 in all
 import base64
 import json
 import sys
@@ -18,7 +18,7 @@ import numpy as np
 
 args = sys.argv[sys.argv.index("--") + 1:]
 src, out = args[:2]
-BUDGET = 80000
+BUDGET = 250000  # triangles in the editor's 3D preview (the build always uses all)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 if src.lower().endswith(".blend"):
