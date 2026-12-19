@@ -28,6 +28,7 @@ sys.path.insert(0, str(HERE))
 import import_car as ic  # noqa: E402  (also loads vimod.env through ps5)
 import handling  # noqa: E402
 import model_map  # noqa: E402
+import model_report  # noqa: E402
 import project  # noqa: E402
 sys.path.insert(0, str(HERE.parent))
 import doctor  # noqa: E402
@@ -42,6 +43,7 @@ PULL = ROOT / "tools" / "console" / "pull_recording.py"
 VIDEOS = Path.home() / "Videos" / "GTA6 mods"
 PS5 = ROOT / "tools" / "console" / "ps5.py"
 SCAN = ROOT / "tools" / "blender" / "map_scan.py"
+PREPARE = HERE / "prepare_model.py"
 SAMPLE = ROOT / "examples" / "sample-coupe" / "sample_coupe.glb"
 SMP_PORT = 10101  # ShadowMount+'s web API
 # payloads the UI can send: id -> (file, title, seconds of output to wait for)
@@ -629,6 +631,13 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+        elif u.path == "/api/report":
+            p = project.load(q.get("name", [""])[0])
+            if not p or p.get("kind") != "model" or not Path(p.get("source", "")).exists():
+                return self._json({"ok": False, "error": "this car has no model file"}, 404)
+            r = model_report.report(p["source"])
+            self._json({"ok": True, "source": Path(p["source"]).name, "facts": r["facts"], "prepare": r["prepare"],
+                        "issues": [{"level": lv, "message": m, "fix": f} for lv, m, f in r["issues"]]})
         elif u.path == "/api/checks":
             p = project.load(q.get("name", [""])[0])
             self._json(checks_report(p) if p else {"ok": False, "error": "no such car"})
@@ -791,6 +800,24 @@ class Handler(BaseHTTPRequestHandler):
                 if not blender_path():
                     return self._json({"ok": False, "error": "Blender was not found: see Setup"}, 400)
                 if not start_scan(p):
+                    return self._json({"ok": False, "error": "another step is still running"}, 409)
+                return self._json({"ok": True})
+            elif action == "prepare":
+                p = project.load(name)
+                if not p or p.get("kind") != "model" or not Path(p.get("source", "")).exists():
+                    return self._json({"ok": False, "error": "this car has no model file to prepare"}, 400)
+                if not blender_path():
+                    return self._json({"ok": False, "error": "Blender was not found: see Setup"}, 400)
+                args = [p["name"]]
+                try:
+                    length = float(data.get("length") or 0)
+                except (TypeError, ValueError):
+                    return self._json({"ok": False, "error": "the length is a number of metres, such as 4.79"}, 400)
+                if length:
+                    if not 2.0 <= length <= 8.0:
+                        return self._json({"ok": False, "error": "a car is 2 to 8 m long"}, 400)
+                    args += ["--length", str(length)]
+                if not JOB.start(f"Prepare {Path(p['source']).name}", args, "", script=PREPARE):
                     return self._json({"ok": False, "error": "another step is still running"}, 409)
                 return self._json({"ok": True})
             elif action == "build_project":

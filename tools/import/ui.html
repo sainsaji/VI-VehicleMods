@@ -278,7 +278,7 @@
       <section class="card">
         <h3>A new car</h3>
         <div class="choice">
-          <label><input type="radio" name="kind" value="model" checked><b>Detailed model</b><span>A <code>.glb</code>, <code>.gltf</code> or <code>.blend</code> car, one object per panel. You fit its parts in step 3.</span></label>
+          <label><input type="radio" name="kind" value="model" checked><b>Detailed model</b><span>A <code>.glb</code>, <code>.gltf</code> or <code>.blend</code> car, as downloaded. Step 3 checks it, can prepare it, and you fit its parts there. Cars with four wheels only, for now.</span></label>
           <label><input type="radio" name="kind" value="addon"><b>GTA V add-on</b><span>A car download for GTA V (<code>.zip</code>, <code>.rar</code>, <code>.7z</code> or its <code>dlc.rpf</code>). Its parts are named already.</span></label>
         </div>
         <div class="drop" id="drop"><strong>Drop the file here</strong>, or click to choose it
@@ -315,6 +315,15 @@
       <div class="next" id="x-map"></div>
       <div id="map-skip" class="card" hidden><p style="margin:0">This car is a GTA V add-on: its parts are named in the model, so there is nothing to map. Go on to <a href="#" data-go="build">Build and check</a>.</p></div>
       <div id="map-edit">
+        <section class="card" id="modelcheck" hidden>
+          <h3>Model check <span class="note" style="margin:0" id="mc-src"></span></h3>
+          <div class="list" id="mc-list"></div>
+          <div class="row" id="mc-prep" style="display:none">
+            <button class="primary" id="b-prepare" title="Weld, scale to metres, add the wheel empties and thin it, in Blender (a minute or two). Your download is not changed.">Prepare model</button>
+            <label class="note" style="margin:0" for="mc-len">Real length, if you know it</label>
+            <input type="number" step="0.01" min="2" max="8" id="mc-len" placeholder="4.79" style="width:80px"><span class="note" style="margin:0">m</span>
+          </div>
+        </section>
         <div class="row" style="margin:0 0 12px">
           <label class="note" style="margin:0" for="mapid">Map file</label>
           <code>tools/import/models/</code><input type="text" id="mapid" style="width:180px"><code>.json</code>
@@ -700,7 +709,7 @@ $("b-setup").onclick = () => run({ action: "setup", donor: (project() || {}).don
 // ---- jobs and log ----
 function setRunning(r) {
   S.running = r;
-  document.querySelectorAll("#b-fetch,#b-setup,#b-build,#b-install,#b-restore,#b-menu,#b-scan,#b-closefix,#b-firstperson,#b-sigoff").forEach((b) => {
+  document.querySelectorAll("#b-fetch,#b-setup,#b-build,#b-install,#b-restore,#b-menu,#b-scan,#b-prepare,#b-closefix,#b-firstperson,#b-sigoff").forEach((b) => {
     if (r) { if (b.dataset.was === undefined) b.dataset.was = b.disabled ? "1" : ""; b.disabled = true; }
     else if (b.dataset.was !== undefined) { b.disabled = b.dataset.was === "1"; delete b.dataset.was; }
   });
@@ -742,7 +751,8 @@ async function poll() {
       toast(j.title + (j.code === 0 ? ": done" : ": failed" + (j.explain ? ". " + j.explain : "")));
       notify(j.title + (j.code === 0 ? ": done" : ": failed"));
       if (j.code) $("logbox").open = true;
-      if (/^Scan /.test(j.title) && j.code === 0) { MAP.scan = null; MAP.loadedFor = null; if (S.page === "map") mapOpen(); }
+      if (/^(Scan|Prepare) /.test(j.title) && j.code === 0) { MAP.scan = null; MAP.loadedFor = null; if (S.page === "map") loadProjects().then(mapOpen); }
+      if (/^Prepare /.test(j.title)) loadModelCheck();
     }
     loadProjects().then(refreshFlow); refreshConsole(true); if (S.page === "build") loadChecks();
   }
@@ -836,9 +846,20 @@ const deep = (o) => JSON.parse(JSON.stringify(o));
 const getp = (o, path) => path.split(".").reduce((a, k) => (a && typeof a === "object" ? a[k] : undefined), o);
 function setp(o, path, v) { const ks = path.split("."); let a = o; for (const k of ks.slice(0, -1)) { a[k] = a[k] || {}; a = a[k]; } a[ks.at(-1)] = v; }
 
+async function loadModelCheck() {
+  const p = project(), box = $("modelcheck");
+  if (!p || p.kind !== "model") { box.hidden = true; return; }
+  let j; try { j = await api("/api/report?name=" + encodeURIComponent(p.name)); } catch (e) { box.hidden = true; return; }
+  box.hidden = false; $("mc-src").textContent = j.source;
+  $("mc-list").innerHTML = j.issues.map((x) => item(x.level, esc(x.message), "", x.level === "ok" ? "" : esc(x.fix))).join("") +
+    (j.prepare ? "" : `<div class="note" style="margin:4px 0 0">Ready to map.</div>`);
+  $("mc-prep").style.display = j.prepare ? "" : "none";
+}
+$("b-prepare").onclick = () => run({ action: "prepare", name: S.proj, length: $("mc-len").value });
 async function mapOpen() {
   const p = project();
   if (!p || p.kind !== "model") return;
+  loadModelCheck();
   if (MAP.loadedFor === p.name) { glResize(); return; }
   MAP.loadedFor = p.name;
   if (!S.fields) await fillMaps();
@@ -851,10 +872,18 @@ async function mapOpen() {
   $("glmsg").style.display = "grid"; $("glmsg").innerHTML = "Loading the scan…";
   try {
     const r = await fetch("/api/scan?name=" + encodeURIComponent(p.name)); const s = await r.json();
-    if (s.pieces) { MAP.scan = s; prepScan(); }
+    if (s.pieces) {
+      MAP.scan = s; prepScan();
+      // a model from Prepare model has its hub empties under fixed names: pick them for the user
+      const hubs = ["wheel_lf", "wheel_rf", "wheel_lr", "wheel_rr"];
+      if (!(getp(MAP.map, "wheels.empties") || []).filter(Boolean).length && hubs.every((n) => s.objects.some((o) => o.type === "EMPTY" && o.name === n))) {
+        MAP.map.wheels.empties = hubs; MAP.autoWheels = true;
+      }
+    }
     else $("glmsg").innerHTML = `This model has not been scanned yet.<br><br><button class="primary" onclick="document.getElementById('b-scan').click()">Scan model</button><br><span class="note">Blender reads its pieces: a few seconds to a minute.</span>`;
   } catch (e) { $("glmsg").textContent = "Could not load the scan."; }
   renderMapSide(); reclassify();
+  if (MAP.autoWheels) { MAP.autoWheels = false; dirty(); }
 }
 $("b-scan").onclick = () => { run({ action: "scan", name: S.proj }); $("glmsg").style.display = "grid"; $("glmsg").textContent = "Scanning with Blender… (see the log)"; };
 $("b-maprevert").onclick = () => { MAP.map = JSON.parse(MAP.saved); renderMapSide(); reclassify(); dirty(); };

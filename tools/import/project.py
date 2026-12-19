@@ -150,6 +150,12 @@ def validate(p, deep=True):
         if c["level"] == "required" and not c["ok"]:
             out.append(issue("error", f"{c['label']}: {c['detail']}.", c["fix"]))
 
+    if kind == "model" and src.is_file() and src.suffix.lower() in (".glb", ".gltf"):
+        import model_report
+        for lv, m, f in model_report.report(src)["issues"]:
+            if lv != "ok":
+                out.append(issue("warn", "Model: " + m, f.replace("Prepare model", "Prepare model (step 3)")))
+
     if kind == "model":
         mp = Path(p["map_file"]) if p.get("map_file") else model_map.map_path(p.get("map", ""))
         if p.get("map_file") and not mp.exists():

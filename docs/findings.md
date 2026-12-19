@@ -1851,3 +1851,19 @@ capstone); the console was not touched.
 - The web UI's Validate checks none of this before mapping (no triangle count, length, hub empties or
   piece count). Next: a model report when a file is dropped in Import, with a Prepare button that runs
   this script.
+
+### Web UI: model check and Prepare model (2026-12-19, 13:20)
+
+- `tools/import/model_report.py` (standard library, under a second): reads the glTF JSON and node
+  transforms. Reports body triangles (glass, alpha BLEND, and meshes under hub empties not counted),
+  length (glTF is Y up), welded or not (vertices >= 2.5 x triangles), hub empties (empties with
+  children named wheel/whl/tyre/tire/hub). Raw M3: four warnings. Prepared M3: all ok. Sample coupe:
+  all ok. Lykan .glb: 0.045 units long (its map sets the scale).
+- `GET /api/report?name=<car>` and a "Model check" card at the top of step 3. When a check fails it
+  shows **Prepare model** with an optional real length. `/api/run` action `prepare` runs
+  `tools/import/prepare_model.py <car> [--length]`: prepare_glb.py to `game/custom/<car>/<model>_ready.glb`,
+  points the car at that file, and scans it. When the four `wheel_*` empties are there, the map picks
+  them by itself. Validate (step 4) also lists the model's warnings.
+- Tested on a second server (port 8777) with the raw M3: 183 s from button to scan, 61,402 pieces,
+  wheels picked, size 4.79 x 2.05 m. Screenshots checked with headless Edge. The UI on 8765 runs the old
+  code until it is restarted. Test car `game/custom/m3test` kept (prepared and scanned, no map yet).

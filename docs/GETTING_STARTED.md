@@ -84,12 +84,21 @@ To put the stock car back, press **Back to the stock car** in **Install**.
 ## 4. Your own model
 
 In **Import**, pick **Detailed model**, drop your `.glb` (or `.gltf`, `.blend`), give it a name and pick
-the car it replaces. What makes a model work:
+the car it replaces. Cars with four wheels only, for now.
+
+**Model check.** Step 3 opens with a check of the file: triangles, length, whether its triangles are
+joined, and whether it has an empty at each wheel hub. Most downloads fail some of it. Press
+**Prepare model** (type the real car's length if you know it): in a minute or two Blender welds the
+model, scales it to metres, finds the four wheels and puts each under a hub empty (`wheel_lf`,
+`wheel_rf`, `wheel_lr`, `wheel_rr`, picked for you), thins it to about 300,000 triangles, and scans it.
+Your download is not changed; the car uses `game/custom/<car>/<model>_ready.glb` from then on.
+
+What makes a model work:
 
 - **One object per panel.** Doors, bonnet, boot and mirrors must be separate pieces: a piece goes
   wholly to one part, nothing is cut through. Models "split by material" with loose panels work well.
-- **An empty at each wheel hub**, with the wheels as its children. The donor's wheels stay; the model's
-  are left out.
+- **An empty at each wheel hub**, with the wheels as its children (Prepare model adds them). The donor's
+  wheels stay; the model's are left out.
 - **A reasonable size.** About 300,000 triangles or fewer; the build thins each part to fit the donor.
 - **The right to use it.** Most models on model sites ask for credit or forbid redistribution. Share the
   tools, never the built archives: they contain Rockstar's data.
