@@ -1828,3 +1828,26 @@ capstone); the console was not touched.
 - Fix: the probe now checks every `eboot.bin` process and takes only the one whose code at
   RawStreamer::GetName matches. It prints `candidate pid N base B is the game / not the game`, and
   `game not found` when nothing matches. Run again with the game started.
+
+## A downloaded .glb made ready for the map: `prepare_glb.py` (2026-12-19, afternoon)
+
+- Test model: `bmw_m3_competition_g80.glb` (Sketchfab, 139 MB). 1,630,054 triangles in 93 objects of
+  about 22k each, cut by vertex count, not by panel (most objects span the whole car). Objects
+  `model_N_Material.0xx_0`, no part names, no hub empties, 75 units long. **Every triangle sat on
+  vertices of its own: 1.63M loose pieces**, so the map's scan (faces joined by edges) could not tell
+  a door from the body.
+- `tools/blender/prepare_glb.py` (headless Blender): scale to a length (4.794 m), front +Y, ground at 0;
+  weld 0.1 mm (4.88M -> 1.04M vertices, 59,075 loose pieces); tyres = pieces touching the ground, one
+  group per corner; hub = the group's middle; every piece inside that wheel's circle moves to an object
+  under an empty `wheel_lf/rf/lr/rr`, with its mesh relative to the hub. M3 result: hubs at y +1.319 and
+  -1.530, x ±0.79, z 0.34; **wheelbase 2.849 m** (real 2.857), tyre 0.68 m; 84k faces per wheel.
+- Thinning: a plain collapse to 300k turned the windows into a mottle of triangles (the glass is
+  two close layers; renders in the scratchpad). Now: planar dissolve first (0.5°, 1.29M -> 905k), the 14
+  see-through objects (alpha BLEND: Material.026, .018, .022) and the 13 objects under 4k triangles stay
+  whole, the big opaque objects collapse to ratio 0.452. Body 300k without glass, glass 266k (the build
+  fits it to the donor's 2.3k-triangle glass slot itself), wheels thinned to 34k (the build leaves them out).
+  Renders: smooth body, clean glass, wheels on their hubs.
+- Output: `~/Downloads/bmw_m3_competition_g80_ready.glb` (11.7 MB), to import as a detailed model.
+- The web UI's Validate checks none of this before mapping (no triangle count, length, hub empties or
+  piece count). Next: a model report when a file is dropped in Import, with a Prepare button that runs
+  this script.
