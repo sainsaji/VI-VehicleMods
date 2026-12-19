@@ -2468,3 +2468,17 @@ Next:
   the Ford key: `game/research/exp/label/meta/vehicle_metadata.rpf` (10 bytes changed).
 - Uploaded with the game running (index 191 files), read back incl. the record. Next start shows whether the
   info panel says FORD / MUSTANG (and whether the Coquette's still says INVETERO COQUETTE).
+- **In game 17:2x (Mustang rows + label): blocky, and the user cannot get in.** Menu: "1 of 1 have a BVH",
+  archprobe: +0x78 = 0x04404238, record from +0x2C0 still zero. Two changes were in this start (my mistake):
+  (1) the registry now points vimod590 at its own `vimod590_hi/_mid` rows (the working i8 at 21:59 used
+  `coquette_hi/_mid` through the lodtest registry: the "detailed vimod590" was the Coquette's model); (2) the
+  name record's first field changed from joaat("coquette") to joaat("vimod590") (maybe the record's link key).
+- lodprobe: the `.pbft` of `coquette_hi` (slot 16914, handle 0x05FF0014) and `coquette_mid` (16924, 0x05FF001E)
+  also come from `vehicles_cars_sport_bvh.rpf` (rows 20, 30; coquette 58): every LOD fragment has a BVH of its
+  name, so `vimod590_hi/_mid` would need their own.
+- Test now (one change back): the previous `vehicle_metadata.rpf` (`newcar3/pack`, name record unchanged) put back
+  with the game running, read back incl. the record; text archive and Mustang rows stay. Still blocky -> BVH of
+  the own LOD rows; fine -> the name record broke it.
+- If BVH: rows `vimod590`, `_hi`, `_mid` of type 0x111 (copies of coquette's) in an archive the game reads loose,
+  e.g. the muscle backport (`game/custom/i8tulip/out/tulip/vehicles_cars_muscle.rpf`, 825,162,848, to check
+  against the console's).

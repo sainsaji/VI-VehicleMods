@@ -90,7 +90,7 @@ int main(void) {
   }
   {
     uint64_t ht = q(base + 0x0E7C3600ul), reg = q(base + 0x0E758088ul);
-    uint32_t idxs[] = {725755 + 16952, 725755 + 16960, 247753 + 42226};
+    uint32_t idxs[] = {725755 + 16914, 725755 + 16924, 725755 + 16952};
     for (int k = 0; k < 3; k++) {
       uint32_t h = d(ht + 4ull * idxs[k]); uint32_t cid = h >> 16;
       uint64_t c = q(q(reg + (cid < 1000 ? 0x10 : 0x20)) + 8ull * (cid < 1000 ? cid : cid - 1000));
