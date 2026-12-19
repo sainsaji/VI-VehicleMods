@@ -2070,3 +2070,4 @@ capstone); the console was not touched.
   drop `mat_804` (rear-left brake bits), the rest black. `mat_572` (16k, white metal, all over the car) is small
   hardware: black is right. Side and top views checked. The starter boxes find doors (1,121 pieces), mirrors
   and boot (1,263, wing included) but no bonnet yet. Not saved by the user yet at 17:2x.
+- The user's browser kept showing the old page (no toolbar button): ui.py sent the page without Cache-Control. Now `no-cache`; server on 8765 restarted (idle).

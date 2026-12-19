@@ -576,6 +576,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-cache")  # a restart or an update shows at once
             self.end_headers()
             self.wfile.write(body)
         elif u.path == "/api/state":
