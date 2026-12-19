@@ -2223,3 +2223,9 @@ capstone); the console was not touched.
   `game/research/exp/inplace/sport/vehicles_cars_sport.rpf`, 370,294,544 bytes, 24 bytes changed, all inside
   the registry. If 2b still crashes, the outside references (data.rpf) are the cause and the rename route
   needs those changed too (compressed entries: same-size recompression, the Xbox way).
+- **Test 2b on the console (14:59):** renamed-registry sport archive (the first upload was stopped partway: full
+  size but the end not written, found by reading ranges back; uploaded again, 4 ranges incl. the registry and
+  the last MB match), `vehicle_metadata.rpf` switched back on, 186-file index (read back, identical). Waiting
+  for the user's start. Undo if it crashes: `vehicle_metadata.rpf` -> `.inplace.off`, `ampr_emu.sizefix.index`
+  back, and the Mustang sport build (`game/custom/ford_mustang_gt3/out/coquette_hatch/`) back.
+- Note: a stopped FTP upload can leave a full-size file with an unwritten end; check ranges, not the size.
