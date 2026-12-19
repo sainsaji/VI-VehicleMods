@@ -2093,3 +2093,21 @@ capstone); the console was not touched.
   button on Play): connection and TV state, Back / Home / Show on TV, the menu's current page live (polled every
   1.5 s while the page is open), click to open or press, ◀ ▶ for values, Spawn a car (Coquette, Tulip,
   vimod590, any model name). Tested on 8777 against a local stand-in of the protocol; user's server restarted.
+
+## The Mustang is black in game: faces inside out (2026-12-19, 17:40)
+
+- Screenshots 17:36-17:40 (`game/screenshots/mustang/`, from the console's photo folder, converted with
+  `ps5_hdr_shot.py`): the Mustang GT3 shape is right (wing, splitter, vented bonnet, wheels in the arches),
+  but the body is black in sunlight every spawn, with only glossy highlights. The Lykan (2026-12-17 shot)
+  spawned silver and bronze: the paint colour itself works.
+- The built paint group's normals: **89% of the Mustang's paint area faces into the car** (winding and normals
+  agree, both inward). Lykan 12%, m3-competition 35%, i8 30% (inner panels, arch insides). All three source
+  models mark their materials `doubleSided`, so viewers show both sides and the authors' face directions
+  were never checked; the game draws one side and lights by the normal.
+- `model_car_groups.py`: `face_out()` after thinning, for paint, glass, lamps and lens groups (not cabin, door
+  cards or trim, which face in on purpose). Outward = away from the car's centre line (ends rounded off,
+  the whole car's extent from all kept pieces). A group turns as a whole, winding and normals, only when over
+  70% of its area faces in; piece by piece was tried and would have turned two-sheet glass and the
+  Lykan's inner panels. On the saved groups: Mustang paint, paintdoor, glass, lamps, lens_f, lens_r turned;
+  Lykan, m3-competition, i8 unchanged.
+- Rebuilding ford_mustang_gt3 (full, through the user's UI).

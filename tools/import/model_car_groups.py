@@ -431,6 +431,54 @@ def thin(ob, vb, tb):
     return pos, nrm, idx, ratio
 
 
+def face_out(pos, nrm, idx, car_lo, car_hi, per_piece=True):
+    """Turn every loose piece so its faces look away from the car. Downloaded models are often marked
+    double-sided, so their authors' face directions were never seen; the game draws one side and lights
+    by the normal, and a body whose faces point inward shows black whatever its paint (the Mustang GT3,
+    77% of its paint inward, 2026-12-19). Outward is measured from the car's centre line (its ends
+    rounded off), area-weighted over each piece; winding and normals flip together. per_piece=False
+    turns the whole group, and only when most of it faces in: trim and glass have inward faces on
+    purpose (arch liners, intake insides, the inner sheet of two-layer glass). Returns the arrays and
+    the share of the area turned."""
+    n = len(pos)
+    if not len(idx):
+        return pos, nrm, idx, 0.0
+    e = np.concatenate([idx[:, [0, 1]], idx[:, [1, 2]], idx[:, [2, 0]]])
+    comp = np.arange(n)
+    while True:
+        m = np.minimum(comp[e[:, 0]], comp[e[:, 1]])
+        new = comp.copy()
+        np.minimum.at(new, e[:, 0], m)
+        np.minimum.at(new, e[:, 1], m)
+        new = new[new]
+        if np.array_equal(new, comp):
+            break
+        comp = new
+    _, comp = np.unique(comp, return_inverse=True)
+    tri_comp = comp[idx[:, 0]]
+    a, b, c = pos[idx[:, 0]], pos[idx[:, 1]], pos[idx[:, 2]]
+    fn = np.cross(b - a, c - a)                      # length = 2 x area
+    fc = (a + b + c) / 3
+    lo, hi = car_lo, car_hi  # the whole car's extent: a group alone (a tail lamp) has no outside of its own
+    half_w = max(0.3, (hi[0] - lo[0]) / 2)
+    ref = np.column_stack([np.zeros(len(fc)), np.clip(fc[:, 1], lo[1] + half_w, hi[1] - half_w),
+                           np.full(len(fc), (lo[2] + hi[2]) / 2)])
+    out = fc - ref
+    out /= np.linalg.norm(out, axis=1, keepdims=True) + 1e-9
+    score = np.bincount(tri_comp, np.sum(fn * out, 1), comp.max() + 1)
+    if per_piece:
+        flip_c = score < 0
+    else:  # the whole group, when clearly most of its area faces in (two-sheet glass is about half and half)
+        c_area = np.bincount(tri_comp, np.linalg.norm(fn, axis=1), comp.max() + 1)
+        flip_c = np.full(len(score), c_area[score < 0].sum() > 0.7 * c_area.sum())
+    flip_t = flip_c[tri_comp]
+    idx = idx.copy()
+    idx[flip_t] = idx[flip_t][:, [0, 2, 1]]
+    nrm = np.where(flip_c[comp][:, None], -nrm, nrm)
+    area = np.linalg.norm(fn, axis=1)
+    return pos, nrm, idx, float(area[flip_t].sum() / max(area.sum(), 1e-12))
+
+
 def drop_smallest(pos, nrm, idx, tag, vb, tb):
     """When thinning cannot reach a budget (a part made of many tiny loose bits: bolts, badges, trim edges;
     each keeps at least one triangle), leave out the smallest bits by area until the group fits."""
@@ -467,6 +515,9 @@ def drop_smallest(pos, nrm, idx, tag, vb, tb):
     return pos[used], nrm[used], remap[idx], tag[used], len(drop), float(c_area[list(drop)].sum()) if drop else 0.0
 
 
+_kept = [p for p in pieces if p["role"] != "drop"] or pieces
+CAR_LO = np.min([p["lo"] for p in _kept], axis=0)
+CAR_HI = np.max([p["hi"] for p in _kept], axis=0)
 report = []
 for grp, (vb, tb) in budgets.items():
     tags = list(parts.get(grp, {}))
@@ -498,6 +549,13 @@ for grp, (vb, tb) in budgets.items():
         report.append(f"  {grp:9s} {t:34s} {ft:6d} -> {len(idx):6d} tris (ratio {ratio:.2f}, {int(bad.sum())} slivers dropped"
                       + (f", {split} triangles added splitting wide ones" if split else "") + ")")
     pos, nrm, idx, tag = np.concatenate(P_), np.concatenate(N_), np.concatenate(I_), np.concatenate(T_)
+    # paint, glass and lamps turn as a whole group, when clearly most of it faces in (a model exported
+    # inside out). Some pieces face in on purpose (arch insides, the inner glass sheet), so not piece by
+    # piece. Not the cabin, door cards or trim: they face in on purpose
+    if grp.startswith(("paint", "glass", "lamps", "lens")):
+        pos, nrm, idx, turned = face_out(pos, nrm, idx, CAR_LO, CAR_HI, per_piece=False)
+        if turned > 0.01:
+            report.append(f"  {grp:9s} turned {turned:.0%} of the area to face outward (the model's faces pointed in)")
     # the budget is shared out by rounding down, so this fits unless thinning stopped short
     if len(pos) > vb or len(idx) > tb:
         pos, nrm, idx, tag, nd, ad = drop_smallest(pos, nrm, idx, tag, vb, tb)
