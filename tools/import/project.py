@@ -182,6 +182,51 @@ def validate(p, deep=True):
     return out
 
 
+FACE_TURN = 0.7  # the share facing in past which the build turns a group (model_car_groups.face_out)
+
+
+def facing_in(scan, d, labels):
+    """{role: share of its area that faces into the car} for paint, glass and lamps, from the scan's
+    preview triangles. Downloaded models are often marked double-sided, so faces pointing inward never
+    showed to their authors; the game draws one side, and an inside-out body shows black."""
+    import array
+    import base64
+    import math
+    buf = array.array("f")
+    buf.frombytes(base64.b64decode(scan.get("preview", "")))
+    if sys.byteorder != "little":
+        buf.byteswap()
+    fr = model_map.frame(d)
+    kept = [(pc, lb) for pc, lb in zip(scan["pieces"], labels) if lb]
+    if not kept:
+        return {}
+    boxes = [model_map.box_model(pc["lo"], pc["hi"], fr) for pc, _ in kept]
+    lo = [min(b[0][i] for b in boxes) for i in range(3)]
+    hi = [max(b[1][i] for b in boxes) for i in range(3)]
+    half_w = max(0.3, (hi[0] - lo[0]) / 2)
+    zc = (lo[2] + hi[2]) / 2
+    area_in, area = {}, {}
+    for pc, (_, role) in kept:
+        if role not in ("paint", "glass", "lamp", "lens"):
+            continue
+        key = "lamp" if role == "lens" else role
+        for t in range(pc.get("first", 0), pc.get("first", 0) + pc.get("count", 0)):
+            v = buf[t * 9:t * 9 + 9]
+            a = model_map.to_model(v[0:3], fr)
+            b = model_map.to_model(v[3:6], fr)
+            c = model_map.to_model(v[6:9], fr)
+            u = [b[i] - a[i] for i in range(3)]
+            w = [c[i] - a[i] for i in range(3)]
+            n = (u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0])
+            m = (a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3
+            out = (m[0], m[1] - min(max(m[1], lo[1] + half_w), hi[1] - half_w), m[2] - zc)
+            ar = math.sqrt(n[0] ** 2 + n[1] ** 2 + n[2] ** 2)
+            area[key] = area.get(key, 0) + ar
+            if n[0] * out[0] + n[1] * out[1] + n[2] * out[2] < 0:
+                area_in[key] = area_in.get(key, 0) + ar
+    return {k: area_in.get(k, 0) / area[k] for k in area if area[k] > 0}
+
+
 def _scan_checks(p, src, d):
     """Checks that need the model's pieces: run when the editor has scanned the model."""
     f = scan_file(p["name"], src)
@@ -214,6 +259,13 @@ def _scan_checks(p, src, d):
         out.append(issue("error", "No piece of the model is paint.", "Step 3: set the body's material to paint."))
     if not out:
         out.append(issue("ok", "Scan: doors, wheels and materials all found"))
+    # faces turned inside out: the build turns such a group outward, past FACE_TURN
+    word = {"paint": "paint", "glass": "glass", "lamp": "lamp"}
+    inside = {k: v for k, v in facing_in(scan, d, labels).items() if v > FACE_TURN}
+    if inside:
+        out.append(issue("ok", "Faces pointing into the car (the model was exported inside out): "
+                         + ", ".join(f"{word[k]} {v:.0%}" for k, v in inside.items())
+                         + ". The build turns them outward; without that the body shows black in game.", ""))
     return out
 
 

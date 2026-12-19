@@ -2116,3 +2116,8 @@ capstone); the console was not touched.
   written, with the extent of the saved groups. Second rebuild (17:5x): paint, paintdoor, glass, lamps,
   lens_f, lens_r turned on hi and mid; paint 89% -> 10% inward (the 10% are pieces meant to face in);
   checks PASS, triangle check PASS. Installed through the user's UI. Waiting for the user's look in game.
+- **Check:** Validate (`project.facing_in`, from the scan's preview triangles, about 0.5 s) reports paint, glass
+  and lamp groups whose area faces into the car past 70%, and says the build turns them. Mustang: paint 83%,
+  glass 92%, lamps 89%. m3-competition 35/48/38%, Lykan 13/46/24%: not flagged. **The bundled sample coupe:
+  paint 81% inward** (`make_sample_car.py` winds its faces backwards), never seen in game; the build now turns
+  it too.
