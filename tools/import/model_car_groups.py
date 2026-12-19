@@ -515,9 +515,6 @@ def drop_smallest(pos, nrm, idx, tag, vb, tb):
     return pos[used], nrm[used], remap[idx], tag[used], len(drop), float(c_area[list(drop)].sum()) if drop else 0.0
 
 
-_kept = [p for p in pieces if p["role"] != "drop"] or pieces
-CAR_LO = np.min([p["lo"] for p in _kept], axis=0)
-CAR_HI = np.max([p["hi"] for p in _kept], axis=0)
 report = []
 for grp, (vb, tb) in budgets.items():
     tags = list(parts.get(grp, {}))
@@ -549,13 +546,6 @@ for grp, (vb, tb) in budgets.items():
         report.append(f"  {grp:9s} {t:34s} {ft:6d} -> {len(idx):6d} tris (ratio {ratio:.2f}, {int(bad.sum())} slivers dropped"
                       + (f", {split} triangles added splitting wide ones" if split else "") + ")")
     pos, nrm, idx, tag = np.concatenate(P_), np.concatenate(N_), np.concatenate(I_), np.concatenate(T_)
-    # paint, glass and lamps turn as a whole group, when clearly most of it faces in (a model exported
-    # inside out). Some pieces face in on purpose (arch insides, the inner glass sheet), so not piece by
-    # piece. Not the cabin, door cards or trim: they face in on purpose
-    if grp.startswith(("paint", "glass", "lamps", "lens")):
-        pos, nrm, idx, turned = face_out(pos, nrm, idx, CAR_LO, CAR_HI, per_piece=False)
-        if turned > 0.01:
-            report.append(f"  {grp:9s} turned {turned:.0%} of the area to face outward (the model's faces pointed in)")
     # the budget is shared out by rounding down, so this fits unless thinning stopped short
     if len(pos) > vb or len(idx) > tb:
         pos, nrm, idx, tag, nd, ad = drop_smallest(pos, nrm, idx, tag, vb, tb)
@@ -564,6 +554,23 @@ for grp, (vb, tb) in budgets.items():
     np.savez(os.path.join(out_dir, grp + ".npz"), pos=pos.astype(np.float32), nrm=nrm.astype(np.float32),
              uv=np.zeros((len(pos), 2), np.float32), idx=idx.astype(np.uint32), tag=tag.astype(np.uint8), tags=np.array(tags))
     print(f"group {grp}: {nt} -> {len(idx)} tris, {nv} -> {len(pos)} verts (budget {vb}:{tb})")
+# Faces that point into the car: paint, glass and lamp groups turn as a whole group when clearly most
+# of their area faces in (a model exported inside out). Some pieces face in on purpose (arch insides,
+# the inner glass sheet), so not piece by piece; not the cabin, door cards or trim. Done after all
+# groups are written, in their own (donor) frame, which gives the car's extent.
+_saved = {g: dict(np.load(os.path.join(out_dir, g + ".npz"))) for g in budgets
+          if os.path.exists(os.path.join(out_dir, g + ".npz"))}
+if _saved:
+    _all = np.concatenate([d["pos"] for d in _saved.values()])
+    for g, d in _saved.items():
+        if not g.startswith(("paint", "glass", "lamps", "lens")) or not len(d["idx"]):
+            continue
+        p, n_, i_, turned = face_out(d["pos"], d["nrm"], d["idx"].reshape(-1, 3).astype(np.int64),
+                                     _all.min(0), _all.max(0), per_piece=False)
+        if turned > 0.01:
+            d.update(nrm=n_.astype(np.float32), idx=i_.astype(np.uint32).reshape(d["idx"].shape))
+            np.savez(os.path.join(out_dir, g + ".npz"), **d)
+            report.append(f"  {g:9s} turned {turned:.0%} of the area to face outward (the model's faces pointed in)")
 print("\n".join(report))
 if PRUNED:
     print(f"small pieces dropped (< {MIN_PIECE * 100:.0f} cm):", PRUNED)
