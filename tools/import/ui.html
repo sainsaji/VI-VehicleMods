@@ -947,7 +947,9 @@ function renderMapSide() {
     <table class="rules" style="width:100%">${(m.materials || []).map((r, i) => `<tr><td><input type="text" data-rule="${i}" data-k="0" value="${esc(r[0])}" placeholder="(everything else)"></td>
       <td><select data-rule="${i}" data-k="1">${Object.keys(S.roles).map((k) => `<option ${r[1] === k ? "selected" : ""} title="${esc(S.roles[k])}">${k}</option>`).join("")}</select></td>
       <td style="white-space:nowrap"><button class="small" data-rup="${i}" title="Move up">↑</button><button class="small" data-rdel="${i}" title="Delete">✕</button></td></tr>`).join("")}</table>
-    <div class="row" style="margin-top:6px"><button class="small" id="b-addrule">Add rule</button></div>
+    <div class="row" style="margin-top:6px"><button class="small" id="b-addrule">Add rule</button>
+      ${s ? `<button class="small" id="b-guess" title="Set each material's role from its colour, see-through, glow and place in the car. You can change every guess before using them.">Guess roles</button>` : ""}</div>
+    <div id="guessbox"></div>
     ${s ? `<h3 style="margin:12px 0 4px">In this model</h3><div class="mats" id="matlist"></div>` : ""}</fieldset>`;
   for (const [key, title, color] of GROUPS) {
     const fs = S.fields.filter(([p]) => key ? p.startsWith(key + ".") : !p.includes("."));
@@ -984,6 +986,7 @@ $("mapside").addEventListener("input", (e) => {
     if (t.dataset.imp !== "drop_objects") { prepScan(); }
   } else if (t.dataset.wheel !== undefined) { m.wheels.empties = m.wheels.empties || []; m.wheels.empties[+t.dataset.wheel] = t.value; }
   else if (t.dataset.rule !== undefined) { m.materials[+t.dataset.rule][+t.dataset.k] = t.value; }
+  else if (t.dataset.guess !== undefined) { MAP.guess[+t.dataset.guess].role = t.value; return; }
   else if (t.dataset.matset !== undefined) { setMatRole(t.dataset.matset, t.value); renderMapSide(); }
   else return;
   reclassify(); dirty();
@@ -991,6 +994,9 @@ $("mapside").addEventListener("input", (e) => {
 $("mapside").addEventListener("change", (e) => { if (e.target.tagName === "SELECT") e.target.dispatchEvent(new Event("input", { bubbles: true })); });
 $("mapside").addEventListener("click", (e) => {
   const t = e.target, m = MAP.map;
+  if (t.id === "b-guess") return guessRoles();
+  if (t.id === "b-guessuse") return useGuesses();
+  if (t.id === "b-guessno") { MAP.guess = null; $("guessbox").innerHTML = ""; return; }
   if (t.id === "b-addrule") { m.materials.splice(Math.max(0, m.materials.length - 1), 0, ["", "black"]); }
   else if (t.dataset.rdel !== undefined) m.materials.splice(+t.dataset.rdel, 1);
   else if (t.dataset.rup !== undefined) { const i = +t.dataset.rup; if (i > 0) [m.materials[i - 1], m.materials[i]] = [m.materials[i], m.materials[i - 1]]; }
@@ -999,6 +1005,28 @@ $("mapside").addEventListener("click", (e) => {
 });
 $("mapside").addEventListener("focusin", (e) => { const fs = e.target.closest("fieldset[data-group]"); MAP.focus = fs ? fs.dataset.group : "";
   document.querySelectorAll("#mapside fieldset").forEach((f) => f.classList.toggle("hl", f === fs)); draw(); });
+// --- Guess roles (tools/import/guess_roles.py): proposals the user checks, then "Use these" ---
+async function guessRoles() {
+  const box = $("guessbox"); box.innerHTML = `<div class="note">Guessing� (a few seconds)</div>`;
+  let j; try { j = await api("/api/guess", { name: S.proj, map: MAP.map }); } catch (e) { box.innerHTML = item("error", esc(e.message)); return; }
+  MAP.guess = j.rows;
+  box.innerHTML = `<h3 style="margin:12px 0 4px">Guesses</h3><div class="note" style="margin:0 0 4px">Car ${j.size[1]} m long, ${j.size[0]} m wide. Change any role, then <b>Use these</b>: they go in as "|material" rules, longest first, after rules for single objects.</div>
+    <div class="mats" style="max-height:320px"><table class="t">${j.rows.map((g, i) => `<tr><td style="word-break:break-all">${esc(g.mat)}<div class="note" style="margin:0">${esc(g.why)}</div></td><td class="note">${g.tris.toLocaleString()}</td>
+      <td><select data-guess="${i}">${Object.keys(S.roles).map((r) => `<option ${g.role === r ? "selected" : ""} title="${esc(S.roles[r])}">${r}</option>`).join("")}</select></td></tr>`).join("")}</table></div>
+    <div class="row" style="margin-top:6px"><button class="small primary" id="b-guessuse">Use these</button><button class="small" id="b-guessno">Cancel</button></div>`;
+}
+function useGuesses() {
+  const m = MAP.map, mats = new Set(MAP.guess.map((g) => g.mat));
+  const old = m.materials || [];
+  const objects = old.filter((r) => r[0].includes("|") && !r[0].startsWith("|"));
+  const general = old.filter((r) => !r[0].includes("|") && !mats.has(r[0]));  // a role set by material name gives way
+  const rules = MAP.guess.filter((g) => g.mat).map((g) => ["|" + g.mat, g.role]).sort((a, b) => b[0].length - a[0].length);
+  m.materials = [...objects, ...rules, ...general];
+  MAP.guess = null; MAP.color = "role";
+  document.querySelectorAll("#colormode button").forEach((b) => b.classList.toggle("on", b.dataset.c === "role"));
+  renderMapSide(); reclassify(); dirty();
+  toast(`${rules.length} material rules in: check the colours, then Save map`);
+}
 function setMatRole(mat, role) {
   const m = MAP.map, i = m.materials.findIndex((r) => r[0] === mat);
   if (!role) { if (i >= 0) m.materials.splice(i, 1); return; }

@@ -27,6 +27,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import import_car as ic  # noqa: E402  (also loads vimod.env through ps5)
 import handling  # noqa: E402
+import guess_roles  # noqa: E402
 import model_map  # noqa: E402
 import model_report  # noqa: E402
 import project  # noqa: E402
@@ -749,6 +750,21 @@ class Handler(BaseHTTPRequestHandler):
             mp.write_text(json.dumps(d, indent=2) + "\n", encoding="utf-8")
             print(f"saved {mp}", flush=True)
             return self._json({"ok": True, "issues": model_map.check_map(d)})
+        if u.path == "/api/guess":
+            # Guess roles: material rules from each material's look and place, for the map being edited
+            p = project.load(data.get("name", ""))
+            if not p or not p.get("source") or not Path(p["source"]).exists():
+                return self._json({"ok": False, "error": "this car has no model file"}, 404)
+            f = project.scan_file(p["name"], p["source"])
+            if not f.exists():
+                return self._json({"ok": False, "error": "scan the model first"}, 400)
+            d = data.get("map") if isinstance(data.get("map"), dict) else model_map.starter()
+            try:
+                rows, C = guess_roles.guess(json.loads(f.read_text(encoding="utf-8")), p["source"], d)
+            except Exception as e:  # an unfinished field in the map being edited
+                return self._json({"ok": False, "error": f"could not guess: {e}"}, 400)
+            return self._json({"ok": True, "size": [round(2 * C["half_w"], 2), round(C["length"], 2), round(C["hi"][2], 2)],
+                               "rows": [{k: g[k] for k in ("mat", "role", "why", "tris", "pieces")} for g in rows]})
         if u.path == "/api/validate":
             p = project.load(data.get("name", ""))
             if not p:

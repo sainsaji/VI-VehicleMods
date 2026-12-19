@@ -1962,3 +1962,43 @@ capstone); the console was not touched.
   the recipe's map. "Share as recipe" exports a working car. First library: m3-competition, m3test (first
   M3), Lykan, sample coupe.
 - Still open from Part 2: run streamprobe with the game in play, then the vimod590 rename test.
+
+## Guess roles: material rules from look and place (2026-12-19, evening)
+
+- `tools/import/guess_roles.py <car> [--compare] [--write]` (standard library, about a second): reads the
+  map editor's scan and the glTF's own materials (base colour and alpha, alpha mode, metallic, roughness,
+  emissiveFactor). Works in the map's model frame, on the pieces the build keeps (dropped objects and wheel
+  children left out; Prepare model's `wheel_lf/rf/lr/rr` are used when the map has no wheels yet). In order:
+  1. **name words** (CamelCase split, matched at word starts): paint, lens, glass/window, light/lamp,
+     interior/seat/dash/belt, engine/motor, chrome, calliper/brake/tyre (drop), base/underbody (underside),
+     grille/carbon/badge (black), coloured (accent). "WWMotors_…" must not read as motor: hence word starts;
+  2. **glass**: alpha BLEND with base alpha under 0.9 and no glow;
+  3. **glowing** (emissiveFactor over 0.05): lamp if more of it lies in the end fifths than in the cabin, else
+     interior;
+  4. **paint**: the biggest material that wraps the car (85% of length, width and height) and is glossy
+     (metallic >= 0.3 or roughness < 0.5), plus materials with the same look (colour within 0.03,
+     roughness 0.12, metallic 0.15) spanning half the car. m3-competition: `Material.032` + `Material.001`;
+     first M3: `Material.001` (blue, metallic 0.91 although roughness 0.87);
+  5. **drop**: 80% of its triangles in pieces within 1.2 tyre radii of a hub, on the outer side;
+  6. **engine**: half of it in the bay (in front of the cabin, below 75% of the height) *and covered from
+     above*: a height map of the car's top (5 cm grid, from the scan's preview triangles, see-through
+     materials left out). Without the cover test the vented bonnet strips (`Object_14`, 16.7k) and vents were
+     "engine";
+  7. **interior**: half of it in the cabin box (rear hub - 0.15 to front hub - 0.35, inside 80% of the
+     half-width, not a slab at roof level), under 30% at the ends, and not wrapping the car (a trim material
+     all round the car, `_4`, 35k, is black; the first M3's `Material.004`, 34% at the ends, is black);
+  8. black.
+- Against the hand-made maps (`--compare`, share of triangles with the same role): **m3-competition 91.6%**
+  (62 of 73 materials; the rest are black-vs-interior calls, the exhaust chrome, and `Material.048` at the
+  front, hidden under the bumper, called engine); **Lykan 99.4%** (13 of 16; Red_glass glass vs lens, two
+  tiny badges black vs drop); **sample coupe 100%**. First M3 (no map): glass 266k in three materials, blue
+  paint, lamps front and rear, interior in the cabin, no engine. Side and top views coloured by role were
+  checked by eye.
+- Rules are `|<material>`, longest first. `merged()` / "Use these" keeps rules for single objects
+  (`Object_14|`) first, then the guesses, then the word rules ("paint", "glass", ..., "" -> black); a rule
+  that is exactly a guessed material name (set from the "In this model" list) gives way.
+- Web UI: **Guess roles** button under the Materials rules (once scanned); `POST /api/guess {name, map}`
+  guesses for the map being edited (unsaved scale and wheels count). It lists each material with its
+  triangles, the reason and a role menu to change; **Use these** puts the rules in, switches the 3D view to
+  Materials colours and leaves the map unsaved. Tested on port 8777 with headless Edge (CDP): 8-9 s for the
+  first M3 (its scan is 33 MB). m3test's map not saved.
