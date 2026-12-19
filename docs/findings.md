@@ -2229,3 +2229,27 @@ capstone); the console was not touched.
   for the user's start. Undo if it crashes: `vehicle_metadata.rpf` -> `.inplace.off`, `ampr_emu.sizefix.index`
   back, and the Mustang sport build (`game/custom/ford_mustang_gt3/out/coquette_hatch/`) back.
 - Note: a stopped FTP upload can leave a full-size file with an unwritten end; check ranges, not the size.
+
+### Test 2b result: the same crash, a little later (2026-12-19, 15:0x)
+
+- The user saw the loading screen this time, then the crash: same RIP 0x3E397AD, same backtrace 0x2188867,
+  fault 0x11A74B308F (was ...304F). So the registry was not the (only) cause. Taken off: `vehicle_metadata.rpf`
+  -> `.inplace.off`, `ampr_emu.sizefix.index` back, the ford_mustang_gt3 sport build back (4 ranges read back).
+  The console is the normal Mustang setup again.
+- Left: the outside references. `data.rpf` entries that name `italirsx` by h64 (openrage list with
+  `--exe game/eboot.self.bin`; `--keys game/keys.snapshot` alone is masked):
+
+  | entry | name | stored / real | uses |
+  |---|---|---|---|
+  | 0x03077EDFD3CB2562 | data/ai/vehiclelayoutsets | 1,497,152 / 1,497,144, plain | 44 |
+  | 0x28C568790A41C4AC | data/ai/vehicletowinginfo | 1,990,128 plain | 24 |
+  | 0x353FCB29CF699413 | data/ai/vehiclemodelsets_population | 72,784 / 1,705,008, cipher | 7 |
+  | 0x54C819100A6480BB | data/ai/vehiclemodelsets_custom | 210,320 / 3,042,592, cipher | 16 |
+  | 0xA9B703374090DBE0 | data/ai/entityinteractiondata | 1,722,208 / 9,723,536, cipher | 2 |
+  | 0xAA7997C3187B98B9 | data/rendertargetpresets | 13,952 / 31,096, cipher | 1 |
+  | 0xC76F024E19456701 | data/ai/vehiclemodelsets_scenario | 58,208 / 948,816, cipher | 1 |
+
+  The two plain ones can be renamed in place like the registry. The five model-set style entries are
+  compressed and encrypted: a rename there needs decompress, swap, recompress to at most the stored size,
+  pad, encrypt again (the Xbox way), with `data.rpf` (121.7 MB) as one more backport. The population model
+  sets are the likeliest crash source (resolved while the world loads).
