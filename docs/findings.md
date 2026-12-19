@@ -2198,3 +2198,28 @@ capstone); the console was not touched.
   `backports/PPSA38500/data/packs/base/data/vehicles/` and the 186-file `ampr_emu.index` (20,736 bytes). Listing
   checked: both sizes right. Next start of the game reads them; then streamprobe (step 1) and `spawn vimod590`.
   If the game crashes or the cars break: rename the archive to `.rpf.off` and put `ampr_emu.sizefix.index` back.
+
+### Step 2 result: crash at start (2026-12-19, 14:2x)
+
+- **The game crashed about 60 s after start**, before any spawn (ShadowMount+ `debug.log`, console clock 19:54):
+  SIGSEGV, page fault reading 0x11A74B304F, RIP 0x3E397AD (VA 0x3A397AD; the log adds 0x400000), backtrace
+  0x2188867 (VA 0x1D88867, after `call 0x1D889D0` in the function at 0x1D887A0). Taken off at once:
+  archive renamed `vehicle_metadata.rpf.inplace.off`, `ampr_emu.sizefix.index` (185 files) put back.
+- What crashes (function 0x3A39760): `edi & 0x3FFFFF` is a streaming slot; 0x3FFFFF ("none") becomes
+  0xFFFFFFFF and is still used: `byte [bitset + idx >> 3]` with the bitset pointer at 0xE758078, next to
+  RawStreamer::sm_Instance (0xE758090) and the collection registry (0xE758088). So a *resource* lookup came
+  back "none" and the code does not check for it.
+- `italirsx` is named in many other places: in the decompressed `data.rpf` entries (`game/ampr/dataex/data`)
+  its h64 is in 7 entries (0x03077EDFD3CB2562 44x, 0x28C568790A41C4AC 24x, 0x54C819100A6480BB 16x, ...). Every
+  car is (a census of all 327 InfoFiles names over data/packs/script/common: only trains, aircraft and odd
+  vehicles have no h64 use in the raw archives, and in the decompressed entries even sovereign107, ragno and
+  comet7 have 15-37). So picking another spare car does not avoid outside references.
+- More likely cause, given the streaming slot: the sport archive's **registry** (`0x9191815442ab1459`, stored
+  uncompressed, 339,664 bytes at 369,885,184) still names `italirsx` (3x by h64), so the `vimod590`
+  archetype from the pack has no registry entry, and its model resolves to "none".
+- Test 2b prepared: `tools/research/rename_registry_inplace.py` swaps the h64 in the registry in place
+  (LOD names stay `italirsx_hi/_mid/italirsx`). Applied to the build on the console (ford_mustang_gt3; checked
+  against the console file at three ranges where the three same-size builds differ):
+  `game/research/exp/inplace/sport/vehicles_cars_sport.rpf`, 370,294,544 bytes, 24 bytes changed, all inside
+  the registry. If 2b still crashes, the outside references (data.rpf) are the cause and the rename route
+  needs those changed too (compressed entries: same-size recompression, the Xbox way).
