@@ -2194,3 +2194,7 @@ capstone); the console was not touched.
   `ampr_emu.before.index` (the console's copy). Archive `game/research/exp/inplace/vehicle_metadata.rpf`
   sha1 7a2e27bb... Note: run `add_ampr_index_entry.py` from Git Bash with `MSYS_NO_PATHCONV=1`, or `/app0/...`
   turns into `C:/Program Files/Git/app0/...`.
+- **Step 2 uploaded (14:20, game closed):** the renamed `vehicle_metadata.rpf` (185,378,656) to
+  `backports/PPSA38500/data/packs/base/data/vehicles/` and the 186-file `ampr_emu.index` (20,736 bytes). Listing
+  checked: both sizes right. Next start of the game reads them; then streamprobe (step 1) and `spawn vimod590`.
+  If the game crashes or the cars break: rename the archive to `.rpf.off` and put `ampr_emu.sizefix.index` back.
