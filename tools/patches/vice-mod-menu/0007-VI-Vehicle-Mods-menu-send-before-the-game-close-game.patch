@@ -1,0 +1,196 @@
+From fc52dd84eac1fbab02e1e169909fd1b259698078 Mon Sep 17 00:00:00 2001
+From: vimod <vimod@localhost>
+Date: Sat, 19 Dec 2026 19:13:03 +0530
+Subject: [PATCH] VI Vehicle Mods menu: send before the game; close game fix
+ and skip intro logos at game start; skip intro logos on by default
+
+---
+ include/injector.hpp |  4 +++
+ src/cheats.cpp       |  2 +-
+ src/config.cpp       |  3 +-
+ src/injector.cpp     | 71 ++++++++++++++++++++++++++++++++++++++++++++
+ src/main.cpp         | 27 ++++++++++++++++-
+ 5 files changed, 104 insertions(+), 3 deletions(-)
+
+diff --git a/include/injector.hpp b/include/injector.hpp
+index eeffdcf..36a5825 100644
+--- a/include/injector.hpp
++++ b/include/injector.hpp
+@@ -52,6 +52,10 @@ void LogVideoDiagnostics(const char* tag);
+ void LogMsg(const char* fmt, ...);
+ void Notify(const char* fmt, ...);
+ 
++// VI-VehicleMods: is GTA VI running (quiet), and byte patches written the moment it starts.
++bool GameRunning();
++int PatchAtStart(const Offsets::MemoryPatch* const* sets, const size_t* counts, int nSets);
++
+ // Check if target process is still alive.
+ bool IsTargetAlive();
+ 
+diff --git a/src/cheats.cpp b/src/cheats.cpp
+index c010d32..6ec1f40 100644
+--- a/src/cheats.cpp
++++ b/src/cheats.cpp
+@@ -608,9 +608,9 @@ void Init() {
+     SetPatchCloseGameFix(cfg.patchCloseGameFix);
+     SetPatchWeatherFix(cfg.patchWeatherFix);
+     SetPatchFirstPerson(cfg.patchFirstPerson);
++    SetPatchSkipIntro(cfg.patchSkipIntro);
+     if (loadedFromFile) {
+         SetPatch1080p(cfg.patchRes1080p);
+-        SetPatchSkipIntro(cfg.patchSkipIntro);
+         SetPatchMandyLucia(cfg.patchMandyLucia);
+         SetPatchNoClothing(cfg.patchNoClothing);
+         SetPatchNoVignette(cfg.patchNoVignette);
+diff --git a/src/config.cpp b/src/config.cpp
+index 754ef26..2123522 100644
+--- a/src/config.cpp
++++ b/src/config.cpp
+@@ -43,7 +43,7 @@ constexpr FieldDesc kFields[] = {
+     { "patchWeatherFix",   Kind::Bool, offsetof(Data, patchWeatherFix),   0,   1 },
+     { "patchCloseGameFix", Kind::Bool, offsetof(Data, patchCloseGameFix), 0,   1 },
+     { "patchFirstPerson",  Kind::Bool, offsetof(Data, patchFirstPerson),  0,   1 },
+-    { "patchSkipIntro",    Kind::Bool, offsetof(Data, patchSkipIntro),    0,   1 },
++    { "skipIntroLogos",    Kind::Bool, offsetof(Data, patchSkipIntro),    0,   1 },
+     { "patchMandyLucia",   Kind::Bool, offsetof(Data, patchMandyLucia),   0,   1 },
+     { "patchNoClothing",   Kind::Bool, offsetof(Data, patchNoClothing),   0,   1 },
+     { "patchNoVignette",   Kind::Bool, offsetof(Data, patchNoVignette),   0,   1 },
+@@ -86,6 +86,7 @@ void SetDefaults(Data& out) {
+     out.patchWeatherFix   = true;
+     out.patchCloseGameFix = true;
+     out.patchFirstPerson  = true;
++    out.patchSkipIntro    = true;  // saved as "skipIntroLogos": files from before (false) do not turn it off
+ }
+ 
+ const char* SkipWs(const char* p) {
+diff --git a/src/injector.cpp b/src/injector.cpp
+index bcb0cd2..79a09c9 100644
+--- a/src/injector.cpp
++++ b/src/injector.cpp
+@@ -2579,6 +2579,77 @@ void Notify(const char *fmt, ...) {
+   Log("Notify('%s') -> %d", req.message, rc);
+ }
+ 
++// VI-VehicleMods: is GTA VI running? Quiet (no log lines), for waiting before the game starts.
++bool GameRunning() {
++  int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0};
++  size_t bufSize = 0;
++  if (sysctl(mib, 4, nullptr, &bufSize, nullptr, 0) != 0 || bufSize == 0) {
++    return false;
++  }
++  bufSize += 4096;
++  uint8_t *buf = static_cast<uint8_t *>(malloc(bufSize));
++  if (!buf) {
++    return false;
++  }
++  bool found = false;
++  if (sysctl(mib, 4, buf, &bufSize, nullptr, 0) == 0) {
++    for (size_t off = 0; off < bufSize && !found;) {
++      auto *ki = reinterpret_cast<struct kinfo_proc *>(buf + off);
++      if (ki->ki_structsize <= 0) {
++        break;
++      }
++      off += static_cast<size_t>(ki->ki_structsize);
++      Ps5Types::AppInfo appInfo{};
++      if (sceKernelGetAppInfo(ki->ki_pid, &appInfo) == 0 &&
++          strncmp(appInfo.title_id, "PPSA38500", 9) == 0) {
++        found = true;
++      }
++    }
++  }
++  free(buf);
++  return found;
++}
++
++// VI-VehicleMods: write byte patches into the game as soon as its eboot.bin is mapped, before
++// the full attach (the intro logos play in the first seconds). Each patch is written only when
++// its bytes are the expected "off" bytes; returns how many sets are on.
++int PatchAtStart(const Offsets::MemoryPatch *const *sets, const size_t *counts, int nSets) {
++  pid_t pid = -1;
++  uint64_t base = 0;
++  for (int i = 0; i < 100 && !FindGameProcess(false, pid, base); ++i) {
++    usleep(50000);
++  }
++  if (pid <= 0 || !base) {
++    Log("PatchAtStart: game not found");
++    return 0;
++  }
++  int on = 0;
++  uint8_t cur[256];
++  for (int s = 0; s < nSets; ++s) {
++    bool ok = true;
++    for (size_t k = 0; k < counts[s] && ok; ++k) {
++      const auto &p = sets[s][k];
++      ok = false;
++      for (int t = 0; t < 100 && p.size <= sizeof(cur); ++t) {  // up to 5 s for the pages to come in
++        if (RawReadMem(pid, base + p.offset, cur, p.size)) {
++          if (!memcmp(cur, p.onBytes, p.size)) {
++            ok = true;
++            break;
++          }
++          if (!memcmp(cur, p.offBytes, p.size)) {
++            ok = RawWriteMem(pid, base + p.offset, p.onBytes, p.size);
++            break;
++          }
++        }
++        usleep(50000);
++      }
++    }
++    on += ok;
++    Log("PatchAtStart: set %d %s", s, ok ? "on" : "NOT applied");
++  }
++  return on;
++}
++
+ bool IsTargetAlive() {
+   if (g_target.pid <= 0 || g_target.ebootBase == 0) {
+     return false;
+diff --git a/src/main.cpp b/src/main.cpp
+index b42fd67..86412c8 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -3,6 +3,7 @@
+ #include "menu_ui.hpp"
+ #include "cave_ipc.hpp"
+ #include "ps5_types.hpp"
++#include "vi_patches.hpp"
+ 
+ namespace Remote { void Start(); }
+ 
+@@ -17,8 +18,32 @@ int main() {
+ 
+     Injector::TerminatePreviousInstances();
+ 
++    // VI-VehicleMods: the menu may be sent before the game starts. It waits for GTA VI, writes the
++    // close game fix and skip intro logos the moment the game is there (the logos play first), and
++    // attaches the menu once the game has had time to load.
++    const bool startedBefore = !Injector::GameRunning();
++    if (startedBefore) {
++        printf("[ViceModMenu] waiting for GTA VI to start (close game fix and skip intro logos go in at once)\n");
++        fflush(stdout);
++        Injector::Notify("VI Vehicle Mods: start GTA VI now");
++        for (int i = 0; i < 30 * 60 * 10 && !Injector::GameRunning(); ++i) {  // up to 30 minutes
++            sceKernelUsleep(100000);
++        }
++    }
++    {
++        static const Offsets::MemoryPatch* const kSets[] = {ViPatches::kSkipIntroPatches, ViPatches::kCloseGameFixPatches};
++        static const size_t kCounts[] = {sizeof(ViPatches::kSkipIntroPatches) / sizeof(ViPatches::kSkipIntroPatches[0]),
++                                         sizeof(ViPatches::kCloseGameFixPatches) / sizeof(ViPatches::kCloseGameFixPatches[0])};
++        int on = Injector::PatchAtStart(kSets, kCounts, 2);
++        printf("[ViceModMenu] skip intro logos and close game fix: %d of 2 on\n", on);
++        fflush(stdout);
++    }
++    if (startedBefore) {
++        sleep(60);  // let the game load before the menu's hooks go in
++    }
++
+     bool installed = false;
+-    for (int attempt = 0; attempt < 30; ++attempt) {
++    for (int attempt = 0; attempt < (startedBefore ? 120 : 30); ++attempt) {
+         if (Injector::AttachAndInstall()) {
+             installed = true;
+             break;
+-- 
+2.52.0.windows.1
+

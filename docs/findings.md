@@ -2121,3 +2121,20 @@ capstone); the console was not touched.
   glass 92%, lamps 89%. m3-competition 35/48/38%, Lykan 13/46/24%: not flagged. **The bundled sample coupe:
   paint 81% inward** (`make_sample_car.py` winds its faces backwards), never seen in game; the build now turns
   it too.
+
+## Menu sent before the game: close game fix and skip intro logos at start (2026-12-19, evening)
+
+- The user wants whatever is sent before opening the game to give the close game fix and skip cutscenes by
+  default. VI-Patch (and so the menu) has **skip intro logos** (g5, two patches at 0x04477F43/0x04477F50) but
+  no story cutscene skip. The close game fix was on by default; skip intro was off and only applied from a
+  saved settings file. And the menu attached only within 30 s of being sent, too late for the logos.
+- Menu patch **0007**: when GTA VI is not running, the menu waits for it (quiet process poll, up to 30 min,
+  notification "start GTA VI now"), then `Injector::PatchAtStart` writes skip intro logos and the close game
+  fix as soon as eboot.bin is mapped (each patch only over its expected bytes, up to 5 s for the pages), waits
+  60 s for the game to load, then attaches the menu (up to 120 tries). Sent with the game running, it patches
+  at once and attaches as before. Skip intro logos is on by default under a new settings key `skipIntroLogos`
+  (the old `patchSkipIntro: false` in saved files is ignored) and applied from the settings every time.
+- Note: the menu ends earlier processes named `payload.elf` (upstream behaviour). After this send ftpsrv,
+  klog and ShadowMount+ (port 10101) were still up.
+- Play page: "Send the menu" now comes before "GTA VI started" in the list, with the reason.
+- Sent 18:1x with the game closed: "waiting for GTA VI to start". Waiting for the user to start the game.

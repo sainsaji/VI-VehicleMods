@@ -1034,8 +1034,8 @@ function renderPlay(f) {
     [P.ftp.open, "ftpsrv loaded (port 2121)", P.ftp.open ? "" : "Send ftpsrv.elf to the ELF loader."],
     [P.klog.open, "klogsrv loaded (port 3232), optional", P.klog.open ? "" : "Helps when something goes wrong; not needed to play."],
     [P.smp.open, "ShadowMount+ running", P.smp.open ? "" : "Send ShadowMount+ (1.7beta12 or newer) before starting the game."],
-    [c.game, "GTA VI started", c.game ? "" : "Start the game. If it was running before Install, restart it."],
-    [!!f.menu_sent, "Menu sent", f.menu_sent ? "sent " + f.menu_sent : "Press Send the menu once the game has loaded (not next to VI-Patch)."],
+    [!!f.menu_sent, "Menu sent", f.menu_sent ? "sent " + f.menu_sent : "Press Send the menu, best before starting the game: it waits for GTA VI and puts in the close game fix and skip intro logos the moment it starts (not next to VI-Patch)."],
+    [c.game, "GTA VI started", c.game ? "" : "Start the game. If it was running before Install, restart it (and send the menu again first)."],
     [null, `In game: press L3 + R3, open the spawner and spawn the ${esc(donorName(p ? p.donor : ""))}`, "", "Or find one in traffic. Your car shows in its place. Not there? See docs/TROUBLESHOOTING.md."],
   ];
   $("playlist").innerHTML = rows.map(([ok, t, d, fix], i) => `<div class="item"><span class="num ${ok ? "done" : ok === null ? "" : "todo"}">${i + 1}</span><span>${t}${d ? `<div class="d">${esc(d)}</div>` : ""}</span><span></span>${fix ? `<div class="fix">${esc(fix)}</div>` : ""}</div>`).join("");
