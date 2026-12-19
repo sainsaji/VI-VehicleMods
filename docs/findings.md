@@ -2373,3 +2373,37 @@ capstone); the console was not touched.
 - Test: `payload/archfix` (writes one u32) copies coquette's +0x78 (0x04404238) into vimod590's archetype;
   `mdbg_copyin` fails on the heap (rc -1), `kernel_proc_copyin` works. Written and read back, then
   `spawn vimod590` from the remote. Waiting for the user's look.
+
+## vimod590 detailed in game; what a new car needs (2026-12-19, 16:1x)
+
+- **Result: after `archfix`, a newly spawned `vimod590` is drawn detailed** (the i8). The user's first detailed
+  car under its own name. Cars spawned before the write stay blocky.
+- **Far away it turns into the stock car.** Not a new-car problem: a new car only gets a new name; its models
+  are still copies of the donor's rows. In this build the registry LODs point at `coquette_hi` / `coquette_mid`
+  (the lodtest), and the mid model's level 1 (drawn past ~30 m) is stock in every build so far (open since
+  2026-12-15: openrage exports and imports level 0 only). The low fragment is a Coquette copy too (here it holds
+  the hi body).
+
+What it takes, learned today:
+1. **Own name, no sigoff = dead end.** Renaming a spare car in place (definition pack, registry, `data.rpf`
+   and `common.rpf` references, all with the signed tables unchanged) crashes at start, three times at one
+   address: an archetype lookup returns "none" (index 0x3FFFFF into the archetype store at 0xE758058/78). A new
+   name needs rows of that name (fragment, BVH), and rows are in the signed table.
+2. **With sigoff, a new car needs:** its definition in a pack listed in `vehicle_metadata.rpf`
+   (`hash_BDA5F9F5`), the name in the index lists, its three fragments (`<name>`, `_hi`, `_mid`) and two
+   registry entries in its vehicle archive, **and a `.pbft` (BVH acceleration structure, type 0x111) named
+   like the car** in the `bvhpack` archive (`vehicles_cars_sport_bvh.rpf`). Without the `.pbft` the
+   archetype's +0x78 stays 0x3FFFFF, the car is never completed (record mostly zero from +0x2C0), and the
+   game draws a blocky stand-in whatever the fragments hold. The hi and mid fragments have `.pbft` entries too.
+3. **The BVH archives take no loose override** (four candidate paths under `/app0/pack/core_bvhN/`, none read;
+   no probe in klog). They are nested in `core_bvh4_concat.rpf` / `core_bvh8_concat.rpf` (~35 GB each).
+4. **Runtime fix works:** `payload/archfix` writes the donor's `.pbft` ref into the new archetype's +0x78
+   (`kernel_proc_copyin`; `mdbg_copyin` fails on the heap). The car then sees the donor's BVH (ray-traced
+   shadows and reflections follow the donor's shape).
+
+Next:
+- Make the fix automatic: the menu writes +0x78 when it attaches (archfix's logic as a menu patch), or a
+  `.pbft` row `vimod590` in an archive the game does read loose (e.g. the sport archive itself, if a row of
+  type 0x111 there registers in module 17; the name clashes with the fragment row of the same hash).
+- Registry LODs back to `vimod590_hi` / `_mid` / `vimod590`, and our model in all three rows, including the
+  mid model's level 1, so it stays ours at any distance; then the Coquette goes back to stock.
