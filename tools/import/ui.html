@@ -290,6 +290,10 @@
           <div><label class="f" for="cname">Car name (letters, digits, - and _)</label><input type="text" id="cname" placeholder="mycar"></div>
           <div><label class="f" for="cdonor">Replaces (the donor car)</label><select id="cdonor" style="width:100%"></select></div>
         </div>
+        <div id="imp-check" hidden style="margin-top:10px">
+          <h3 style="margin:0 0 4px">Model check <span class="note" style="margin:0" id="imp-src"></span></h3>
+          <div class="list" id="imp-list"></div>
+        </div>
         <div id="mapchoice">
           <label class="f" for="cmap">Model map (how to read the model)</label>
           <select id="cmap" style="width:100%"></select>
@@ -589,12 +593,22 @@ $("src").oninput = () => {
   if (!$("cname").dataset.touched) $("cname").value = base.toLowerCase().replace(/[^a-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 24);
   if (/\.(glb|gltf|blend)$/i.test(v)) document.querySelector("input[value=model]").checked = true, fillDonors();
   else if (/\.(zip|rar|7z|rpf|yft)$/i.test(v)) document.querySelector("input[value=addon]").checked = true, fillDonors();
+  clearTimeout(S.impT); S.impT = setTimeout(() => importCheck(v), 300);
 };
+async function importCheck(v) {
+  const box = $("imp-check");
+  if (!/\.(glb|gltf)$/i.test(v)) { box.hidden = true; return; }
+  let j; try { j = await api("/api/report?path=" + encodeURIComponent(v)); } catch (e) { box.hidden = true; return; }
+  if ($("src").value.trim().replace(/^"|"$/g, "") !== v) return;  // the path changed meanwhile
+  box.hidden = false; $("imp-src").textContent = j.source;
+  $("imp-list").innerHTML = j.issues.map((x) => item(x.level, esc(x.message), "", x.level === "ok" ? "" : esc(x.fix))).join("") +
+    `<div class="note" style="margin:4px 0 0">${j.prepare ? "Create the car, then press <b>Prepare model</b> at the top of step 3: it fixes these." : "Ready to map."}</div>`;
+}
 $("cname").oninput = () => { $("cname").dataset.touched = "1"; };
 $("b-create").onclick = async () => {
   const kind = document.querySelector("input[name=kind]:checked").value, name = $("cname").value.trim();
   const body = { kind, name, source: $("src").value.trim().replace(/^"|"$/g, ""), donor: $("cdonor").value, map: kind === "model" ? ($("cmap").value || name) : "" };
-  try { await api("/api/project", body); toast(`${name} created`); pick(name); go(kind === "model" ? "map" : "build"); }
+  try { await api("/api/project", body); toast(`${name} created`); $("createnote").textContent = ""; pick(name); go(kind === "model" ? "map" : "build"); }
   catch (e) { $("createnote").textContent = e.message; toast(e.message); }
 };
 async function openSample() {
@@ -611,7 +625,8 @@ function upload(file) {
   x.upload.onprogress = (e) => { if (e.lengthComputable) fill.style.width = (100 * e.loaded / e.total) + "%"; };
   x.onload = () => { bar.style.display = "none"; let j = {}; try { j = JSON.parse(x.responseText); } catch (e) {}
     if (x.status !== 200 || !j.ok) return toast(j.error || "upload failed");
-    $("src").value = j.path; $("src").oninput(); toast("Copied in. Check the name and press Create car."); };
+    $("src").value = j.path; $("src").oninput(); toast("Copied in. Check the name and press Create car.");
+    $("createnote").innerHTML = "<b>Next: check the name and press Create car.</b>"; $("b-create").scrollIntoView({ behavior: "smooth", block: "center" }); $("b-create").focus(); };
   x.onerror = () => { bar.style.display = "none"; toast("Upload failed: is the tool still running?"); };
   x.send(file);
 }

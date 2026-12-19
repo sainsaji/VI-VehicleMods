@@ -632,11 +632,18 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
         elif u.path == "/api/report":
-            p = project.load(q.get("name", [""])[0])
-            if not p or p.get("kind") != "model" or not Path(p.get("source", "")).exists():
-                return self._json({"ok": False, "error": "this car has no model file"}, 404)
-            r = model_report.report(p["source"])
-            self._json({"ok": True, "source": Path(p["source"]).name, "facts": r["facts"], "prepare": r["prepare"],
+            # a car's model (name=), or a file not yet made into a car (path=, from Import)
+            if q.get("path"):
+                src = Path(q["path"][0].strip().strip('"'))
+                if not src.is_file() or src.suffix.lower() not in project.MODEL_EXT:
+                    return self._json({"ok": False, "error": "not a model file"}, 404)
+            else:
+                p = project.load(q.get("name", [""])[0])
+                if not p or p.get("kind") != "model" or not Path(p.get("source", "")).exists():
+                    return self._json({"ok": False, "error": "this car has no model file"}, 404)
+                src = Path(p["source"])
+            r = model_report.report(src)
+            self._json({"ok": True, "source": src.name, "facts": r["facts"], "prepare": r["prepare"],
                         "issues": [{"level": lv, "message": m, "fix": f} for lv, m, f in r["issues"]]})
         elif u.path == "/api/checks":
             p = project.load(q.get("name", [""])[0])

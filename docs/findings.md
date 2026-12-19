@@ -1867,3 +1867,7 @@ capstone); the console was not touched.
 - Tested on a second server (port 8777) with the raw M3: 183 s from button to scan, 61,402 pieces,
   wheels picked, size 4.79 x 2.05 m. Screenshots checked with headless Edge. The UI on 8765 runs the old
   code until it is restarted. Test car `game/custom/m3test` kept (prepared and scanned, no map yet).
+- 13:35: a fresh import of the raw M3 uploaded fine, but no car was made from it (Create car not pressed;
+  the only prompt was a toast). Step 3 kept showing the selected car, `m3test`, with its `_ready.glb`.
+  Now the Import page runs the model check on the dropped file or typed path (`/api/report?path=`),
+  before the car exists, and puts "Next: check the name and press Create car" by the button.
