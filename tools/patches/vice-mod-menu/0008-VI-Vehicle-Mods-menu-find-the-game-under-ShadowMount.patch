@@ -1,0 +1,44 @@
+From 2543c37059d4ffe382ebbff0d11e4e0a88808ae7 Mon Sep 17 00:00:00 2001
+From: vimod <vimod@localhost>
+Date: Sat, 19 Dec 2026 19:20:50 +0530
+Subject: [PATCH] VI Vehicle Mods menu: find the game under ShadowMount+ (eboot
+ process name) before attaching
+
+---
+ src/injector.cpp | 15 +++++++++++++--
+ 1 file changed, 13 insertions(+), 2 deletions(-)
+
+diff --git a/src/injector.cpp b/src/injector.cpp
+index 79a09c9..36d6c54 100644
+--- a/src/injector.cpp
++++ b/src/injector.cpp
+@@ -2600,13 +2600,24 @@ bool GameRunning() {
+       }
+       off += static_cast<size_t>(ki->ki_structsize);
+       Ps5Types::AppInfo appInfo{};
+-      if (sceKernelGetAppInfo(ki->ki_pid, &appInfo) == 0 &&
+-          strncmp(appInfo.title_id, "PPSA38500", 9) == 0) {
++      // the same names FindGameProcess accepts: under ShadowMount+ the title id can differ, and the
++      // game's process is then known by its eboot
++      if ((sceKernelGetAppInfo(ki->ki_pid, &appInfo) == 0 &&
++           strncmp(appInfo.title_id, "PPSA38500", 9) == 0) ||
++          strstr(ki->ki_comm, "eboot") != nullptr) {
+         found = true;
+       }
+     }
+   }
+   free(buf);
++  if (!found) {  // last resort, every few seconds: the full search (it logs, so not on every poll)
++    static int s_calls = 0;
++    pid_t pid = -1;
++    uint64_t base = 0;
++    if (++s_calls % 30 == 1) {
++      found = FindGameProcess(false, pid, base);
++    }
++  }
+   return found;
+ }
+ 
+-- 
+2.52.0.windows.1
+

@@ -2138,3 +2138,8 @@ capstone); the console was not touched.
   klog and ShadowMount+ (port 10101) were still up.
 - Play page: "Send the menu" now comes before "GTA VI started" in the list, with the reason.
 - Sent 18:1x with the game closed: "waiting for GTA VI to start". Waiting for the user to start the game.
+- **18:2x, bug:** sent with the game already running, the menu said "start GTA VI now" and kept waiting.
+  `GameRunning()` matched only the title id PPSA38500; under ShadowMount+ the game is found by its `eboot`
+  process name (as `FindGameProcess` does). Menu patch **0008**: the same name test, plus the full search
+  every 3 s as a last resort. Sent again with the game running: attached, "menu active", remote on 9045,
+  `/api/menu` answers. The before-the-game path (logos skipped) is still to be seen by the user.
