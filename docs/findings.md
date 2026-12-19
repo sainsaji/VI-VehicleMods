@@ -2273,3 +2273,8 @@ capstone); the console was not touched.
   italirsx's own fragments (texture names inside them).
 - Test 2c set: renamed `vehicle_metadata.rpf`, renamed-registry sport archive, this `data.rpf` and `common.rpf`
   (both already in the index at these sizes), the 186-file index.
+- **Test 2c on the console (15:08):** `data.rpf` and `common.rpf` at the backport root (new; `common.rpf.off`
+  is the old Dec 7 test), the renamed-registry sport archive, `vehicle_metadata.rpf` switched on, the
+  186-file index; each checked at four ranges including the end. Undo if it crashes: delete or `.off`
+  `data.rpf` and `common.rpf` (they would otherwise shadow the game's own), `vehicle_metadata.rpf` ->
+  `.inplace.off`, `ampr_emu.sizefix.index`, the ford_mustang_gt3 sport build back.
