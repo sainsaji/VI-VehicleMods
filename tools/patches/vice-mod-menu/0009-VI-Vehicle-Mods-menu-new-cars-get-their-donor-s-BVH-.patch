@@ -1,0 +1,163 @@
+From 584315c28d9e8abdfbb7dcca0916cdbdfa232f81 Mon Sep 17 00:00:00 2001
+From: vimod <vimod@localhost>
+Date: Sat, 19 Dec 2026 21:41:04 +0530
+Subject: [PATCH] VI Vehicle Mods menu: new cars get their donor's BVH (.pbft)
+ reference at attach; remote 'newcars'
+
+---
+ include/newcars.hpp |  8 +++++
+ src/main.cpp        |  2 ++
+ src/menu_ui.cpp     |  4 +++
+ src/newcars.cpp     | 75 +++++++++++++++++++++++++++++++++++++++++++++
+ src/remote.cpp      |  1 +
+ 5 files changed, 90 insertions(+)
+ create mode 100644 include/newcars.hpp
+ create mode 100644 src/newcars.cpp
+
+diff --git a/include/newcars.hpp b/include/newcars.hpp
+new file mode 100644
+index 0000000..104e153
+--- /dev/null
++++ b/include/newcars.hpp
+@@ -0,0 +1,8 @@
++#pragma once
++// VI-VehicleMods: new cars (own name, own rows) borrow their donor's BVH (.pbft) reference. The game takes no
++// loose copy of the BVH archives, so a new car has no .pbft of its own name; its archetype's +0x78 stays
++// "none" and the game never completes it (a blocky stand-in is drawn). Copying the donor's reference fixes it.
++namespace NewCars {
++void Tick();               // call often; works every few seconds, each car once
++const char* Status();      // one line for the remote
++}
+diff --git a/src/main.cpp b/src/main.cpp
+index 86412c8..243e8f8 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -1,4 +1,5 @@
+ #include "injector.hpp"
++#include "newcars.hpp"
+ #include "cheats.hpp"
+ #include "menu_ui.hpp"
+ #include "cave_ipc.hpp"
+@@ -88,6 +89,7 @@ int main() {
+         }
+ 
+         Cheats::Tick();
++        NewCars::Tick();
+ 
+         if ((loopIter % 120) == 0) {
+             Injector::SyncVideoBuffers();
+diff --git a/src/menu_ui.cpp b/src/menu_ui.cpp
+index 8393149..e565d22 100644
+--- a/src/menu_ui.cpp
++++ b/src/menu_ui.cpp
+@@ -1,3 +1,4 @@
++#include "newcars.hpp"
+ #include "menu_ui.hpp"
+ #include "cave_ipc.hpp"
+ #include "cheats.hpp"
+@@ -754,6 +755,9 @@ int RemoteCommand(const char *line, char *out, int cap) {
+                {"select", Ps5Types::PAD_CROSS}, {"back", Ps5Types::PAD_CIRCLE}};
+   char cmd[16] = {}, arg[40] = {}, arg2[16] = {};
+   sscanf(line, "%15s %39s %15s", cmd, arg, arg2);
++  if (!strcmp(cmd, "newcars")) {  // VI-VehicleMods: have the new cars got their donor's BVH yet
++    return snprintf(out, cap, "{\"ok\":true,\"newcars\":\"%s\"}", NewCars::Status());
++  }
+   bool known = true;
+   pthread_mutex_lock(&g_lock);
+   const uint64_t start = g_tickNo, now = NowMs();
+diff --git a/src/newcars.cpp b/src/newcars.cpp
+new file mode 100644
+index 0000000..cc7a0ea
+--- /dev/null
++++ b/src/newcars.cpp
+@@ -0,0 +1,75 @@
++// VI-VehicleMods: see include/newcars.hpp. Name -> archetype map at eboot +0x0E561800 (buckets of 0x58:
++// fixed sorted keys +8 / values +0x18, count +4; dynamic {key, value} at +0x48, count u16 +0x50); model index =
++// value & 0x3FFFFF; archetype = *(u64*)(*(u64*)(+0xE758058) + index * *(u32*)(+0xE758060)). +0x78 is the
++// .pbft reference (module tag 17 in bits 22..27, slot in bits 0..21), 0x3FFFFF when there is none.
++#include "newcars.hpp"
++#include "injector.hpp"
++#include <stdio.h>
++#include <string.h>
++#include <time.h>
++
++namespace {
++struct Pair { const char* name; uint64_t h; const char* donor; uint64_t dh; bool done; };
++Pair g_pairs[] = {
++    {"vimod590", 0x85CE19390F6E340Aull, "coquette", 0xEAAF21F38026627Dull, false},
++};
++constexpr uint64_t kMap = 0x0E561800ull, kArr = 0x0E758058ull, kStride = 0x0E758060ull;
++constexpr uint32_t kNone = 0x3FFFFF;
++time_t g_last = 0;
++char g_status[160] = "new cars: not checked yet";
++
++uint64_t Archetype(uint64_t base, uint64_t h) {
++    uint32_t buckets = 0;
++    if (!Injector::ReadValue(base + kMap + 4, buckets) || buckets == 0 || buckets > 1000000) return 0;
++    uint64_t b = base + kMap + 8 + (h % buckets) * 0x58;
++    uint32_t n = 0; uint64_t keys = 0, vals = 0, dyn = 0; uint16_t dn = 0;
++    Injector::ReadValue(b + 4, n); Injector::ReadValue(b + 8, keys); Injector::ReadValue(b + 0x18, vals);
++    Injector::ReadValue(b + 0x48, dyn); Injector::ReadValue(b + 0x50, dn);
++    long value = -1;
++    for (uint32_t i = 0; i < n && i < 8192 && value < 0; i++) {
++        uint64_t k = 0; Injector::ReadValue(keys + 8ull * i, k);
++        if (k == h) { uint32_t v = 0; Injector::ReadValue(vals + 4ull * i, v); value = v; }
++    }
++    for (uint32_t i = 0; i < dn && i < 8192 && value < 0; i++) {
++        uint64_t k = 0; Injector::ReadValue(dyn + 16ull * i, k);
++        if (k == h) { uint32_t v = 0; Injector::ReadValue(dyn + 16ull * i + 8, v); value = v; }
++    }
++    if (value < 0) return 0;
++    uint64_t arr = 0; uint32_t stride = 0;
++    if (!Injector::ReadValue(base + kArr, arr) || !Injector::ReadValue(base + kStride, stride) || !arr || !stride) return 0;
++    uint64_t a = 0;
++    Injector::ReadValue(arr + (uint64_t)((uint32_t)value & kNone) * stride, a);
++    return a;
++}
++}  // namespace
++
++namespace NewCars {
++void Tick() {
++    time_t now = time(nullptr);
++    if (now - g_last < 5) return;
++    g_last = now;
++    const auto& t = Injector::GetTarget();
++    if (!t.attached || !t.ebootBase) return;
++    int fixed = 0, total = 0;
++    for (auto& p : g_pairs) {
++        ++total;
++        if (p.done) { ++fixed; continue; }
++        uint64_t a = Archetype(t.ebootBase, p.h), d = Archetype(t.ebootBase, p.dh);
++        if (!a || !d) continue;
++        uint64_t va = 0, vd = 0; Injector::ReadValue(a, va); Injector::ReadValue(d, vd);
++        uint32_t cur = 0, src = 0; Injector::ReadValue(a + 0x78, cur); Injector::ReadValue(d + 0x78, src);
++        if (va != vd || (src >> 22) != 17) continue;            // not the same class, or no .pbft on the donor
++        if (cur != kNone) { p.done = true; ++fixed; continue; }  // has one already (its own, or ours)
++        if (Injector::WriteValue(a + 0x78, src)) {
++            uint32_t now78 = 0; Injector::ReadValue(a + 0x78, now78);
++            if (now78 == src) {
++                p.done = true; ++fixed;
++                Injector::LogMsg("new car %s: BVH of %s (%08x) at archetype %llx +0x78", p.name, p.donor, src,
++                                 (unsigned long long)a);
++            }
++        }
++    }
++    snprintf(g_status, sizeof g_status, "new cars: %d of %d have a BVH", fixed, total);
++}
++const char* Status() { return g_status; }
++}  // namespace NewCars
+diff --git a/src/remote.cpp b/src/remote.cpp
+index 22ea636..c7b088e 100644
+--- a/src/remote.cpp
++++ b/src/remote.cpp
+@@ -6,6 +6,7 @@
+ //   pick <n>               select row n and press Cross
+ //   set <n> left|right     select row n and press Left or Right (sliders, choices)
+ //   spawn <model name>     spawn a vehicle by its model name (vimod590, coquette, ...)
++//   newcars                -> {"ok":true,"newcars":"new cars: 1 of 1 have a BVH"} (answers at once)
+ // Every command but "state" waits for the menu to run it and answers with the new state.
+ // While the PC asks, the menu's pages run even when the overlay is closed on the TV; the
+ // controller then drives the game as usual.
+-- 
+2.52.0.windows.1
+
