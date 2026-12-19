@@ -1818,3 +1818,13 @@ capstone); the console was not touched.
   our builds (openrage writes rows inside archives; a loose file needs the RSC8 header and PS5 page
   compression); (c) other files that name `italirsx` by h64 (its vehicle archive's registry) may
   complain once it is renamed.
+
+### streamprobe, first run (2026-12-19, 07:00)
+
+- First send: every function "DIFFERS", and every read came back zero. The probe had taken pid 172, a
+  homebrew app that also runs as `eboot.bin`. Its reads succeed, but its bytes don't match the game's
+  (0xCC at +0, other code up to about +0x2000000, zeros after +0x4000000). The game was not running.
+  None of the addresses is in doubt: all 13 function heads in the probe match `game/eboot.bin`.
+- Fix: the probe now checks every `eboot.bin` process and takes only the one whose code at
+  RawStreamer::GetName matches. It prints `candidate pid N base B is the game / not the game`, and
+  `game not found` when nothing matches. Run again with the game started.

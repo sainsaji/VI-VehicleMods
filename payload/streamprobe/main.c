@@ -59,11 +59,15 @@ int main(void) {
     struct kinfo_proc *p = (struct kinfo_proc *)(kp + i * step);
     if (strcmp(p->ki_comm, "eboot.bin")) continue;
     uint32_t hd = 0; if (kernel_dynlib_handle(p->ki_pid, "eboot.bin", &hd)) continue;
-    pid = p->ki_pid; base = kernel_dynlib_mapbase_addr(pid, hd);
+    /* Other homebrew apps run as eboot.bin too: take the one whose code matches the game's. */
+    uint64_t b0 = kernel_dynlib_mapbase_addr(p->ki_pid, hd); uint8_t h0[16] = {0};
+    mdbg_copyout(p->ki_pid, b0 + FNS[0].va, h0, 16);
+    int match = !memcmp(h0, FNS[0].head, 16);
+    printf("candidate pid %d base %lx %s\n", p->ki_pid, (unsigned long)b0, match ? "is the game" : "not the game");
+    if (match) { pid = p->ki_pid; base = b0; }
   }
   if (!base) { printf("streamprobe: game not found\n"); return 1; }
   printf("streamprobe: pid %d base %lx\n", pid, (unsigned long)base);
-
   int bad = 0;
   for (size_t i = 0; i < sizeof FNS / sizeof FNS[0]; i++) {
     uint8_t h[16]; rd(base + FNS[i].va, h, 16);
