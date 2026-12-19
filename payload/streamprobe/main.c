@@ -82,14 +82,15 @@ int main(void) {
   if (raw && vt == base + RAW_VTABLE) {
     uint32_t count = d(raw + 0x27a8), cap = d(raw + 0x27b0);
     printf("  entries %u, map capacity %u\n", count, cap);
-    for (uint32_t i = 0; i < count && i < 12; i++) {
+    for (uint32_t i = 0; i < count && i < 65536; i++) {
       uint64_t page = q(raw + 0x25a8 + 8ul * (i >> 10));
       uint64_t e = page + 48ul * (i & 0x3ff);
       uint8_t ent[48]; rd(e, ent, 48);
       uint64_t name; memcpy(&name, ent + 0x20, 8);
       char s[96]; str(name, s, sizeof s);
       uint32_t magic, ver; memcpy(&magic, ent, 4); memcpy(&ver, ent + 4, 4);
-      printf("  [%u] type %u %s%s\n", i, ent[0x28], magic == 0x38435352 ? "RSC8 " : "", s);
+      if (i < 12 || strstr(s, "core_bvh") || strstr(s, "concat") || strstr(s, "pack/"))
+        printf("  [%u] type %u %s%s\n", i, ent[0x28], magic == 0x38435352 ? "RSC8 " : "", s);
     }
   }
 

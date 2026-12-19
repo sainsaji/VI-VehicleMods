@@ -2482,3 +2482,14 @@ Next:
 - If BVH: rows `vimod590`, `_hi`, `_mid` of type 0x111 (copies of coquette's) in an archive the game reads loose,
   e.g. the muscle backport (`game/custom/i8tulip/out/tulip/vehicles_cars_muscle.rpf`, 825,162,848, to check
   against the console's).
+- **BVH rows for vimod590's own LODs (17:5x, user: skip the name-record test, add the rows).** The console is a
+  **PS5 Pro**, so `core_bvh8` (content.xml: "trinity" -> `ps5_bvh8_rpfs.meta`); bvh4 and bvh8 rows differ
+  (33,155 bytes in coquette's). From the bvh8 sport BVH: coquette (208 + 196,608), coquette_hi (352 +
+  9,175,040, row 20), coquette_mid (544 + 6,946,816, row 30), as VIMODSEC files; added as `vimod590`,
+  `vimod590_hi`, `vimod590_mid` (type 273) to the muscle backport, an archive the game reads loose with no rows
+  of those names (`game/custom/i8tulip/out/tulip/vehicles_cars_muscle.rpf`, checked equal to the console's at
+  five ranges). `rpf9 add` re-laid it out: 825,162,848 -> 662,993,968 bytes (dead space of an older build gone);
+  all 3,495 old row bodies byte-identical, 3 new rows. `game/research/exp/sigoff/bvhrows/`. Uploaded during play
+  (index 191 files, muscle 662,993,968), read back at five ranges. The name record is still the Coquette's
+  (reverted), the text archive with Ford/Mustang stays. Open: whether a `.pbft` row in a `platform:` vehicle
+  archive registers in module 17 (lodprobe after the start).
