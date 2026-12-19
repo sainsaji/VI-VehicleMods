@@ -2072,3 +2072,24 @@ capstone); the console was not touched.
   and boot (1,263, wing included) but no bonnet yet. Not saved by the user yet at 17:2x.
 - The user's browser kept showing the old page (no toolbar button): ui.py sent the page without Cache-Control. Now `no-cache`; server on 8765 restarted (idle).
 - 17:3x: user saved `models/ford_mustang_gt3.json` with all 35 guessed roles (100% as guessed). Parts: doors 718/403 pieces, mirrors 5/1, boot 1,263 (wing included), bonnet 2 small pieces, body 8,648. Validate: no errors, only the interior-colours note. Next: Build.
+
+## Menu remote: the web UI drives the in-game menu (2026-12-19, evening)
+
+- The user wants to use the controller less. The menu is a payload process that reads the pad from the game
+  and draws through shared memory, so a TCP server in the payload can drive it.
+- Menu patches (third_party/vice-mod-menu-ps5, exported to `tools/patches/vice-mod-menu/`):
+  - **0005**: the vimod590 spawner entry that was in the deployed ELF but never committed;
+  - **0006**: `src/remote.cpp`, port **9045**, one text command per line, a one-line JSON reply: `state`,
+    `up/down/left/right/select/back/home/open/close`, `pick <n>`, `set <n> left|right`, `spawn <model>`.
+    `MenuUI::Tick` runs under a mutex; remote presses are injected as one-tick presses; a command waits two
+    menu ticks and answers with the new page. While the PC asked within 3 s the pages run even with the overlay
+    closed, and then the controller does not drive the menu (it stays the game's). Snapshot writes with the
+    overlay closed are limited to 4 a second.
+- Built in `evo-player/ps5-dev:llvm18-sdk-v0.42` (`-Wdeprecated-volatile`: no `++` on a volatile). Old ELF kept
+  as `payload/VehicleMods_Menu.before-remote.elf`. Sent with the game running: "remote control on port 9045".
+  From the PC: `state` 0.06 s, root page listed, `pick 3` opened Game (clock 08:46, set hour, ...), `back` home,
+  overlay hidden throughout.
+- Web UI: `GET/POST /api/menu` (commands checked against a pattern) and a **Menu remote** page (nav, and a
+  button on Play): connection and TV state, Back / Home / Show on TV, the menu's current page live (polled every
+  1.5 s while the page is open), click to open or press, ◀ ▶ for values, Spawn a car (Coquette, Tulip,
+  vimod590, any model name). Tested on 8777 against a local stand-in of the protocol; user's server restarted.

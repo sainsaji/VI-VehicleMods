@@ -49,6 +49,28 @@ PREPARE = HERE / "prepare_model.py"
 RECIPES_PY = HERE / "recipes.py"
 SAMPLE = ROOT / "examples" / "sample-coupe" / "sample_coupe.glb"
 SMP_PORT = 10101  # ShadowMount+'s web API
+MENU_PORT = 9045  # our menu's remote control (payload/VehicleMods_Menu.elf, third_party/.../src/remote.cpp)
+MENU_CMD = re.compile(r"(state|up|down|left|right|select|back|home|open|close|pick \d{1,3}|set \d{1,3} (left|right)|spawn [A-Za-z0-9_]{1,30})")
+
+
+def menu_command(cmd):
+    """One command to the menu's remote control on the console; its JSON reply (the menu's state)."""
+    if not ps5.HOST:
+        return {"ok": False, "error": "set the console address in Setup"}
+    try:
+        with socket.create_connection((ps5.HOST, MENU_PORT), timeout=2.0) as c:
+            c.settimeout(3.0)
+            c.sendall(cmd.encode() + b"\n")
+            data = b""
+            while not data.endswith(b"\n"):
+                chunk = c.recv(65536)
+                if not chunk:
+                    break
+                data += chunk
+        return json.loads(data.decode("utf-8", "replace"))
+    except (OSError, ValueError) as e:
+        return {"ok": False, "error": "the menu does not answer: send it from Play (it needs the game running)",
+                "detail": str(e)}
 # payloads the UI can send: id -> (file, title, seconds of output to wait for)
 PAYLOADS = {
     "carlab": (ROOT / "payload" / "VehicleMods_Menu.elf", "VI Vehicle Mods menu", 15),
@@ -612,6 +634,8 @@ class Handler(BaseHTTPRequestHandler):
                 out.append({**p, "built": b, "installed": bool(inst)})
             self._json({"projects": out, "donors": donors(), "default_donor": ic.DEFAULT_DONOR,
                         "model_donors": [d["id"] for d in donors() if ic.load_profile(d["id"]).get("model_budgets")]})
+        elif u.path == "/api/menu":
+            self._json(menu_command("state"))
         elif u.path == "/api/recipes":
             out = []
             for r in recipes.list_all():
@@ -759,6 +783,11 @@ class Handler(BaseHTTPRequestHandler):
             mp.write_text(json.dumps(d, indent=2) + "\n", encoding="utf-8")
             print(f"saved {mp}", flush=True)
             return self._json({"ok": True, "issues": model_map.check_map(d)})
+        if u.path == "/api/menu":
+            cmd = str(data.get("cmd", "")).strip()
+            if not MENU_CMD.fullmatch(cmd):
+                return self._json({"ok": False, "error": "unknown menu command"}, 400)
+            return self._json(menu_command(cmd))
         if u.path == "/api/recipe/check":
             r = recipes.load(data.get("id", ""))
             src = Path(str(data.get("path", "")).strip().strip('"'))

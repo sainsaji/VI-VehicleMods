@@ -69,6 +69,12 @@
   button.danger { color: var(--bad); }
   button:disabled { opacity: .45; cursor: default; }
   button.small { padding: 2px 8px; font-size: 12.5px; }
+  .mr-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 8px; }
+  .mr-row.sel { background: var(--soft); }
+  .mr-row.lab { color: var(--muted); padding: 6px 10px; justify-content: space-between; }
+  .mr-main { flex: 1; text-align: left; }
+  .mr-val { min-width: 70px; text-align: right; color: var(--muted); font-weight: 600; }
+  .mr-val.on { color: var(--ok); } .mr-val.off { color: var(--muted); }
   a.btn { display: inline-block; border: 1px solid var(--line); background: var(--panel); color: var(--ink); padding: 6px 12px; border-radius: 8px; text-decoration: none; }
   a.btn.small { padding: 2px 8px; font-size: 12.5px; } a.btn:hover { border-color: var(--muted); }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
@@ -225,6 +231,7 @@
     <button class="step" data-page="install"><span class="num" id="n-install">5</span><span class="t">Install</span><span class="s" id="s-install">…</span></button>
     <button class="step" data-page="play"><span class="num" id="n-play">6</span><span class="t">Play</span><span class="s" id="s-play">…</span></button>
     <div class="sep"></div>
+    <button class="minor" data-page="remote">Menu remote: no controller</button>
     <button class="minor" data-page="recipes">Car recipes: no mapping</button>
     <button class="minor" data-page="library">Car library</button>
     <button class="minor" data-page="extras">Extras: handling, recordings, payloads</button>
@@ -410,7 +417,8 @@
       <section class="card">
         <h3>In this order</h3>
         <div class="list playlist" id="playlist"></div>
-        <div class="row"><button class="primary" id="b-menu">Send the menu</button><span class="note" style="margin:0">Waits about 15 s for the menu's answer.</span></div>
+        <div class="row"><button class="primary" id="b-menu">Send the menu</button><span class="note" style="margin:0">Waits about 15 s for the menu's answer.</span>
+          <button data-go="remote">Menu remote</button></div>
       </section>
       <section class="card" id="sharebox">
         <h3>Works in game? Share it as a recipe</h3>
@@ -418,6 +426,23 @@
         <div class="grid2"><div><label class="f" for="sh-tested">Seen in game (when, and what worked)</label><input type="text" id="sh-tested" placeholder="2026-12-19 15:56, drives, doors open"></div>
           <div><label class="f" for="sh-notes">Notes for others</label><input type="text" id="sh-notes" placeholder="Bonnet does not open; paint looks best dark"></div></div>
         <div class="row"><button id="b-share">Share as recipe</button><span class="note" style="margin:0" id="sh-state"></span></div>
+      </section>
+    </div>
+
+    <!-- MENU REMOTE -->
+    <div class="page" id="p-remote">
+      <div class="pagehead"><div><h2>Menu remote</h2><p>Drive the in-game menu from here: spawn cars, set the clock, switch the view. The menu must be sent (Play) with the game running.</p></div></div>
+      <section class="card">
+        <div id="mr-state"><div class="note">Connecting…</div></div>
+        <div class="row"><button id="mr-back">◀ Back</button><button id="mr-home">Home</button><button id="mr-show">Show on TV</button>
+          <span class="note" style="margin:0" id="mr-path"></span></div>
+        <div id="mr-list" style="margin-top:8px"></div>
+        <p class="note">The menu's own pages, live. Click an entry to open or press it; ◀ ▶ change a value. The overlay on the TV can stay hidden: the controller keeps driving the game.</p>
+      </section>
+      <section class="card">
+        <h3>Spawn a car</h3>
+        <div class="row" style="margin-top:0"><button class="primary" data-mquick="coquette">Coquette (your patched car)</button><button data-mquick="tulip">Tulip</button><button data-mquick="vimod590">vimod590</button></div>
+        <div class="row"><input type="text" id="mr-model" placeholder="model name, such as cheetah2" style="width:240px"><button id="mr-spawn">Spawn</button></div>
       </section>
     </div>
 
@@ -552,6 +577,7 @@ function go(page) {
   if (page === "map") mapOpen();
   if (page === "library") loadCars();
   if (page === "recipes") loadRecipes();
+  if (page === "remote") menuPoll();
   if (page === "extras" && !$("hand").dataset.done) loadHandling();
   if (page === "build") loadChecks();
   window.scrollTo({ top: 0 });
@@ -679,6 +705,50 @@ $("file").onchange = (e) => e.target.files[0] && upload(e.target.files[0]);
 drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
 drop.ondragleave = () => drop.classList.remove("over");
 drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files[0]) upload(e.dataTransfer.files[0]); };
+
+// ---- menu remote: drive the in-game menu from here (payload menu, port 9045) ----
+const MR = { busy: false, timer: 0, st: null };
+function renderMenu(st) {
+  MR.st = st;
+  const box = $("mr-list");
+  if (!st.ok) {
+    $("mr-state").innerHTML = item("warn", esc(st.error || "no answer"), "", "Send the menu from Play (Send the menu) with the game running, then come back here.");
+    box.innerHTML = ""; $("mr-path").textContent = ""; return;
+  }
+  $("mr-state").innerHTML = `<span class="chip ok">Connected</span> <span class="chip ${st.open ? "warn" : "muted"}">${st.open ? "Shown on the TV" : "Hidden on the TV"}</span>${st.busy ? ` <span class="chip warn">Spawning…</span>` : ""}`;
+  $("mr-path").textContent = st.path.join("  ›  ");
+  $("mr-show").textContent = st.open ? "Hide on TV" : "Show on TV";
+  box.innerHTML = st.items.map(([text, value, disabled], i) => {
+    const slider = /^<.*>$/.test(value), sub = value === ">", tog = value === "ON" || value === "OFF";
+    if (disabled) return `<div class="mr-row lab"><span>${esc(text)}</span><span class="note">${esc(value)}</span></div>`;
+    return `<div class="mr-row ${i === st.selected ? "sel" : ""}">
+      ${slider ? `<button class="small" data-mset="${i}" data-dir="left">◀</button>` : ""}
+      <button class="mr-main" data-mpick="${i}">${esc(text)}</button>
+      <span class="mr-val ${tog ? (value === "ON" ? "on" : "off") : ""}">${esc(sub ? "›" : value.replace(/^< | >$/g, ""))}</span>
+      ${slider ? `<button class="small" data-mset="${i}" data-dir="right">▶</button>` : ""}</div>`;
+  }).join("");
+}
+async function menuCmd(cmd) {
+  if (MR.busy) return; MR.busy = true;
+  try { renderMenu(await api("/api/menu", { cmd })); } catch (e) { renderMenu({ ok: false, error: e.message }); }
+  MR.busy = false;
+}
+async function menuPoll() {
+  clearTimeout(MR.timer);
+  if (S.page !== "remote") return;
+  if (!MR.busy) { try { renderMenu(await (await fetch("/api/menu")).json()); } catch (e) { renderMenu({ ok: false, error: e.message }); } }
+  MR.timer = setTimeout(menuPoll, 1500);
+}
+$("mr-list").addEventListener("click", (e) => {
+  const p = e.target.closest("[data-mpick]"), s = e.target.closest("[data-mset]");
+  if (p) menuCmd("pick " + p.dataset.mpick); else if (s) menuCmd(`set ${s.dataset.mset} ${s.dataset.dir}`);
+});
+$("mr-back").onclick = () => menuCmd("back");
+$("mr-home").onclick = () => menuCmd("home");
+$("mr-show").onclick = () => menuCmd(MR.st && MR.st.open ? "close" : "open");
+$("mr-spawn").onclick = () => { const n = $("mr-model").value.trim(); if (/^\w{1,30}$/.test(n)) menuCmd("spawn " + n); else toast("A model name: letters, digits and _"); };
+$("mr-model").onkeydown = (e) => { if (e.key === "Enter") $("mr-spawn").click(); };
+document.querySelectorAll("[data-mquick]").forEach((b) => b.onclick = () => menuCmd("spawn " + b.dataset.mquick));
 
 // ---- car recipes: the beginner pathway (tools/import/recipes.py) ----
 const RC = { list: [], cur: null, path: "", ok: false };
