@@ -2413,3 +2413,10 @@ Next:
   `newcars` answers at once (`{"ok":true,"newcars":"new cars: 1 of 1 have a BVH"}`). Built
   (`payload/VehicleMods_Menu.elf`, previous `VehicleMods_Menu.before-newcars.elf`). Not yet seen across a restart:
   cars spawned before the menu attaches (about a minute after the game starts) stay blocky.
+- **UI (16:2x):** Play has a "Signature check off" button after Send the menu (only while a new car is on the
+  console; after the menu, every start); Menu remote has a "New cars" card that asks the menu `newcars` every 5 s
+  ("1 of 1 have a BVH: ready to spawn", or "send the menu again" for builds without it); the vimod590 quick
+  spawn says "(new car)"; Extras no longer calls sigoff research only; `/api/menu` allows `newcars`;
+  TROUBLESHOOTING has a "New cars" section. Checked on 8777 (headless Edge; the menu was not attached yet).
+  The user's server on 8765 needs a restart for the `newcars` command. The Console panel still says
+  "Patched Coquette: ford_mustang_gt3" while the console has the i8 `lodtest` sport build (put there by hand).
