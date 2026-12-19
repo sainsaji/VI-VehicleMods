@@ -1847,7 +1847,7 @@ capstone); the console was not touched.
   whole, the big opaque objects collapse to ratio 0.452. Body 300k without glass, glass 266k (the build
   fits it to the donor's 2.3k-triangle glass slot itself), wheels thinned to 34k (the build leaves them out).
   Renders: smooth body, clean glass, wheels on their hubs.
-- Output: `~/Downloads/bmw_m3_competition_g80_ready.glb` (11.7 MB), to import as a detailed model.
+- Output: `~/Downloads/bmw_m3_competition_g80_ready.glb` (18.5 MB), to import as a detailed model.
 - The web UI's Validate checks none of this before mapping (no triangle count, length, hub empties or
   piece count). Next: a model report when a file is dropped in Import, with a Prepare button that runs
   this script.
