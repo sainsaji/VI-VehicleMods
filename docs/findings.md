@@ -2071,3 +2071,4 @@ capstone); the console was not touched.
   hardware: black is right. Side and top views checked. The starter boxes find doors (1,121 pieces), mirrors
   and boot (1,263, wing included) but no bonnet yet. Not saved by the user yet at 17:2x.
 - The user's browser kept showing the old page (no toolbar button): ui.py sent the page without Cache-Control. Now `no-cache`; server on 8765 restarted (idle).
+- 17:3x: user saved `models/ford_mustang_gt3.json` with all 35 guessed roles (100% as guessed). Parts: doors 718/403 pieces, mirrors 5/1, boot 1,263 (wing included), bonnet 2 small pieces, body 8,648. Validate: no errors, only the interior-colours note. Next: Build.
