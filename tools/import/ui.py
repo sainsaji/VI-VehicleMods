@@ -866,7 +866,7 @@ class Handler(BaseHTTPRequestHandler):
                 front = data.get("front") or "auto"
                 if front not in ("auto", "+y", "-y", "+x", "-x"):
                     return self._json({"ok": False, "error": "unknown front"}, 400)
-                args += ["--front", front]
+                args += [f"--front={front}"]  # one argument: "-y" alone reads as a flag
                 if length:
                     if not 2.0 <= length <= 8.0:
                         return self._json({"ok": False, "error": "a car is 2 to 8 m long"}, 400)

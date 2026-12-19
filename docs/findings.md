@@ -2055,3 +2055,9 @@ capstone); the console was not touched.
   `/api/guess`), while it serves the new page. Restart needed.
 - Guess roles fix: `Light_grey_metallic_plastic` read as a lamp ("light"); colour words after "light" now
   don't count. Mustang: now interior (98% in the cabin). m3-competition, Lykan, sample unchanged.
+- **Front -Y never worked from the UI:** `prepare_model.py --front -y` makes argparse read "-y" as an option
+  ("expected one argument"). ui.py and recipes.py now pass `--front=-y`. Also the Prepare row was hidden
+  once the model check passes, so a backwards car could not be prepared again: a car that remembers its
+  download now shows **Prepare again**, with its last front and length filled in.
+- Mustang prepared again with front -Y (through the user's UI, server restarted twice for the fixes):
+  wheelbase 2.776 m, 11,907 pieces, 266,494 triangles; headlights now at +Y.

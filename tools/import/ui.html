@@ -996,7 +996,13 @@ async function loadModelCheck() {
   box.hidden = false; $("mc-src").textContent = j.source;
   $("mc-list").innerHTML = j.issues.map((x) => item(x.level, esc(x.message), "", x.level === "ok" ? "" : esc(x.fix))).join("") +
     (j.prepare ? "" : `<div class="note" style="margin:4px 0 0">Ready to map.</div>`);
-  $("mc-prep").style.display = j.prepare ? "" : "none";
+  // a prepared car (it remembers its download) can always be prepared again: wrong front, another length
+  const again = !j.prepare && !!p.original;
+  $("mc-prep").style.display = j.prepare || again ? "" : "none";
+  $("b-prepare").textContent = again ? "Prepare again" : "Prepare model";
+  $("b-prepare").className = again ? "" : "primary";
+  if (p.prepare && p.prepare.front) $("mc-front").value = p.prepare.front;
+  if (p.prepare && p.prepare.length) $("mc-len").value = p.prepare.length;
 }
 $("b-prepare").onclick = () => run({ action: "prepare", name: S.proj, length: $("mc-len").value, front: $("mc-front").value });
 async function mapOpen() {

@@ -180,7 +180,7 @@ def cook(r, path, name=None, install=False, start_only=False):
     print(f"car   game/custom/{name} (donor {p['donor']})", flush=True)
     prep = r.get("prepare")
     if prep:
-        args = [sys.executable, "-u", str(HERE / "prepare_model.py"), name, "--front", prep.get("front") or "auto"]
+        args = [sys.executable, "-u", str(HERE / "prepare_model.py"), name, f"--front={prep.get('front') or 'auto'}"]
         if prep.get("length"):
             args += ["--length", str(prep["length"])]
         if run(args):
