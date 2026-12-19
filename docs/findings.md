@@ -2407,3 +2407,9 @@ Next:
   type 0x111 there registers in module 17; the name clashes with the fragment row of the same hash).
 - Registry LODs back to `vimod590_hi` / `_mid` / `vimod590`, and our model in all three rows, including the
   mid model's level 1, so it stays ours at any distance; then the Coquette goes back to stock.
+- **Menu patch 0009 (16:1x):** `src/newcars.cpp` does archfix's write from the menu: after attach, every 5 s,
+  for each new car (now `vimod590` <- `coquette`) whose archetype +0x78 is 0x3FFFFF and whose donor has a tag-17
+  ref and the same vtable, it copies the donor's ref, reads it back and logs it; each car once. Remote command
+  `newcars` answers at once (`{"ok":true,"newcars":"new cars: 1 of 1 have a BVH"}`). Built
+  (`payload/VehicleMods_Menu.elf`, previous `VehicleMods_Menu.before-newcars.elf`). Not yet seen across a restart:
+  cars spawned before the menu attaches (about a minute after the game starts) stay blocky.
