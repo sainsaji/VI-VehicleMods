@@ -2347,3 +2347,21 @@ capstone); the console was not touched.
   renamed). Next: fetch `core_bvh8.rpf` / `core_bvh4.rpf` at the main menu, find the sport BVH archive in the
   concat, fetch it, add `vimod590` (copy of coquette's row), and work out the loose path the `bvhpack:`
   device probes.
+- **BVH row added (15:5x).** Pulled with the game in its pause menu (user's call): `core_bvh4.rpf` and
+  `core_bvh8.rpf` (944,944 each: `setup2.xml` device `bvhpack`, `content.xml` includes `ps5_corebvh_rpfs.meta` for
+  the base PS5 and `ps5_bvh8_rpfs.meta` for "trinity" (Pro), plus the three include metas listing
+  `$(target)/levels/americas/vehicles/vehicles_cars_sport_bvh.rpf` and the other `_bvh` archives), the first 4 MB
+  of each `_concat.rpf` (table: 1,281 entries; nested hash = h64 of the path without `.rpf`), then
+  `vehicles_cars_sport_bvh.rpf` 0x49EE96575CB0F264: bvh4 at 33,923,085,744 (25,922,176 bytes), bvh8 at
+  35,097,121,280 (23,755,648), in 8 MB pieces (`game/donors/bvh/`). 69 rows, all "acceleration structure",
+  type 273 (0x111), one per sport car (coquette index 58, w0 208, w4 196,614: virtual 208 + physical 196,608,
+  version 6, stored compressed).
+- openrage: type 0x111 added to `gta6_form_h::VERSIONS` (version 6) so `rpf9 add` can write such rows; old
+  binary kept as `bin/openrage-cli.before-bvh`. `vimod590` row = coquette's sections as a VIMODSEC file
+  (`rpf9 extract` with `VIMOD_RAW=1` writes them back to back), `rpf9 add --type 273`, `VIMOD_STORE_AS_IS=1`.
+  `game/research/exp/sigoff/bvh/`: bvh4 26,119,008, bvh8 23,952,480 bytes, 70 rows; the new row's stored bytes
+  are the zero slot plus coquette's sections. (`rpf9 extract --entry 0x85CE...` finds 0 entries in the copy;
+  listing shows it.)
+- Served at four candidate loose paths (the 12-07 probe log has no `_bvh` lookups, so the path is a guess):
+  `/app0/pack/core_bvhN/[data/]levels/americas/vehicles/vehicles_cars_sport_bvh.rpf`, all four in the index
+  (190 files), each read back. Next start: sigoff, klog for `bvh`, spawn vimod590, archprobe +0x78.
