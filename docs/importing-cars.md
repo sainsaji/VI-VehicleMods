@@ -1,5 +1,8 @@
 # Importing a car into GTA VI (PS5)
 
+The reference for the import chain and its command line. New here? Start with
+[Getting started](GETTING_STARTED.md).
+
 This puts a GTA V add-on car (the kind sold or shared as `dlc.rpf` for FiveM and single player)
 into GTA VI in place of the body of a stock car, the *donor*. The default donor is the Invetero
 Coquette, a two-door sports car about the size of a BMW i8. The donor's wheels, handling, collision and
@@ -30,47 +33,16 @@ It has been tested with a 2015 BMW i8: as a GTA V add-on on the Tulip, and as a 
 
 ## The web interface
 
-```sh
-python tools/import/ui.py
-```
+Start it with `start.cmd` (or `python tools/import/ui.py`). It walks through Setup, Import, Map parts,
+Build and check, Install and Play, with the console's state on the right. Every screen is described in
+the [Workspace tour](WORKSPACE.md); a first car from start to finish is in [Getting started](GETTING_STARTED.md).
 
-This opens a page at http://127.0.0.1:8765 (only this computer can reach it) with:
-
-- a checklist of what is ready (settings, Blender, Docker, the built tools, the donor's archive),
-  with **Fetch** and **Set up console** buttons for the one-time steps below;
-- the console's address and the Blender path, saved to `vimod.env`;
-- your cars: drop a car's download (`.zip`, `.rar`, `.7z`) or its `dlc.rpf` to build one, then **Install** it, **Build again**, or go **Back to
-  the stock car**;
-- the live log of the step that is running, with how long it has run, and whether FTP, the ELF loader and klog answer.
-  You can search the log, show only the errors, copy it, or save it as a text file to attach to a bug report;
-- **Recordings**: the game's latest video recordings on the console, each with a button that copies
-  it to `Videos/GTA6 mods` in your home folder (`tools/console/pull_recording.py`);
-- **Payloads**: send our menu (spawner and Car Lab, `payload/VehicleMods_Menu.elf`, built from
-  `tools/patches/vice-mod-menu/`; not next to VI-Patch) the close game fix or the first-person camera to the running game, and **Signature check off**
-  before the game starts (only for new cars, see below);
-- **Recent steps**: the last 20 steps, whether each one worked, and how long it took;
-- an optional desktop notification when a step finishes while the tab is in the background.
-
-The car library can be searched (press <kbd>/</kbd>), filtered (on the console, built, not built) and
-sorted by date, name or size. **Details** on a car opens:
-
-- its renders (use the arrow keys to move between them) and a **3D** view of its model (`<car>_hi.glb`) that you
-  can turn and zoom, in grey clay (the model has no textures yet). The 3D viewer is [model-viewer](https://modelviewer.dev),
-  loaded from Google the first time it opens. A link like `#car=i8&view=3d` after the page's address opens it directly;
-- **credits**: the original mod, its author, a link and notes or known issues. They are saved in
-  `game/custom/<car>/credits.json`, shown on the car's card and found by the search. Fill them in:
-  most add-on cars are ports of someone else's model, and their licences ask you to credit them;
-- **Delete car**, which removes `game/custom/<car>` from this computer. A car that is on the console cannot be
-  deleted: put the stock car back first.
-
-Each button runs the matching `import_car.py` command below, so this guide applies to both.
-
-![The web interface](img/import_ui.png)
+![The web interface](img/ui_setup.png)
 
 ## One-time setup
 
 1. Settings: copy `vimod.env.example` to `vimod.env` and set `PS5_HOST` to your console's address.
-2. Build the two tools (once; see the README for the exact commands):
+2. Build the two tools (once; see [Build](BUILD.md) for the exact commands):
    - `bin/openrage-cli`, the archive and model tool, with our patches: `tools/build-openrage.sh`.
    - `bin/libSceAmpr.sprx`, the AMPR emulator, with our patch: `tools/build-ampr-emu.sh`.
 3. Start GTA VI and wait for the main menu, **before** the emulator is on the console. Load

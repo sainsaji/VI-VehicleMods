@@ -243,6 +243,8 @@ for grp in ("paintdoor",):
         if bone.startswith("door_"):
             a = np.concatenate(ts).reshape(-1, 3)
             mid = a[(a[:, 2] > np.percentile(a[:, 2], 30)) & (a[:, 2] < np.percentile(a[:, 2], 70))]
+            if not len(mid):  # a low-poly door (the sample coupe's) has no points between top and bottom
+                mid = a
             front = mid[mid[:, 1] > mid[:, 1].max() - 0.05]
             hinges[bone] = [float(front[:, 0].mean()), float(mid[:, 1].max()), None]
 boot = [np.concatenate(ts).reshape(-1, 3) for g in parts.values() for tag, ts in g.items() if tag.endswith("@b.boot_mesh")]

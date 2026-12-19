@@ -13,3 +13,4 @@ __pycache__/
 payload/modelswap/*.bin
 payload/modelswap/findstr.h
 vimod.env
+.venv/

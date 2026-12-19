@@ -14,6 +14,8 @@
       Upload the patched archive as a ShadowMount+ backport and make sure ampr_emu's index lists it.
   python tools/import/import_car.py restore [--donor coquette_hatch]
       Remove the backport again, so the game uses its own car.
+  python tools/import/import_car.py validate <add-on or model> [--map ...] [--name NAME] [--donor ...]
+      The checks every build runs first ("Validate project"), without building.
 
 Run from anywhere; paths are taken relative to the repo. Needs bin/openrage-cli (see
 tools/build-openrage.sh), game/eboot.self.bin, Blender 4.2 or newer, Python with numpy, and Docker
@@ -132,7 +134,9 @@ def openrage(*args, quiet=False, tool_env=None):
 def blender_exe():
     b = os.environ.get("BLENDER") or shutil.which("blender")
     if not b:
-        found = sorted(glob.glob("C:/Program Files/Blender Foundation/Blender */blender.exe")) + \
+        # newest version by number ("Blender 10.0" after "Blender 4.2"), not by text
+        found = sorted(glob.glob("C:/Program Files/Blender Foundation/Blender */blender.exe"),
+                       key=lambda p: [int(x) for x in re.findall(r"\d+", Path(p).parent.name)] or [0]) + \
             sorted(glob.glob("/Applications/Blender.app/Contents/MacOS/Blender"))
         b = found[-1] if found else None
     if not b:
@@ -303,7 +307,30 @@ def find_car(top, name, hint=None):
     return name, hi, ytds[0] if ytds else None
 
 
+def validate_first(kind, src, name, map_path=None):
+    """Run "Validate project" (tools/import/project.py) and stop on its errors, in plain words."""
+    import project
+    p = {"name": name or Path(src).stem.split(".")[0][:40], "kind": kind, "source": str(Path(src).resolve()),
+         "donor": PROFILE_NAME, "map": Path(map_path).stem if map_path else "",
+         "map_file": str(Path(map_path).resolve()) if map_path else ""}
+    step("validating the project")
+    res = project.validate(p)
+    for r in res:
+        if r["level"] != "ok":
+            print(f"{'ERROR' if r['level'] == 'error' else 'warn '} {r['message']}" + (f"\n       -> {r['fix']}" if r["fix"] else ""))
+    errors = [r for r in res if r["level"] == "error"]
+    if errors:
+        sys.exit(f"validation found {len(errors)} error(s): fix them and build again (or --skip-validate)")
+    print(f"ok ({sum(r['level'] == 'warn' for r in res)} warning(s))")
+    if OPTIONS.get("validate_only"):
+        sys.exit(0)
+    if name and project.folder(name):
+        project.save({k: p[k] for k in ("name", "kind", "source", "map", "donor")})
+
+
 def build(prof, src, name):
+    if not OPTIONS.get("skip_validate"):
+        validate_first("addon", src, name)
     name, hi, ytd = find_car(unpack(src), name, Path(src).name)
     work = ROOT / "game" / "custom" / name
     work.mkdir(parents=True, exist_ok=True)
@@ -465,6 +492,8 @@ def build_model(prof, src, map_path, name):
         sys.exit("a model needs --map tools/import/models/<car>.json (materials and part boxes)")
     src, map_path = Path(src).resolve(), Path(map_path).resolve()
     name = name or Path(map_path).stem
+    if not OPTIONS.get("skip_validate"):
+        validate_first("model", src, name, map_path)
     work = ROOT / "game" / "custom" / name
     work.mkdir(parents=True, exist_ok=True)
     (work / "source.txt").write_text(f"{src}\n{map_path}")
@@ -722,7 +751,7 @@ def restore(prof):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("cmd", choices=["setup", "fetch", "build", "install", "restore"])
+    p.add_argument("cmd", choices=["setup", "fetch", "build", "install", "restore", "validate"])
     p.add_argument("source", nargs="?", help="build: the add-on (dlc.rpf, folder or _hi.yft); install: car name")
     p.add_argument("--name", help="build: which car, when the add-on holds more than one")
     p.add_argument("--profile", "--donor", dest="profile",
@@ -741,7 +770,12 @@ def main():
                         "colours or glow points changed (minutes faster)")
     p.add_argument("--no-mid", action="store_true",
                    help="build: leave the donor's mid model (15-30 m) as it is instead of writing the car into it")
+    p.add_argument("--skip-validate", action="store_true", help="build: do not run the project checks first")
     a = p.parse_args()
+    if a.cmd == "validate":
+        a.cmd, a.skip_validate = "build", False
+        OPTIONS["validate_only"] = True
+    OPTIONS["skip_validate"] = a.skip_validate
     OPTIONS.update(reuse_groups=a.reuse_groups, breakable_glass=a.breakable_glass, keep_seats=a.keep_seats, keep_hinges=a.keep_hinges,
                    no_mid=a.no_mid)
     if not a.profile and a.cmd == "install" and a.source:

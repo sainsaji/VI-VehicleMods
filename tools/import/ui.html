@@ -3,440 +3,607 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VI-VehicleMods</title>
+<title>VI Vehicle Mods</title>
 <style>
   :root {
-    --bg: #f6f6f4; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6b66; --line: #e3e3de;
-    --accent: #c2410c; --accent-ink: #ffffff; --ok: #15803d; --bad: #b91c1c; --warn: #a16207;
+    --bg: #f5f5f2; --panel: #ffffff; --ink: #1c1c1a; --muted: #6b6b66; --line: #e2e2dc; --soft: #efefea;
+    --accent: #c2410c; --accent-ink: #ffffff; --ok: #15803d; --bad: #b91c1c; --warn: #a16207; --info: #2563eb;
     --code: #f0f0ec; --shadow: 0 1px 2px rgba(0,0,0,.05);
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #141413; --panel: #1d1d1b; --ink: #ecece8; --muted: #9a9a93; --line: #2f2f2c;
-      --accent: #f97316; --accent-ink: #1d1d1b; --ok: #4ade80; --bad: #f87171; --warn: #facc15;
-      --code: #121211; --shadow: none;
+      --bg: #131312; --panel: #1c1c1a; --ink: #ecece8; --muted: #9a9a93; --line: #2e2e2b; --soft: #242422;
+      --accent: #f97316; --accent-ink: #1c1c1a; --ok: #4ade80; --bad: #f87171; --warn: #facc15; --info: #60a5fa;
+      --code: #111110; --shadow: none;
     }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink);
-         font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  header { display: flex; align-items: center; gap: 16px; padding: 14px 24px;
-           border-bottom: 1px solid var(--line); background: var(--panel); }
-  header h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: -.01em; }
-  header .sub { color: var(--muted); }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--accent); }
+  code, kbd { font: 12.5px ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  code { background: var(--code); padding: 1px 5px; border-radius: 4px; }
+  kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+  header { display: flex; align-items: center; gap: 14px; padding: 10px 20px; border-bottom: 1px solid var(--line); background: var(--panel);
+           position: sticky; top: 0; z-index: 5; }
+  header .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; letter-spacing: -.01em; font-size: 15.5px; }
+  header .brand svg { width: 26px; height: 26px; }
   header .spacer { flex: 1; }
-  .donorpick { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--muted); }
-  .donorpick select { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line);
-                      border-radius: 7px; padding: 4px 8px; }
-  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px;
-          border: 1px solid var(--line); color: var(--muted); font-size: 12.5px; white-space: nowrap; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
-  .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); }
-  main { display: grid; grid-template-columns: 340px 1fr; gap: 20px; padding: 20px 24px;
-         max-width: 1300px; margin: 0 auto; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
-  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
-            padding: 16px 18px; box-shadow: var(--shadow); }
-  section + section { margin-top: 20px; }
-  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
-       margin: 0 0 12px; font-weight: 600; }
-  .check { display: grid; grid-template-columns: 18px 1fr; gap: 2px 8px; padding: 5px 0; }
-  .check .mark { font-weight: 700; text-align: center; }
-  .check .mark.ok { color: var(--ok); } .check .mark.bad { color: var(--bad); }
-  .check .hint { grid-column: 2; color: var(--muted); font-size: 12.5px; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
-  button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
-           padding: 6px 12px; border-radius: 7px; cursor: pointer; }
+  header select { max-width: 260px; }
+  .shell { display: grid; grid-template-columns: 236px minmax(0, 1fr) 300px; gap: 18px; padding: 18px 20px 40px; max-width: 1560px; margin: 0 auto; }
+  @media (max-width: 1180px) { .shell { grid-template-columns: 210px minmax(0, 1fr); } aside.right { grid-column: 1 / -1; } }
+  @media (max-width: 760px) { .shell { grid-template-columns: 1fr; } }
+  nav.steps { position: sticky; top: 66px; align-self: start; display: flex; flex-direction: column; gap: 2px; }
+  nav.steps button.step { display: grid; grid-template-columns: 28px 1fr; gap: 0 10px; text-align: left; padding: 8px 10px; border-radius: 9px;
+                          border: 1px solid transparent; background: none; width: 100%; align-items: center; }
+  nav.steps button.step:hover { background: var(--soft); }
+  nav.steps button.step.on { background: var(--panel); border-color: var(--line); box-shadow: var(--shadow); }
+  .num { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 12.5px;
+         border: 1.5px solid var(--line); color: var(--muted); grid-row: span 2; background: var(--panel); }
+  .num.done { background: var(--ok); border-color: var(--ok); color: var(--panel); }
+  .num.todo { border-color: var(--accent); color: var(--accent); }
+  .num.skip { border-style: dashed; }
+  .step .t { font-weight: 600; font-size: 13.5px; }
+  .step .s { color: var(--muted); font-size: 11.5px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  nav .sep { border-top: 1px solid var(--line); margin: 10px 4px; }
+  nav .minor { padding: 6px 10px 6px 48px; text-align: left; background: none; border: 0; border-radius: 8px; color: var(--muted); }
+  nav .minor:hover, nav .minor.on { background: var(--soft); color: var(--ink); }
+  section.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; box-shadow: var(--shadow); }
+  section.card + section.card { margin-top: 16px; }
+  .grid2 > section.card { margin-top: 0; }
+  .page { display: none; } .page.on { display: block; }
+  .pagehead { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 14px; }
+  .pagehead .big { width: 38px; height: 38px; font-size: 16px; }
+  .pagehead h2 { margin: 0; font-size: 20px; letter-spacing: -.01em; }
+  .pagehead p { margin: 2px 0 0; color: var(--muted); }
+  .next { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 10px; margin-bottom: 16px;
+          background: color-mix(in srgb, var(--accent) 9%, var(--panel)); border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); }
+  .next.done { background: color-mix(in srgb, var(--ok) 9%, var(--panel)); border-color: color-mix(in srgb, var(--ok) 30%, var(--line)); }
+  .next.blocked { background: var(--soft); border-color: var(--line); }
+  .next .what { flex: 1; } .next .what b { display: block; }
+  .next .what span { color: var(--muted); font-size: 13px; }
+  h3 { font-size: 12.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 650; }
+  h3 + .note { margin-top: -6px; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink); padding: 6px 12px; border-radius: 8px; cursor: pointer; }
   button:hover:not(:disabled) { border-color: var(--muted); }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  button.danger { color: var(--bad); }
   button:disabled { opacity: .45; cursor: default; }
-  label { display: block; font-size: 12.5px; color: var(--muted); margin: 10px 0 4px; }
-  input[type=text] { width: 100%; font: inherit; padding: 6px 9px; border-radius: 7px;
-                     border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  button.small { padding: 2px 8px; font-size: 12.5px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  label.f { display: block; font-size: 12.5px; color: var(--muted); margin: 10px 0 4px; }
+  input[type=text], input[type=number], input[type=search], select, textarea {
+    font: inherit; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  input[type=text], textarea { width: 100%; }
+  input[type=number] { width: 84px; }
   .note { color: var(--muted); font-size: 12.5px; margin: 8px 0 0; }
-  .drop { border: 1.5px dashed var(--line); border-radius: 10px; padding: 22px; text-align: center;
-          color: var(--muted); cursor: pointer; transition: border-color .15s, background .15s; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+  .list { display: flex; flex-direction: column; }
+  .item { display: grid; grid-template-columns: 22px 1fr auto; gap: 1px 8px; padding: 7px 0; border-bottom: 1px solid var(--line); align-items: start; }
+  .item:last-child { border-bottom: 0; }
+  .item .m { font-weight: 800; text-align: center; line-height: 1.45; }
+  .m.ok { color: var(--ok); } .m.error, .m.bad { color: var(--bad); } .m.warn { color: var(--warn); } .m.info, .m.unknown { color: var(--muted); }
+  .item .d { color: var(--muted); font-size: 12.5px; word-break: break-word; }
+  .item .fix { grid-column: 2 / -1; font-size: 12.5px; color: var(--ink); background: var(--soft); border-radius: 6px; padding: 4px 8px; margin-top: 3px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px; border-radius: 99px; font-size: 12px; font-weight: 600; border: 1px solid currentColor; }
+  .chip.ok { color: var(--ok); } .chip.bad { color: var(--bad); } .chip.warn { color: var(--warn); } .chip.muted { color: var(--muted); }
+  .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .choice label { border: 1.5px solid var(--line); border-radius: 11px; padding: 12px 14px; cursor: pointer; display: block; }
+  .choice label:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
+  .choice b { display: block; } .choice span { color: var(--muted); font-size: 12.5px; }
+  .choice input { float: right; }
+  .drop { border: 1.5px dashed var(--line); border-radius: 11px; padding: 18px; text-align: center; color: var(--muted); cursor: pointer; margin-top: 12px; }
   .drop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
   .drop strong { color: var(--ink); }
   .bar { height: 4px; background: var(--line); border-radius: 2px; margin-top: 10px; overflow: hidden; display: none; }
   .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
-  .or { display: flex; gap: 8px; margin-top: 10px; }
-  .or input { flex: 1; }
-  .cars { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 16px; }
-  .car { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
-  .car .img { aspect-ratio: 16/9; background: var(--code); display: grid; place-items: center; color: var(--muted);
-              font-size: 28px; font-weight: 700; letter-spacing: .04em; }
+  table.t { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.t th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+  table.t td { padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  table.t tr.cur td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+  .welcome { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+  .welcome div { background: var(--soft); border-radius: 10px; padding: 12px; }
+  .welcome b { display: block; margin-bottom: 2px; }
+  .welcome span { color: var(--muted); font-size: 12.5px; }
+  @media (max-width: 900px) { .welcome { grid-template-columns: 1fr; } }
+  /* right column */
+  aside.right { position: sticky; top: 66px; align-self: start; display: flex; flex-direction: column; gap: 14px; }
+  .con .r { display: grid; grid-template-columns: 12px 1fr auto; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .con .r:last-child { border-bottom: 0; }
+  .con .r small { color: var(--muted); font-size: 11.5px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); } .dot.warn { background: var(--warn); } .dot.off { background: var(--line); }
+  .jobcard .title { font-weight: 600; }
+  .jobcard .state { font-size: 12.5px; }
+  .explain { margin-top: 8px; padding: 8px 10px; border-radius: 8px; font-size: 13px; background: color-mix(in srgb, var(--bad) 10%, var(--panel));
+             border: 1px solid color-mix(in srgb, var(--bad) 35%, var(--line)); display: none; }
+  /* log */
+  .log { margin-top: 16px; }
+  .loghead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .loghead .spacer { flex: 1; }
+  .loghead input[type=search] { width: 150px; font-size: 12.5px; padding: 3px 8px; }
+  pre#log { margin: 10px 0 0; background: var(--code); border-radius: 8px; padding: 12px; height: 300px; overflow: auto;
+            font: 12px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+  pre#log .step { color: var(--accent); font-weight: 700; }
+  pre#log .err { color: var(--bad); }
+  pre#log.errs-only div:not(.err):not(.step) { display: none; }
+  details.log > summary { cursor: pointer; list-style: none; }
+  details.log > summary::-webkit-details-marker { display: none; }
+  /* map editor */
+  .mapgrid { display: grid; grid-template-columns: minmax(330px, 420px) minmax(0, 1fr); gap: 16px; }
+  @media (max-width: 1100px) { .mapgrid { grid-template-columns: 1fr; } }
+  .mapside { max-height: calc(100vh - 160px); overflow-y: auto; padding-right: 6px; }
+  .viewer { position: sticky; top: 76px; }
+  .stage3d { position: relative; height: min(68vh, 640px); background: radial-gradient(circle at 50% 35%, var(--soft), var(--code)); border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+  .stage3d canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+  .stage3d .ov { position: absolute; pointer-events: none; font: 600 11px system-ui; color: var(--muted); letter-spacing: .08em; }
+  .stage3d .msg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); text-align: center; padding: 30px; }
+  .pick { position: absolute; left: 10px; bottom: 10px; right: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px;
+          font-size: 12.5px; display: none; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+  fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px 10px; margin: 0 0 12px; }
+  fieldset.hl { border-color: var(--accent); }
+  legend { font-weight: 650; font-size: 13px; padding: 0 4px; }
+  .fld { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; padding: 3px 0; }
+  .fld .h { font-size: 12px; color: var(--muted); line-height: 1.3; }
+  .fld .h b { color: var(--ink); font-weight: 600; font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; }
+  .fld .in { display: flex; gap: 4px; }
+  .fld input[type=number] { width: 72px; padding: 3px 6px; }
+  .fld input[type=text] { width: 150px; padding: 3px 6px; }
+  .rules td { padding: 3px 4px; }
+  .rules input[type=text] { padding: 3px 6px; }
+  .rules select { padding: 3px 6px; }
+  .mats { max-height: 220px; overflow-y: auto; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; padding: 4px 10px; }
+  .seg button.on { background: var(--ink); color: var(--bg); }
+  /* library */
+  .cars { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-top: 14px; }
+  .car { border: 1px solid var(--line); border-radius: 11px; overflow: hidden; display: flex; flex-direction: column; background: var(--panel); }
+  .car .img { aspect-ratio: 16/9; background: var(--code); display: grid; place-items: center; color: var(--muted); font-size: 24px; font-weight: 700; cursor: pointer; }
   .car .img img { width: 100%; height: 100%; object-fit: cover; }
-  .car .body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
-  .car .name { font-weight: 650; font-size: 15px; display: flex; align-items: center; gap: 8px; }
-  .tag { font-size: 11.5px; padding: 1px 7px; border-radius: 99px; border: 1px solid currentColor; font-weight: 600; }
-  .tag.live { color: var(--ok); } .tag.built { color: var(--muted); } .tag.new { color: var(--warn); }
+  .car .body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+  .car .name { font-weight: 650; font-size: 15px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .car .meta { color: var(--muted); font-size: 12.5px; }
   .car .row { margin-top: auto; padding-top: 6px; }
-  .empty { color: var(--muted); padding: 14px 0 4px; }
-  .opts { margin-top: 12px; display: grid; gap: 6px; }
-  .opt { display: block; margin: 0; color: var(--ink); font-size: 13px; }
-  .opt .hint { display: block; color: var(--muted); font-size: 12px; margin-left: 22px; }
-  .rec { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); }
-  .rec span { flex: 1; font-size: 12.5px; }
-  .log { margin-top: 20px; }
-  .loghead { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-  .loghead h2 { margin: 0; }
-  .loghead .title { font-weight: 600; }
-  .loghead .spacer { flex: 1; }
-  pre { margin: 0; background: var(--code); border-radius: 8px; padding: 12px; height: 320px; overflow: auto;
-        font: 12px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
-  pre .step { color: var(--accent); font-weight: 700; }
-  pre .err { color: var(--bad); }
-  .tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 16px; }
-  .tools input[type=search] { flex: 1; min-width: 180px; font: inherit; padding: 6px 9px; border-radius: 7px;
-                              border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
-  .chip { padding: 4px 11px; border-radius: 99px; font-size: 12.5px; }
-  .chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-  .tools select { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line);
-                  border-radius: 7px; padding: 5px 8px; }
-  .car .img { position: relative; cursor: zoom-in; }
-  .car .img .count { position: absolute; right: 8px; bottom: 8px; font-size: 11.5px; font-weight: 600; letter-spacing: 0;
-                     background: rgba(0,0,0,.6); color: #fff; padding: 1px 7px; border-radius: 99px; }
-  .car .credit { font-size: 12.5px; color: var(--muted); }
-  .car .credit a { color: inherit; }
-  .hist { font-size: 12.5px; }
-  .hist div { display: flex; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); }
-  .hist div span:first-child { flex: 1; }
-  .hist .ok { color: var(--ok); } .hist .bad { color: var(--bad); }
-  .loghead input[type=search] { font: inherit; font-size: 12.5px; padding: 3px 8px; border-radius: 7px; width: 150px;
-                                border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
-  .loghead label { margin: 0; display: inline-flex; gap: 5px; align-items: center; }
-  pre.errs-only div:not(.err):not(.step) { display: none; }
-  dialog { border: 1px solid var(--line); border-radius: 12px; padding: 0; background: var(--panel); color: var(--ink);
-           width: min(1000px, 94vw); max-height: 92vh; }
+  dialog { border: 1px solid var(--line); border-radius: 12px; padding: 0; background: var(--panel); color: var(--ink); width: min(1000px, 94vw); max-height: 92vh; }
   dialog::backdrop { background: rgba(0,0,0,.55); }
   .dlg-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
-  .dlg-head h3 { margin: 0; font-size: 16px; }
+  .dlg-head h3 { margin: 0; font-size: 16px; text-transform: none; letter-spacing: 0; color: var(--ink); }
   .dlg-head .spacer { flex: 1; }
-  .tabs button { border-radius: 7px; }
   .tabs button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
   .stage { background: var(--code); height: min(48vh, 520px); position: relative; display: grid; place-items: center; overflow: hidden; }
   .stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
   .stage model-viewer { width: 100%; height: 100%; --poster-color: transparent; }
-  .stage .nav { position: absolute; z-index: 1; top: 50%; transform: translateY(-50%); font-size: 20px; padding: 4px 12px; opacity: .85; }
-  .stage .nav.prev { left: 10px; } .stage .nav.next { right: 10px; }
   .stage .msg { color: var(--muted); padding: 20px; text-align: center; }
-  .thumbs { display: flex; gap: 6px; padding: 8px 16px; overflow-x: auto; }
-  .thumbs img { height: 54px; border-radius: 5px; cursor: pointer; opacity: .6; border: 2px solid transparent; }
-  .thumbs img.on { opacity: 1; border-color: var(--accent); }
   .dlg-body { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; padding: 4px 16px 16px; }
   .dlg-body .full { grid-column: 1 / -1; }
-  .dlg-body textarea { width: 100%; font: inherit; padding: 6px 9px; border-radius: 7px; min-height: 60px;
-                       border: 1px solid var(--line); background: var(--bg); color: var(--ink); resize: vertical; }
   .dlg-foot { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
   .dlg-foot .spacer { flex: 1; }
-  button.danger { color: var(--bad); }
-  kbd { font: 11px ui-monospace, Consolas, monospace; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
-  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg);
-           padding: 9px 16px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .doc { padding: 6px 26px 24px; max-height: 78vh; overflow-y: auto; line-height: 1.6; }
+  .doc h1 { font-size: 22px; } .doc h2 { font-size: 17px; margin-top: 22px; } .doc h3 { color: var(--ink); text-transform: none; letter-spacing: 0; font-size: 14.5px; margin: 16px 0 6px; }
+  .doc pre { background: var(--code); padding: 10px 12px; border-radius: 8px; overflow-x: auto; font: 12.5px ui-monospace, Consolas, monospace; }
+  .doc table { border-collapse: collapse; font-size: 13px; } .doc td, .doc th { border-bottom: 1px solid var(--line); padding: 4px 8px; text-align: left; vertical-align: top; }
+  .doc img { max-width: 100%; border-radius: 8px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 9px 16px; border-radius: 8px;
+           font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; max-width: 80vw; }
   .toast.show { opacity: 1; }
-  .hand { font-size: 12.5px; }
-  .hand h4 { margin: 10px 0 2px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
-  .hand div.r { display: flex; gap: 8px; padding: 2px 0; border-bottom: 1px solid var(--line); }
+  .playlist .item { grid-template-columns: 26px 1fr auto; }
+  .playlist .num { width: 22px; height: 22px; font-size: 11.5px; grid-row: auto; }
+  .hand div.r { display: flex; gap: 8px; padding: 2px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; }
   .hand div.r span:first-child { flex: 1; color: var(--muted); }
-  .hand div.r span:last-child { font-variant-numeric: tabular-nums; text-align: right; }
-  .hand svg { width: 100%; height: 70px; display: block; margin: 4px 0; }
-  .hand svg polyline { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
-  .lookup { display: flex; gap: 6px; margin-top: 10px; }
-  #hand { max-height: 460px; overflow-y: auto; padding-right: 10px; }
-  .lookup input { flex: 1; width: auto; }
+  .hand h4 { margin: 10px 0 2px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .hand svg { width: 100%; height: 60px; } .hand polyline { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
 </style>
 </head>
 <body>
 <header>
-  <h1>VI-VehicleMods</h1>
-  <span class="sub">GTA V add-on cars in GTA VI</span>
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--accent)"/>
+      <path d="M6 19.5c0-1.4.9-2.4 2.3-2.7l3.4-.7 2.8-3.1c.5-.6 1.3-.9 2.1-.9h4.3c.9 0 1.7.4 2.2 1.1l2 2.8 1.2.3c1.1.3 1.7 1.2 1.7 2.3v1.6c0 .6-.4 1-1 1H7c-.6 0-1-.4-1-1z" fill="var(--accent-ink)"/>
+      <circle cx="11" cy="21.5" r="2.4" fill="var(--accent)" stroke="var(--accent-ink)" stroke-width="1.6"/><circle cx="22" cy="21.5" r="2.4" fill="var(--accent)" stroke="var(--accent-ink)" stroke-width="1.6"/></svg>
+    VI Vehicle Mods
+  </div>
+  <span class="note" style="margin:0">your own cars in GTA VI on PS5</span>
   <span class="spacer"></span>
-  <label class="donorpick" for="donor">Replace
-    <select id="donor"></select>
-  </label>
-  <span class="pill" id="p-ftp"><span class="dot"></span>FTP</span>
-  <span class="pill" id="p-elfldr"><span class="dot"></span>ELF loader</span>
-  <span class="pill" id="p-klog"><span class="dot"></span>klog</span>
+  <label class="note" style="margin:0" for="proj">Car</label>
+  <select id="proj" title="The car you are working on"></select>
+  <button id="b-newcar" class="small">New car</button>
+  <button class="small" data-doc="GETTING_STARTED" title="Getting started, workspace tour, troubleshooting">Help</button>
 </header>
 
-<main>
-  <div>
-    <section>
-      <h2>Ready to import</h2>
-      <div id="checks"></div>
-      <div class="row">
-        <button id="b-fetch" title="Download the game executable and the donor car's archive">Fetch</button>
-        <button id="b-setup" title="Install the AMPR emulator and build its file index">Set up console</button>
-      </div>
-      <p class="note">Run both once, with the game at the main menu and ftpsrv loaded: Fetch first, before
-        the emulator is on the console. Restart the game after setup.</p>
-    </section>
+<div class="shell">
+  <nav class="steps" id="nav">
+    <button class="step" data-page="setup"><span class="num" id="n-setup">1</span><span class="t">Setup</span><span class="s" id="s-setup">…</span></button>
+    <button class="step" data-page="import"><span class="num" id="n-import">2</span><span class="t">Import</span><span class="s" id="s-import">…</span></button>
+    <button class="step" data-page="map"><span class="num" id="n-map">3</span><span class="t">Map parts</span><span class="s" id="s-map">…</span></button>
+    <button class="step" data-page="build"><span class="num" id="n-build">4</span><span class="t">Build and check</span><span class="s" id="s-build">…</span></button>
+    <button class="step" data-page="install"><span class="num" id="n-install">5</span><span class="t">Install</span><span class="s" id="s-install">…</span></button>
+    <button class="step" data-page="play"><span class="num" id="n-play">6</span><span class="t">Play</span><span class="s" id="s-play">…</span></button>
+    <div class="sep"></div>
+    <button class="minor" data-page="library">Car library</button>
+    <button class="minor" data-page="extras">Extras: handling, recordings, payloads</button>
+  </nav>
 
-    <section>
-      <h2>Handling</h2>
-      <div id="hand" class="hand note">Loading…</div>
-      <div class="hand lookup"><input type="text" id="hcar" placeholder="another car's model name, e.g. ganado"><button id="b-hcar">Show</button></div>
-      <p class="note">From the game's <code>data/vehiclehandling</code>. An imported car drives with its donor's handling.
-        Change it in the running game with <code>payload/carmass</code>.</p>
-    </section>
+  <main>
+    <!-- 1 SETUP -->
+    <div class="page" id="p-setup">
+      <div class="pagehead"><span class="num big" id="h-setup">1</span><div><h2>Setup</h2><p>What this PC and the console need, checked for you. Once per computer.</p></div></div>
+      <div class="next" id="x-setup"></div>
+      <section class="card" id="welcome" hidden>
+        <h3>Welcome</h3>
+        <p style="margin:0">This tool puts a car model into GTA VI on a jailbroken PS5, in place of a stock car's body (the <i>donor</i>). Three things to do the first time:</p>
+        <div class="welcome">
+          <div><b>1. Check this PC</b><span>Python, Blender, Docker and openrage-cli. Each missing piece says how to get it.</span></div>
+          <div><b>2. Connect the console</b><span>Its IP address, then Fetch and Set up console, with the game at its main menu.</span></div>
+          <div><b>3. Try the sample</b><span>A simple coupe made for this tool walks you through every step.</span></div>
+        </div>
+        <div class="row"><button class="primary" id="b-sample1">Open the sample coupe</button><button id="b-welcome-hide">Hide this</button>
+          <a class="note" style="margin:0 0 0 auto" href="#" data-doc="GETTING_STARTED">Getting started guide</a></div>
+      </section>
+      <section class="card">
+        <h3>This PC</h3>
+        <div class="list" id="doctor"><div class="note">Checking… (Blender and Docker take a few seconds)</div></div>
+        <div class="row"><button id="b-recheck">Check again</button><span class="note" style="margin:0">Also on the command line: <code>python tools/doctor.py</code></span></div>
+      </section>
+      <section class="card">
+        <h3>Console</h3>
+        <div class="grid2">
+          <div>
+            <label class="f" for="host">Console IP address</label>
+            <input type="text" id="host" placeholder="192.168.0.10">
+            <label class="f" for="blender">Blender (leave empty to find it)</label>
+            <input type="text" id="blender" placeholder="C:/Program Files/Blender Foundation/Blender 4.2/blender.exe">
+            <div class="row"><button id="b-save">Save</button><span class="note" style="margin:0">kept in <code>vimod.env</code></span></div>
+          </div>
+          <div>
+            <div class="list" id="onetime"></div>
+            <div class="row">
+              <button id="b-fetch" title="Download the game executable and the donor car's archive">Fetch</button>
+              <button id="b-setup" title="Install the AMPR emulator and build its file index">Set up console</button>
+            </div>
+            <p class="note"><b>Fetch only with the game at its main menu</b>: the game's files are reachable only while it runs, and a big
+              download during play can break the session. Fetch first, then Set up console, then restart the game.</p>
+          </div>
+        </div>
+      </section>
+    </div>
 
-    <section>
-      <h2>Recordings</h2>
-      <div id="recs" class="note">Press Refresh to list the game's latest recordings on the console.</div>
-      <div class="row"><button id="b-recs">Refresh</button></div>
-      <p class="note" id="recfolder"></p>
-    </section>
+    <!-- 2 IMPORT -->
+    <div class="page" id="p-import">
+      <div class="pagehead"><span class="num big" id="h-import">2</span><div><h2>Import</h2><p>Pick a car model and the stock car it replaces.</p></div></div>
+      <div class="next" id="x-import"></div>
+      <section class="card">
+        <h3>A new car</h3>
+        <div class="choice">
+          <label><input type="radio" name="kind" value="model" checked><b>Detailed model</b><span>A <code>.glb</code>, <code>.gltf</code> or <code>.blend</code> car, one object per panel. You fit its parts in step 3.</span></label>
+          <label><input type="radio" name="kind" value="addon"><b>GTA V add-on</b><span>A car download for GTA V (<code>.zip</code>, <code>.rar</code>, <code>.7z</code> or its <code>dlc.rpf</code>). Its parts are named already.</span></label>
+        </div>
+        <div class="drop" id="drop"><strong>Drop the file here</strong>, or click to choose it
+          <div class="note" id="droptypes">.glb, .gltf, .blend</div>
+          <input type="file" id="file" hidden><div class="bar" id="bar"><div></div></div></div>
+        <label class="f" for="src">…or the path to it on this computer</label>
+        <input type="text" id="src" placeholder="D:\Models\my_car.glb">
+        <div class="grid2">
+          <div><label class="f" for="cname">Car name (letters, digits, - and _)</label><input type="text" id="cname" placeholder="mycar"></div>
+          <div><label class="f" for="cdonor">Replaces (the donor car)</label><select id="cdonor" style="width:100%"></select></div>
+        </div>
+        <div id="mapchoice">
+          <label class="f" for="cmap">Model map (how to read the model)</label>
+          <select id="cmap" style="width:100%"></select>
+        </div>
+        <div class="row"><button class="primary" id="b-create">Create car</button><span class="note" style="margin:0" id="createnote"></span></div>
+      </section>
+      <section class="card">
+        <h3>Or start from an example</h3>
+        <div class="row" style="margin-top:0">
+          <button id="b-sample2">Sample coupe (bundled, any donor)</button>
+          <span class="note" style="margin:0">Also in this repo's history: <code>game/custom/lykan</code> (Lykan HyperSport on the Coquette) and <code>game/custom/i8tulip</code> (BMW i8 on the '72 Tulip), if you have their models.</span>
+        </div>
+      </section>
+      <section class="card">
+        <h3>Your cars</h3>
+        <table class="t" id="projtable"></table>
+      </section>
+    </div>
 
-    <section>
-      <h2>Payloads</h2>
-      <div class="row">
-        <button id="b-carlab" title="Spawn the car, open and close each part, lights, night: every action is logged to klog">Vehicle Mods menu</button>
-        <button id="b-closefix" title="VI-Patch's close game fix on its own; a game restart undoes it">Close game fix</button>
-        <button id="b-firstperson" title="VI-Patch's first-person camera: R3 + D-pad Right in game; a restart undoes it">First person</button>
-        <button id="b-sigoff" title="Patches the game's archive signature check when the game starts. Send it BEFORE starting the game: it waits up to 10 minutes for the game. Needed only for archives whose tables change (new cars); a restart undoes it.">Signature check off</button>
+    <!-- 3 MAP -->
+    <div class="page" id="p-map">
+      <div class="pagehead"><span class="num big" id="h-map">3</span><div><h2>Map parts</h2><p>Tell the build which pieces of the model are the doors, mirrors, bonnet, boot and seats, and what each material is.</p></div></div>
+      <div class="next" id="x-map"></div>
+      <div id="map-skip" class="card" hidden><p style="margin:0">This car is a GTA V add-on: its parts are named in the model, so there is nothing to map. Go on to <a href="#" data-go="build">Build and check</a>.</p></div>
+      <div id="map-edit">
+        <div class="row" style="margin:0 0 12px">
+          <label class="note" style="margin:0" for="mapid">Map file</label>
+          <code>tools/import/models/</code><input type="text" id="mapid" style="width:180px"><code>.json</code>
+          <button id="b-scan" title="Read the model's pieces with Blender (a few seconds to a minute)">Scan model</button>
+          <button class="primary" id="b-mapsave">Save map</button>
+          <button id="b-maprevert">Revert</button>
+          <span class="note" style="margin:0" id="mapstate"></span>
+        </div>
+        <div class="mapgrid">
+          <div class="mapside" id="mapside"></div>
+          <div class="viewer">
+            <div class="stage3d" id="stage3d"><canvas id="gl"></canvas><div class="msg" id="glmsg">Press <b>Scan model</b> to see the model's pieces here.</div>
+              <div class="ov" id="ov-front">FRONT +Y</div><div class="pick" id="pick"></div></div>
+            <div class="row" style="justify-content:space-between">
+              <span class="seg" id="colormode"><button data-c="part" class="on">Parts</button><button data-c="role">Materials</button></span>
+              <label class="note" style="margin:0"><input type="checkbox" id="o-boxes" checked> Boxes</label>
+              <label class="note" style="margin:0"><input type="checkbox" id="o-body" checked> Body pieces</label>
+              <label class="note" style="margin:0"><input type="checkbox" id="o-dropped" checked> Left-out pieces</label>
+              <button class="small" id="b-view-side">Side</button><button class="small" id="b-view-top">Top</button><button class="small" id="b-view-34">3/4</button>
+            </div>
+            <div class="legend" id="legend"></div>
+            <p class="note">Drag to turn, scroll to zoom, right-drag to move. Click a piece to see its object and material and to give it a role.</p>
+          </div>
+        </div>
       </div>
-      <p class="note">Send once the game has loaded. The menu (L3+R3: spawner and Car Lab) cannot run next to VI-Patch:
-        start the game without it. <b>Signature check off</b> is the exception: send it with the game closed, then start the game.</p>
-    </section>
+    </div>
 
-    <section>
-      <h2>Recent steps</h2>
-      <div id="hist" class="hist note">Nothing has run since the tool started.</div>
-    </section>
+    <!-- 4 BUILD -->
+    <div class="page" id="p-build">
+      <div class="pagehead"><span class="num big" id="h-build">4</span><div><h2>Build and check</h2><p>Validate the project, build the patched archive, and read the offline checks.</p></div></div>
+      <div class="next" id="x-build"></div>
+      <div class="grid2">
+        <section class="card">
+          <h3>Validate project</h3>
+          <div class="list" id="valid"><div class="note">Press Validate. Build runs it too, and stops on errors.</div></div>
+          <div class="row"><button id="b-validate">Validate</button></div>
+        </section>
+        <section class="card">
+          <h3>Build</h3>
+          <label class="f" style="color:var(--ink)"><input type="checkbox" id="o-glass"> Breakable glass <span class="note">(windows break, but the game may draw glass sheets off the car)</span></label>
+          <label class="f" style="color:var(--ink)"><input type="checkbox" id="o-seats"> Keep the donor's seat height</label>
+          <label class="f" style="color:var(--ink)" id="reuse-wrap"><input type="checkbox" id="o-reuse"> Reuse the parts cut last time <span class="note">(faster, when only colours or rules changed)</span></label>
+          <div class="row"><button class="primary" id="b-build">Build</button><span class="note" style="margin:0">A few minutes. The log is below.</span></div>
+          <div class="list" id="buildinfo" style="margin-top:10px"></div>
+        </section>
+      </div>
+      <section class="card">
+        <h3>Offline checks of the last build</h3>
+        <div id="checks"><div class="note">No build yet.</div></div>
+      </section>
+    </div>
 
-    <section>
-      <h2>Settings</h2>
-      <label for="host">Console address</label>
-      <input type="text" id="host" placeholder="192.168.0.10">
-      <label for="blender">Blender (leave empty to find it)</label>
-      <input type="text" id="blender" placeholder="C:/Program Files/Blender Foundation/Blender 5.3/blender.exe">
-      <div class="row"><button id="b-save">Save</button></div>
-      <label class="opt" style="margin-top:12px"><input type="checkbox" id="o-notify"> Tell me when a step finishes
-        <span class="hint">a desktop notification, when this tab is in the background</span></label>
-    </section>
-  </div>
+    <!-- 5 INSTALL -->
+    <div class="page" id="p-install">
+      <div class="pagehead"><span class="num big" id="h-install">5</span><div><h2>Install</h2><p>Upload the build to the console, where ShadowMount+ serves it in place of the game's own archive.</p></div></div>
+      <div class="next" id="x-install"></div>
+      <section class="card">
+        <h3>Before you install</h3>
+        <div class="list" id="instpre"></div>
+        <div class="row"><button class="primary" id="b-install">Install on the console</button><button class="danger" id="b-restore">Back to the stock car</button></div>
+        <p class="note">Uploading while the game runs is fine; the game picks the new car up after a restart. Install replaces whatever car is on this donor now.</p>
+      </section>
+    </div>
 
-  <div>
-    <section>
-      <h2>Cars</h2>
-      <div class="drop" id="drop">
-        <strong>Drop a GTA V add-on car here</strong> as downloaded (.zip, .rar, .7z) or its <code>dlc.rpf</code>, or click to choose one.
-        <div class="note">Building takes a few minutes.</div>
-        <input type="file" id="file" accept=".zip,.rar,.7z,.rpf,.yft" hidden>
-        <div class="bar" id="bar"><div></div></div>
-      </div>
-      <div class="or">
-        <input type="text" id="path" placeholder="…or paste the path to the download or dlc.rpf on this computer">
-        <button id="b-path">Build</button>
-      </div>
-      <div class="opts">
-        <label class="opt"><input type="checkbox" id="o-glass"> Breakable glass
-          <span class="hint">windows break and roll down, but the game may draw glass sheets off the car</span></label>
-        <label class="opt"><input type="checkbox" id="o-seats"> Keep the donor's seat height
-          <span class="hint">off: seats go down when the new roof is lower, so the driver's head stays inside</span></label>
-      </div>
-      <div class="tools">
-        <input type="search" id="q" placeholder="Search cars (press /)">
-        <button class="chip on" data-f="all">All</button>
-        <button class="chip" data-f="live">On console</button>
-        <button class="chip" data-f="built">Built</button>
-        <button class="chip" data-f="new">Not built</button>
-        <select id="sort" title="Sort">
-          <option value="recent">Newest</option><option value="name">Name</option><option value="size">Size</option>
-        </select>
-      </div>
-      <div class="cars" id="cars"></div>
-      <div class="row" style="justify-content:flex-end">
-        <button id="b-restore" title="Remove the patched archive from the console">Back to the stock car</button>
-      </div>
-    </section>
+    <!-- 6 PLAY -->
+    <div class="page" id="p-play">
+      <div class="pagehead"><span class="num big" id="h-play">6</span><div><h2>Play</h2><p>Load the payloads, start the game, send the menu and spawn your car.</p></div></div>
+      <div class="next" id="x-play"></div>
+      <section class="card">
+        <h3>In this order</h3>
+        <div class="list playlist" id="playlist"></div>
+        <div class="row"><button class="primary" id="b-menu">Send the menu</button><span class="note" style="margin:0">Waits about 15 s for the menu's answer.</span></div>
+      </section>
+    </div>
 
-    <section class="log">
-      <div class="loghead">
-        <h2>Log</h2><span class="title" id="jobtitle"></span>
-        <span class="spacer"></span>
+    <!-- LIBRARY -->
+    <div class="page" id="p-library">
+      <div class="pagehead"><div><h2>Car library</h2><p>Every car on this computer, with its builds, renders, 3D view and credits.</p></div></div>
+      <section class="card">
+        <div class="row" style="margin:0"><input type="search" id="q" placeholder="Search (press /)" style="flex:1">
+          <select id="sort"><option value="recent">Newest</option><option value="name">Name</option><option value="size">Size</option></select></div>
+        <div class="cars" id="cars"></div>
+      </section>
+    </div>
+
+    <!-- EXTRAS -->
+    <div class="page" id="p-extras">
+      <div class="pagehead"><div><h2>Extras</h2><p>Handling values, the game's recordings, other payloads and recent steps.</p></div></div>
+      <div class="grid2">
+        <section class="card"><h3>Handling of the donor</h3><div id="hand" class="hand note">Loading…</div>
+          <div class="row"><input type="text" id="hcar" placeholder="another car, e.g. ganado" style="flex:1"><button id="b-hcar">Show</button></div></section>
+        <div>
+          <section class="card"><h3>Other payloads</h3>
+            <div class="row" style="margin-top:0">
+              <button id="b-closefix" title="VI-Patch's close game fix on its own; a game restart undoes it">Close game fix</button>
+              <button id="b-firstperson" title="First-person camera: R3 + D-pad Right in game">First person</button>
+              <button id="b-sigoff" title="Research only: send before the game starts. Not needed to import cars.">Signature check off (research)</button>
+            </div>
+            <p class="note">Send once the game has loaded. Signature check off is for research on new cars only; normal imports never need it.</p></section>
+          <section class="card"><h3>Recordings</h3><div id="recs" class="note">Press Refresh to list the game's latest recordings.</div>
+            <div class="row"><button id="b-recs">Refresh</button></div><p class="note" id="recfolder"></p></section>
+          <section class="card"><h3>Recent steps</h3><div id="hist" class="list note">Nothing has run since the tool started.</div>
+            <label class="f"><input type="checkbox" id="o-notify"> Desktop notification when a step finishes</label></section>
+        </div>
+      </div>
+    </div>
+
+    <details class="log card" id="logbox">
+      <summary class="loghead"><h3 style="margin:0">Log</h3><span id="jobtitle" style="font-weight:600"></span><span class="spacer"></span>
+        <span class="chip muted" id="jobstate">idle</span></summary>
+      <div class="loghead" style="margin-top:10px">
         <input type="search" id="logq" placeholder="Find in log">
-        <label class="note"><input type="checkbox" id="o-errs"> Errors only</label>
-        <button id="b-copy" title="Copy the log">Copy</button>
-        <button id="b-dl" title="Save the log as a text file">Save</button>
-        <span class="pill" id="jobstate">idle</span>
-        <button id="b-stop" disabled>Stop</button>
+        <label class="note" style="margin:0"><input type="checkbox" id="o-errs"> Errors only</label>
+        <span class="spacer"></span>
+        <button class="small" id="b-copy">Copy</button><button class="small" id="b-dl">Save</button><button class="small" id="b-stop2" disabled>Stop</button>
       </div>
       <pre id="log">Nothing has run yet.</pre>
+    </details>
+  </main>
+
+  <aside class="right">
+    <section class="card con">
+      <h3>Console <span class="note" id="conhost" style="text-transform:none;letter-spacing:0;font-weight:400"></span></h3>
+      <div id="con"></div>
     </section>
-  </div>
-</main>
+    <section class="card jobcard">
+      <h3>Running step</h3>
+      <div class="title" id="jtitle">Nothing running</div>
+      <div class="state note" id="jstate"></div>
+      <div class="explain" id="jexplain"></div>
+      <div class="row"><button class="small" id="b-stop" disabled>Stop</button><button class="small" id="b-showlog">Show log</button></div>
+    </section>
+  </aside>
+</div>
+
 <dialog id="dlg">
-  <div class="dlg-head">
-    <h3 id="d-name"></h3>
-    <span class="tabs"><button id="t-img" class="on">Renders</button> <button id="t-3d">3D</button></span>
-    <span class="spacer"></span>
-    <button id="d-close" title="Close (Esc)">✕</button>
-  </div>
+  <div class="dlg-head"><h3 id="d-name"></h3><span class="tabs"><button id="t-img" class="on small">Renders</button> <button id="t-3d" class="small">3D</button></span>
+    <span class="spacer"></span><button id="d-close" class="small">✕</button></div>
   <div class="stage" id="stage"></div>
-  <div class="thumbs" id="thumbs"></div>
   <div class="dlg-body">
     <div class="full note" id="d-meta"></div>
-    <div><label for="c-title">Original mod</label><input type="text" id="c-title" placeholder="e.g. Nissan Skyline GT-R (BNR34)"></div>
-    <div><label for="c-author">Author</label><input type="text" id="c-author" placeholder="who made the GTA V add-on"></div>
-    <div class="full"><label for="c-url">Link</label><input type="text" id="c-url" placeholder="https://www.gta5-mods.com/vehicles/…"></div>
-    <div class="full"><label for="c-notes">Notes and known issues</label><textarea id="c-notes" placeholder="credits for the original model, what does not work yet…"></textarea></div>
+    <div><label class="f" for="c-title">Original model</label><input type="text" id="c-title"></div>
+    <div><label class="f" for="c-author">Author</label><input type="text" id="c-author"></div>
+    <div class="full"><label class="f" for="c-url">Link</label><input type="text" id="c-url"></div>
+    <div class="full"><label class="f" for="c-notes">Notes and known issues</label><textarea id="c-notes"></textarea></div>
   </div>
-  <div class="dlg-foot">
-    <button class="danger" id="d-del">Delete car</button>
-    <span class="spacer"></span>
-    <button id="d-save">Save credits</button>
-    <button class="primary" id="d-install">Install</button>
-  </div>
+  <div class="dlg-foot"><button class="danger" id="d-del">Delete car</button><span class="spacer"></span><button id="d-open">Open in the steps</button><button id="d-save">Save credits</button></div>
 </dialog>
+<dialog id="docdlg"><div class="dlg-head"><h3 id="doc-title">Help</h3><span class="spacer"></span>
+  <span class="tabs" id="doc-tabs"></span><button id="doc-close" class="small">✕</button></div><div class="doc" id="doc"></div></dialog>
 <div class="toast" id="toast"></div>
 
 <script>
+"use strict";
 const $ = (id) => document.getElementById(id);
-let jobId = 0, logCount = 0, running = false, filled = false, cars = [], filter = "all";
-let donor = localStorage.getItem("vimod.donor") || "", donorName = "";
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const S = { page: localStorage.getItem("vimod.page") || "setup", proj: localStorage.getItem("vimod.proj") || "", projects: [], donors: [],
+            modelDonors: [], defaultDonor: "", flow: null, con: null, doctor: null, running: false, jobId: 0, logCount: 0, cars: [] };
+const MARK = { ok: "✓", error: "✕", bad: "✕", warn: "!", info: "·", unknown: "?" };
 
-function toast(msg) {
-  const t = $("toast"); t.textContent = msg; t.classList.add("show");
-  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 3500);
-}
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 4500); }
 async function api(path, body) {
-  const r = await fetch(path, body === undefined ? {} :
-    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const r = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.ok === false) throw new Error(j.error || r.statusText);
   return j;
 }
-function esc(s) { return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function item(level, text, detail, fix, extra) {
+  return `<div class="item"><span class="m ${level}">${MARK[level] || "·"}</span><span>${text}${detail ? `<div class="d">${detail}</div>` : ""}</span><span>${extra || ""}</span>${
+    fix ? `<div class="fix">${fix}</div>` : ""}</div>`;
+}
+const project = () => S.projects.find((p) => p.name === S.proj) || null;
+const donorName = (id) => ((S.donors.find((d) => d.id === id) || {}).name || id || "").split(" (")[0];
 
-// ---- state ----
-async function refresh() {
-  const s = await api("/api/state?donor=" + encodeURIComponent(donor));
-  donor = s.donor;
-  const sel = $("donor");
-  if (sel.options.length !== s.donors.length) {
-    sel.innerHTML = s.donors.map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("");
+// ---- navigation ----
+function go(page) {
+  S.page = page; localStorage.setItem("vimod.page", page);
+  document.querySelectorAll(".page").forEach((p) => p.classList.toggle("on", p.id === "p-" + page));
+  document.querySelectorAll("#nav [data-page]").forEach((b) => b.classList.toggle("on", b.dataset.page === page));
+  if (page === "map") mapOpen();
+  if (page === "library") loadCars();
+  if (page === "extras" && !$("hand").dataset.done) loadHandling();
+  if (page === "build") loadChecks();
+  window.scrollTo({ top: 0 });
+}
+$("nav").onclick = (e) => { const b = e.target.closest("[data-page]"); if (b) go(b.dataset.page); };
+document.addEventListener("click", (e) => {
+  const g = e.target.closest("[data-go]"); if (g) { e.preventDefault(); go(g.dataset.go); }
+  const d = e.target.closest("[data-doc]"); if (d) { e.preventDefault(); openDoc(d.dataset.doc); }
+});
+
+// ---- help: the docs/ files, rendered from Markdown ----
+const DOCS = [["GETTING_STARTED", "Getting started"], ["WORKSPACE", "Workspace tour"], ["TROUBLESHOOTING", "Troubleshooting"], ["BUILD", "Build"], ["ARCHITECTURE", "Architecture"]];
+function md(src, base) {
+  const inline = (t) => esc(t).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/(^|[^*])\*([^*]+)\*/g, "$1<i>$2</i>")
+    .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (m, a, u) => `<img alt="${a}" src="${/^https?:/.test(u) ? u : base + u}">`)
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (m, a, u) => { const doc = u.match(/^(?:\.\.\/docs\/|docs\/)?([A-Z_]+)\.md$/); return doc ? `<a href="#" data-doc="${doc[1]}">${a}</a>` : `<a href="${u}" target="_blank" rel="noopener">${a}</a>`; });
+  const out = []; const L = src.replace(/\r/g, "").split("\n"); let i = 0;
+  while (i < L.length) {
+    const l = L[i];
+    if (/^```/.test(l)) { const b = []; i++; while (i < L.length && !/^```/.test(L[i])) b.push(L[i++]); i++; out.push(`<pre>${esc(b.join("\n"))}</pre>`); continue; }
+    if (/^#{1,4} /.test(l)) { const n = l.match(/^#+/)[0].length; out.push(`<h${n}>${inline(l.slice(n + 1))}</h${n}>`); i++; continue; }
+    if (/^\|/.test(l)) { const rows = []; while (i < L.length && /^\|/.test(L[i])) rows.push(L[i++]);
+      out.push("<table>" + rows.filter((r) => !/^\|[\s:|-]+\|$/.test(r)).map((r, k) => "<tr>" + r.slice(1, -1).split("|").map((c) => k ? `<td>${inline(c.trim())}</td>` : `<th>${inline(c.trim())}</th>`).join("") + "</tr>").join("") + "</table>"); continue; }
+    if (/^\s*([-*]|\d+\.) /.test(l)) { const ol = /^\s*\d+\./.test(l), it = [];
+      while (i < L.length && (/^\s*([-*]|\d+\.) /.test(L[i]) || (/^\s{2,}\S/.test(L[i]) && it.length))) { if (/^\s*([-*]|\d+\.) /.test(L[i])) it.push(L[i].replace(/^\s*([-*]|\d+\.) /, "")); else it[it.length - 1] += " " + L[i].trim(); i++; }
+      out.push(`<${ol ? "ol" : "ul"}>${it.map((x) => `<li>${inline(x)}</li>`).join("")}</${ol ? "ol" : "ul"}>`); continue; }
+    if (!l.trim()) { i++; continue; }
+    const p = []; while (i < L.length && L[i].trim() && !/^(#|```|\||\s*([-*]|\d+\.) )/.test(L[i])) p.push(L[i++]);
+    out.push(`<p>${inline(p.join(" "))}</p>`);
   }
-  sel.value = donor;
-  donorName = (s.donors.find((d) => d.id === donor) || {}).name || donor;
-  $("b-restore").textContent = "Back to the stock " + donorName.split(" (")[0];
-  $("checks").innerHTML = s.setup.map((c) => `
-    <div class="check"><span class="mark ${c.ok ? "ok" : "bad"}">${c.ok ? "✓" : "✕"}</span>
-    <span>${esc(c.label)}</span>${c.ok ? "" : `<span class="hint">${esc(c.hint)}</span>`}</div>`).join("");
-  if (!filled) { $("blender").value = s.blender && !s.blender.includes("Blender Foundation") ? s.blender : ""; filled = true; }
-  cars = s.cars;
-  renderCars();
-  renderHistory(s.history || []);
-  setRunning(s.job.running);
+  return out.join("\n");
 }
-function carStatus(c) { return c.installed_as.length ? "live" : c.built ? "built" : "new"; }
-function renderCars() {
-  const q = $("q").value.trim().toLowerCase(), sort = $("sort").value;
-  let list = cars.filter((c) => (filter === "all" || carStatus(c) === filter) &&
-    (!q || [c.name, c.credits.title, c.credits.author, c.credits.notes].join(" ").toLowerCase().includes(q)));
-  if (sort === "name") list = [...list].sort((a, b) => a.name.localeCompare(b.name));
-  if (sort === "size") list = [...list].sort((a, b) => b.size_mb - a.size_mb);
-  $("cars").innerHTML = list.length ? list.map((c) => {
-    const img = (c.images.length ? `<img src="/img/${encodeURIComponent(c.name)}/${c.images[0]}" alt="" loading="lazy">`
-                                 : esc(c.name.toUpperCase()))
-      + (c.images.length > 1 || c.has_model ? `<span class="count">${c.images.length ? c.images.length + " renders" : ""}${c.images.length && c.has_model ? " · " : ""}${c.has_model ? "3D" : ""}</span>` : "");
-    const cr = c.credits.title || c.credits.author ? `<div class="credit">${esc(c.credits.title || c.name)}${c.credits.author ? " by " + esc(c.credits.author) : ""}${
-      /^https?:\/\//.test(c.credits.url) ? ` · <a href="${esc(c.credits.url)}" target="_blank" rel="noopener">source</a>` : ""}</div>` : "";
-    const tag = c.installed_as.length ? `<span class="tag live">on console as ${esc(c.installed_as.join(", ").replace(/ \(.*?\)/g, ""))}</span>`
-              : c.built ? `<span class="tag built">built</span>` : `<span class="tag new">not built for this car</span>`;
-    return `<div class="car"><div class="img" data-open="${esc(c.name)}">${img}</div><div class="body">
-      <div class="name">${esc(c.name)} ${tag}</div>${cr}
-      <div class="meta">${c.built ? "Built " + esc(c.built_at) : "Not built for the " + esc(donorName.split(" (")[0]) + " yet"}${c.built_for.length ? "<br>Built for: " + esc(c.built_for.join(", ")) : ""} · ${c.size_mb} MB</div>
-      <div class="row">
-        <button class="primary" data-act="install" data-name="${esc(c.name)}" ${c.built ? "" : "disabled"}>Install</button>
-        <button data-act="rebuild" data-name="${esc(c.name)}" ${c.source ? "" : "disabled"}>${c.built ? "Build again" : "Build"}</button>
-        <button data-open="${esc(c.name)}">Details</button>
-      </div></div></div>`;
-  }).join("") : `<div class="empty">${cars.length ? "No car matches." : "No cars yet. Drop an add-on above."}</div>`;
-  if (running) setRunning(true);
+async function openDoc(name) {
+  $("doc-tabs").innerHTML = DOCS.map(([k, t]) => `<button class="small ${k === name ? "on" : ""}" data-doc="${k}">${t}</button>`).join(" ");
+  $("doc-title").textContent = (DOCS.find((d) => d[0] === name) || [name, name])[1];
+  try { const r = await fetch(`/docs/${name}.md`); if (!r.ok) throw new Error(); $("doc").innerHTML = md(await r.text(), "/docs/"); }
+  catch (e) { $("doc").innerHTML = `<p>docs/${esc(name)}.md is not there.</p>`; }
+  if (!$("docdlg").open) $("docdlg").showModal(); $("doc").scrollTop = 0;
 }
-function fmtSecs(n) { return n >= 60 ? `${Math.floor(n / 60)} min ${n % 60} s` : `${n} s`; }
-function renderHistory(h) {
-  if (!h.length) return;
-  $("hist").innerHTML = h.map((x) => `<div><span>${esc(x.title)}</span><span class="${x.code === 0 ? "ok" : "bad"}">${
-    x.code === 0 ? "done" : "failed"}</span><span>${fmtSecs(x.seconds)}</span></div>`).join("");
-}
-async function consoleState() {
-  try {
-    const c = await api("/api/console");
-    if (!document.activeElement || document.activeElement.id !== "host") $("host").value = c.host || "";
-    for (const [k, v] of Object.entries(c.ports)) {
-      const p = $("p-" + k); p.querySelector(".dot").className = "dot " + (v.open ? "ok" : "bad");
-      p.title = `${c.host || "(no address)"}:${v.port} ${v.open ? "answers" : "does not answer"}`;
-    }
-  } catch (e) { /* server gone */ }
-}
+$("doc-close").onclick = () => $("docdlg").close();
 
-// ---- jobs ----
-function setRunning(r) {
-  running = r;
-  document.querySelectorAll("button[data-act], #b-fetch, #b-setup, #b-path, #b-restore, #b-carlab, #b-closefix, #b-firstperson, #b-sigoff").forEach((b) => {
-    if (r) { if (b.dataset.was === undefined) b.dataset.was = b.disabled ? "1" : ""; b.disabled = true; }
-    else if (b.dataset.was !== undefined) { b.disabled = b.dataset.was === "1"; delete b.dataset.was; }
-  });
-  $("b-stop").disabled = !r;
+// ---- projects ----
+async function loadProjects() {
+  const j = await api("/api/projects");
+  S.projects = j.projects; S.donors = j.donors; S.modelDonors = j.model_donors; S.defaultDonor = j.default_donor;
+  if (S.proj && !project()) S.proj = "";
+  if (!S.proj && S.projects.length) S.proj = S.projects[0].name;
+  $("proj").innerHTML = (S.projects.length ? "" : `<option value="">(no car yet)</option>`) +
+    S.projects.map((p) => `<option value="${esc(p.name)}">${esc(p.name)} · ${esc(donorName(p.donor))}</option>`).join("");
+  $("proj").value = S.proj;
+  $("projtable").innerHTML = S.projects.length ? `<tr><th>Car</th><th>Kind</th><th>Replaces</th><th>Model map</th><th>Build</th><th></th></tr>` +
+    S.projects.map((p) => `<tr class="${p.name === S.proj ? "cur" : ""}"><td><b>${esc(p.name)}</b>${p.installed ? ' <span class="chip ok">on console</span>' : ""}</td>
+      <td>${p.kind === "model" ? "model" : "add-on"}</td><td>${esc(donorName(p.donor))}</td><td>${esc(p.map || "–")}</td>
+      <td>${p.built ? (p.built.verdict.startsWith("FAIL") ? '<span class="chip bad">checks failed</span>' : `${esc(p.built.at)}${p.built.stale ? ' <span class="chip warn">out of date</span>' : ""}`) : '<span class="note">not built</span>'}</td>
+      <td><button class="small" data-pick="${esc(p.name)}">${p.name === S.proj ? "Current" : "Work on it"}</button></td></tr>`).join("")
+    : `<tr><td class="note">No cars yet. Create one above, or open the sample coupe.</td></tr>`;
+  fillDonors();
 }
-async function run(body) {
-  body.donor = donor;
-  if (body.action === "build" || body.action === "rebuild")
-    body.options = { breakable_glass: $("o-glass").checked, keep_seats: $("o-seats").checked };
-  try { await api("/api/run", body); logCount = 0; $("log").innerHTML = ""; setRunning(true); poll(); }
+function fillDonors() {
+  const kind = document.querySelector("input[name=kind]:checked").value;
+  const list = S.donors.filter((d) => kind !== "model" || S.modelDonors.includes(d.id));
+  const keep = $("cdonor").value;
+  $("cdonor").innerHTML = list.map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("");
+  $("cdonor").value = list.some((d) => d.id === keep) ? keep : (list.find((d) => d.id === S.defaultDonor) || list.find((d) => d.id === "coquette_hatch") || list[0] || {}).id || "";
+  $("mapchoice").hidden = kind !== "model";
+  $("droptypes").textContent = kind === "model" ? ".glb, .gltf, .blend" : ".zip, .rar, .7z or dlc.rpf";
+  $("file").accept = kind === "model" ? ".glb,.gltf,.blend" : ".zip,.rar,.7z,.rpf,.yft";
+}
+async function fillMaps() {
+  const j = await api("/api/maps");
+  S.roles = j.roles; S.fields = j.fields;
+  $("cmap").innerHTML = `<option value="">A new map for this car (from the starter map)</option>` +
+    j.maps.map((m) => `<option value="${esc(m.id)}">${esc(m.id)}</option>`).join("");
+}
+$("projtable").onclick = (e) => { const b = e.target.closest("[data-pick]"); if (b) pick(b.dataset.pick); };
+function pick(name) { S.proj = name; localStorage.setItem("vimod.proj", name); $("proj").value = name; MAP.loadedFor = null; loadProjects(); refreshFlow(); }
+$("proj").onchange = (e) => pick(e.target.value);
+$("b-newcar").onclick = () => { go("import"); $("src").focus(); };
+document.querySelectorAll("input[name=kind]").forEach((r) => r.onchange = fillDonors);
+$("src").oninput = () => {
+  const v = $("src").value.trim().replace(/^"|"$/g, ""), base = v.split(/[\\/]/).pop().replace(/\.[^.]+$/, "");
+  if (!$("cname").dataset.touched) $("cname").value = base.toLowerCase().replace(/[^a-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 24);
+  if (/\.(glb|gltf|blend)$/i.test(v)) document.querySelector("input[value=model]").checked = true, fillDonors();
+  else if (/\.(zip|rar|7z|rpf|yft)$/i.test(v)) document.querySelector("input[value=addon]").checked = true, fillDonors();
+};
+$("cname").oninput = () => { $("cname").dataset.touched = "1"; };
+$("b-create").onclick = async () => {
+  const kind = document.querySelector("input[name=kind]:checked").value, name = $("cname").value.trim();
+  const body = { kind, name, source: $("src").value.trim().replace(/^"|"$/g, ""), donor: $("cdonor").value, map: kind === "model" ? ($("cmap").value || name) : "" };
+  try { await api("/api/project", body); toast(`${name} created`); pick(name); go(kind === "model" ? "map" : "build"); }
+  catch (e) { $("createnote").textContent = e.message; toast(e.message); }
+};
+async function openSample() {
+  try { await api("/api/sample", {}); pick("sample"); toast("Sample coupe opened: start with Map parts"); go("map"); }
   catch (e) { toast(e.message); }
 }
-async function poll() {
-  // ask again for our last line too: a progress line is replaced in place on the server
-  const from = Math.max(0, logCount - 1);
-  const j = await api(`/api/job?since=${from}`);
-  if (j.id !== jobId) { jobId = j.id; logCount = 0; $("log").innerHTML = ""; return poll(); }
-  const pre = $("log"), atEnd = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 30;
-  if (j.lines.length) {
-    if (logCount > 0 && pre.lastChild) pre.lastChild.remove();
-    for (const line of j.lines) {
-      const span = document.createElement("div");
-      if (line.startsWith("== ")) span.className = "step";
-      else if (/error|failed|missing|cannot|refus/i.test(line)) span.className = "err";
-      span.textContent = line; pre.appendChild(span); markFind(span);
-    }
-    logCount = j.total;
-  }
-  if (atEnd) pre.scrollTop = pre.scrollHeight;
-  $("jobtitle").textContent = j.title;
-  $("jobstate").textContent = j.running ? `running ${fmtSecs(j.elapsed || 0)}` : j.code === null ? "idle" : j.code === 0 ? "done" : `failed (${j.code})`;
-  $("jobstate").style.color = j.running ? "var(--warn)" : j.code === 0 ? "var(--ok)" : j.code ? "var(--bad)" : "";
-  if (j.running) setTimeout(poll, 700);
-  else {
-    setRunning(false); refresh();
-    if (j.code !== null && j.title) {
-      if (j.code === 0) toast(j.title + ": done");
-      notify(j.title + (j.code === 0 ? ": done" : ": failed"));
-    }
-  }
-}
+$("b-sample1").onclick = openSample; $("b-sample2").onclick = openSample;
 
-// ---- upload ----
+// upload
 function upload(file) {
-  if (running) return toast("Another step is still running");
-  if (!/\.(rpf|yft|zip|rar|7z)$/i.test(file.name)) return toast("Drop the car's download (.zip, .rar or .7z) or its dlc.rpf");
-  const bar = $("bar"), fill = bar.firstElementChild;
-  bar.style.display = "block"; fill.style.width = "0";
-  const x = new XMLHttpRequest();
-  x.open("POST", "/api/upload");
-  x.setRequestHeader("X-Filename", file.name);
+  if (S.running) return toast("Another step is still running");
+  const bar = $("bar"), fill = bar.firstElementChild; bar.style.display = "block"; fill.style.width = "0";
+  const x = new XMLHttpRequest(); x.open("POST", "/api/upload"); x.setRequestHeader("X-Filename", file.name);
   x.upload.onprogress = (e) => { if (e.lengthComputable) fill.style.width = (100 * e.loaded / e.total) + "%"; };
-  x.onload = () => {
-    bar.style.display = "none";
-    let j = {}; try { j = JSON.parse(x.responseText); } catch (e) {}
+  x.onload = () => { bar.style.display = "none"; let j = {}; try { j = JSON.parse(x.responseText); } catch (e) {}
     if (x.status !== 200 || !j.ok) return toast(j.error || "upload failed");
-    run({ action: "build", source: j.path });
-  };
-  x.onerror = () => { bar.style.display = "none"; toast("Upload failed: the connection to the tool broke. Is `python tools/import/ui.py` still running?"); };
+    $("src").value = j.path; $("src").oninput(); toast("Copied in. Check the name and press Create car."); };
+  x.onerror = () => { bar.style.display = "none"; toast("Upload failed: is the tool still running?"); };
   x.send(file);
 }
 const drop = $("drop");
@@ -446,209 +613,707 @@ drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
 drop.ondragleave = () => drop.classList.remove("over");
 drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files[0]) upload(e.dataTransfer.files[0]); };
 
-// ---- buttons ----
-$("b-path").onclick = () => { const p = $("path").value.trim().replace(/^"|"$/g, ""); if (p) run({ action: "build", source: p }); };
-$("donor").onchange = (e) => { donor = e.target.value; localStorage.setItem("vimod.donor", donor); refresh().then(() => loadHandling()); };
-$("b-fetch").onclick = () => run({ action: "fetch" });
-$("b-setup").onclick = () => run({ action: "setup" });
-$("b-restore").onclick = () => { if (confirm(`Remove the patched archive from the console? The game goes back to the stock ${donorName.split(" (")[0]} after a restart.`)) run({ action: "restore" }); };
-$("b-stop").onclick = () => api("/api/stop", {});
-$("b-carlab").onclick = () => run({ action: "payload", payload: "carlab" });
-$("b-closefix").onclick = () => run({ action: "payload", payload: "closefix" });
-$("b-firstperson").onclick = () => run({ action: "payload", payload: "firstperson" });
-$("b-sigoff").onclick = () => run({ action: "payload", payload: "sigoff" });
-async function loadRecs() {
-  $("recs").textContent = "Asking the console…";
-  try {
-    const r = await (await fetch("/api/recordings")).json();
-    if (!r.ok) { $("recs").textContent = r.error || "The console did not answer."; return; }
-    $("recfolder").textContent = "Copies go to " + r.folder;
-    if (!r.recordings.length) { $("recs").textContent = "No recordings of the game on the console."; return; }
-    const when = (n) => n.replace(/^(\d{4})(\d\d)(\d\d)_(\d\d)(\d\d)(\d\d).*/, "$1-$2-$3 $4:$5:$6");
-    $("recs").innerHTML = r.recordings.map((x) =>
-      `<div class="rec"><span>${esc(when(x.name))} · ${(x.size / 1048576).toFixed(0)} MB</span>` +
-      `<button data-rec="${esc(x.path)}">Copy to PC</button></div>`).join("");
-  } catch (e) { $("recs").textContent = "The console did not answer."; }
+// ---- flow: status of each step ----
+const NEXT_BTN = { setup: null, import: null, map: null, build: "b-build", install: "b-install", play: "b-menu" };
+async function refreshFlow() {
+  let f; try { f = await api("/api/flow?name=" + encodeURIComponent(S.proj)); } catch (e) { return; }
+  S.flow = f;
+  for (const [k, [st, summary, next]] of Object.entries(f.steps)) {
+    for (const id of ["n-" + k, "h-" + k]) { const n = $(id); if (n) n.className = "num " + st + (id[0] === "h" ? " big" : ""); }
+    $("s-" + k).textContent = summary;
+    const x = $("x-" + k);
+    x.className = "next " + (st === "done" || st === "skip" ? "done" : st === "blocked" ? "blocked" : "");
+    x.innerHTML = `<span class="m ${st === "done" || st === "skip" ? "ok" : st === "blocked" ? "info" : "warn"}" style="font-size:18px">${st === "done" || st === "skip" ? "✓" : st === "blocked" ? "…" : "→"}</span>
+      <span class="what"><b>${esc(summary)}</b><span>${esc(next || (st === "done" ? "Done. Go on to the next step." : ""))}</span></span>${
+      st === "done" && k !== "play" ? `<button class="small" data-go="${{ setup: "import", import: "map", map: "build", build: "install", install: "play" }[k]}">Next step</button>` : ""}`;
+  }
+  $("welcome").hidden = !location.hash.includes("welcome") && (localStorage.getItem("vimod.welcome") === "hidden" || (f.steps.setup[0] === "done" && S.projects.length > 0));
+  const p = f.project;
+  $("map-skip").hidden = !p || p.kind === "model"; $("map-edit").hidden = !p || p.kind !== "model";
+  $("reuse-wrap").hidden = !p || p.kind !== "model";
+  $("b-build").disabled = S.running || !p; $("b-validate").disabled = !p;
+  $("b-install").disabled = S.running || !f.build || f.steps.install[0] === "blocked";
+  $("b-restore").textContent = "Back to the stock " + donorName(p ? p.donor : S.defaultDonor);
+  renderBuildInfo(f); renderInstall(f); renderPlay(f);
 }
-$("b-recs").onclick = loadRecs;
-$("recs").onclick = (e) => { const b = e.target.closest("button[data-rec]"); if (b) run({ action: "pull", recording: b.dataset.rec }); };
-$("cars").onclick = (e) => {
-  const o = e.target.closest("[data-open]"); if (o) return openCar(o.dataset.open);
-  const b = e.target.closest("button[data-act]"); if (!b) return;
-  run({ action: b.dataset.act, name: b.dataset.name });
-};
+function renderBuildInfo(f) {
+  const b = f.build;
+  $("buildinfo").innerHTML = !f.project ? "" : !b ? item("info", "Not built yet") :
+    item(b.verdict.startsWith("FAIL") ? "error" : b.stale ? "warn" : "ok", `Built ${esc(b.at)}`, `<code>${esc(b.archive)}</code> · ${(b.size / 1048576).toFixed(0)} MB`,
+         b.stale ? "The model or its map changed after this build: build again." : "");
+}
+
+// ---- console panel ----
+function conRow(state, label, detail) { return `<div class="r"><span class="dot ${state}"></span><span>${label}</span><small>${detail || ""}</small></div>`; }
+async function refreshConsole(force) {
+  let c; try { c = await api("/api/console" + (force ? "?force=1" : "")); } catch (e) { return; }
+  S.con = c;
+  if (document.activeElement !== $("host")) $("host").value = c.host || "";
+  $("conhost").textContent = c.host || "(no address)";
+  const P = c.ports, f = c.files || {}, ftp = P.ftp.open;
+  const fileRow = (key, label) => conRow(!ftp ? "off" : f[key] ? "ok" : "bad", label, !ftp ? "needs FTP" : f[key] ? "on console" : "missing");
+  const p = project(), prof = p ? S.donors.find((d) => d.id === p.donor) : null;
+  $("con").innerHTML = !c.host ? `<p class="note" style="margin:0">Set the console's IP address in <a href="#" data-go="setup">Setup</a>.</p>` :
+    conRow(P.elfldr.open ? "ok" : "bad", "ELF loader", P.elfldr.open ? "port " + P.elfldr.port : "not answering") +
+    conRow(ftp ? "ok" : "bad", "ftpsrv (FTP)", ftp ? "port " + P.ftp.port : "not loaded") +
+    conRow(P.klog.open ? "ok" : "warn", "klogsrv (log)", P.klog.open ? "port " + P.klog.port : "optional") +
+    conRow(P.smp.open ? "ok" : "bad", "ShadowMount+", P.smp.open ? esc(c.smp_version || "running") : "not running") +
+    conRow(c.game === null ? "off" : c.game ? "ok" : "warn", "GTA VI", c.game === null ? "needs FTP" : c.game ? "running" : "not running") +
+    fileRow("ampr", "AMPR emulator") + fileRow("index", "File index") +
+    (prof ? conRow(!ftp ? "off" : f["backport:" + prof.archive] ? "ok" : "off", "Patched " + esc(donorName(p.donor)), !ftp ? "needs FTP" : f["backport:" + prof.archive] ? (p.installed ? esc(p.name) : "another car") : "stock") : "");
+  renderOnetime(); if (S.flow) { renderInstall(S.flow); renderPlay(S.flow); }
+}
+setInterval(() => refreshConsole(), 5000);
+
+// ---- setup page ----
+async function loadDoctor(force) {
+  $("doctor").innerHTML = `<div class="note">Checking…</div>`;
+  try {
+    const d = await api("/api/doctor" + (force ? "?force=1" : "")); S.doctor = d;
+    const lvl = { required: "needed to build", console: "needed for the console", optional: "optional" };
+    $("doctor").innerHTML = d.checks.map((c) => item(c.ok ? "ok" : c.level === "required" ? "error" : "warn", esc(c.label),
+      esc(c.detail) + (c.ok ? "" : ` · ${lvl[c.level]}`), c.ok ? "" : esc(c.fix))).join("");
+  } catch (e) { $("doctor").innerHTML = item("error", "The checks did not run", esc(e.message)); }
+  refreshFlow();
+}
+function renderOnetime() {
+  const c = S.con, f = (c && c.files) || {}, ftp = c && c.ports.ftp.open;
+  const exe = S.doctor && S.doctor.checks.find((x) => x.key === "exe");
+  $("onetime").innerHTML =
+    item(ftp ? "ok" : "error", "Console FTP reachable", ftp ? "" : "Load ftpsrv on the console (send it to the ELF loader on port 9021).") +
+    item(c && c.game ? "ok" : "warn", "Game running (at its main menu)", c && c.game ? "" : "Start GTA VI and stay at the main menu for Fetch and Set up console.") +
+    item(exe && exe.ok ? "ok" : "warn", "Fetched: game executable and donor archive", exe && exe.ok ? "" : "Press Fetch.") +
+    item(!ftp ? "unknown" : f.ampr && f.index ? "ok" : "warn", "Console set up: AMPR emulator and file index", !ftp ? "needs FTP" : f.ampr && f.index ? "" : "Press Set up console, then restart the game.");
+}
+$("b-recheck").onclick = () => { loadDoctor(true); refreshConsole(true); };
+$("b-welcome-hide").onclick = () => { localStorage.setItem("vimod.welcome", "hidden"); $("welcome").hidden = true; };
 $("b-save").onclick = async () => {
-  try { await api("/api/settings", { host: $("host").value, blender: $("blender").value }); toast("Saved to vimod.env"); refresh(); consoleState(); }
+  try { await api("/api/settings", { host: $("host").value, blender: $("blender").value }); toast("Saved to vimod.env"); loadDoctor(true); refreshConsole(true); }
   catch (e) { toast(e.message); }
 };
+$("b-fetch").onclick = () => {
+  if (!confirm("Is the game at its MAIN MENU (not in story mode)?\n\nFetch downloads about 370 MB from the console. A big download while you play can break the session.")) return;
+  run({ action: "fetch", donor: (project() || {}).donor });
+};
+$("b-setup").onclick = () => run({ action: "setup", donor: (project() || {}).donor });
 
-// ---- library ----
-$("q").oninput = renderCars;
-$("sort").onchange = () => { localStorage.setItem("vimod.sort", $("sort").value); renderCars(); };
-$("sort").value = localStorage.getItem("vimod.sort") || "recent";
-document.querySelectorAll(".chip").forEach((b) => b.onclick = () => {
-  filter = b.dataset.f;
-  document.querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === b));
-  renderCars();
-});
-document.addEventListener("keydown", (e) => {
-  if (e.key === "/" && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); $("q").focus(); }
-  if ($("dlg").open && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) {
-    if (e.key === "ArrowRight") showImg(cur.i + 1);
-    if (e.key === "ArrowLeft") showImg(cur.i - 1);
+// ---- jobs and log ----
+function setRunning(r) {
+  S.running = r;
+  document.querySelectorAll("#b-fetch,#b-setup,#b-build,#b-install,#b-restore,#b-menu,#b-scan,#b-closefix,#b-firstperson,#b-sigoff").forEach((b) => {
+    if (r) { if (b.dataset.was === undefined) b.dataset.was = b.disabled ? "1" : ""; b.disabled = true; }
+    else if (b.dataset.was !== undefined) { b.disabled = b.dataset.was === "1"; delete b.dataset.was; }
+  });
+  $("b-stop").disabled = $("b-stop2").disabled = !r;
+}
+async function run(body) {
+  body.donor = body.donor || (project() || {}).donor || S.defaultDonor;
+  try { await api("/api/run", body); S.logCount = 0; $("log").innerHTML = ""; $("jexplain").style.display = "none"; setRunning(true); poll(); }
+  catch (e) { toast(e.message); }
+}
+const fmtSecs = (n) => n >= 60 ? `${Math.floor(n / 60)} min ${n % 60} s` : `${n} s`;
+async function poll() {
+  const from = Math.max(0, S.logCount - 1);
+  let j; try { j = await api(`/api/job?since=${from}`); } catch (e) { return setTimeout(poll, 2000); }
+  if (j.id !== S.jobId) { S.jobId = j.id; S.logCount = 0; $("log").innerHTML = ""; return poll(); }
+  const pre = $("log"), atEnd = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 30;
+  if (j.lines.length) {
+    if (S.logCount > 0 && pre.lastChild) pre.lastChild.remove();
+    for (const line of j.lines) {
+      const d = document.createElement("div");
+      if (line.startsWith("== ")) d.className = "step"; else if (/error|failed|missing|cannot|refus|Traceback/i.test(line)) d.className = "err";
+      d.textContent = line; pre.appendChild(d); markFind(d);
+    }
+    S.logCount = j.total;
   }
-});
+  if (atEnd) pre.scrollTop = pre.scrollHeight;
+  const state = j.running ? `running ${fmtSecs(j.elapsed || 0)}` : j.code === null ? "idle" : j.code === 0 ? "done" : `failed (${j.code})`;
+  $("jobtitle").textContent = j.title; $("jobstate").textContent = state;
+  $("jobstate").className = "chip " + (j.running ? "warn" : j.code === 0 ? "ok" : j.code ? "bad" : "muted");
+  $("jtitle").textContent = j.title || "Nothing running"; $("jstate").textContent = j.title ? state : "";
+  const lastStep = [...pre.querySelectorAll(".step")].pop();
+  if (j.running && lastStep) $("jstate").textContent = state + " · " + lastStep.textContent.slice(3);
+  $("jexplain").style.display = j.explain ? "block" : "none"; $("jexplain").textContent = j.explain || "";
+  if (j.running) { S.sawRunning = true; setTimeout(poll, 700); }
+  else {
+    setRunning(false);
+    if (j.code !== null && j.title && S.sawRunning) {
+      S.sawRunning = false;
+      toast(j.title + (j.code === 0 ? ": done" : ": failed" + (j.explain ? ". " + j.explain : "")));
+      notify(j.title + (j.code === 0 ? ": done" : ": failed"));
+      if (j.code) $("logbox").open = true;
+      if (/^Scan /.test(j.title) && j.code === 0) { MAP.scan = null; MAP.loadedFor = null; if (S.page === "map") mapOpen(); }
+    }
+    loadProjects().then(refreshFlow); refreshConsole(true); if (S.page === "build") loadChecks();
+  }
+}
+$("b-stop").onclick = $("b-stop2").onclick = () => api("/api/stop", {});
+$("b-showlog").onclick = () => { $("logbox").open = true; $("logbox").scrollIntoView({ behavior: "smooth" }); };
+function logText() { return [...$("log").children].map((d) => d.textContent).join("\n") || $("log").textContent; }
+$("b-copy").onclick = async (e) => { e.preventDefault(); try { await navigator.clipboard.writeText(logText()); toast("Log copied"); } catch (er) { toast("Could not copy"); } };
+$("b-dl").onclick = (e) => { e.preventDefault(); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([logText()], { type: "text/plain" }));
+  a.download = `vimod-${($("jobtitle").textContent || "log").replace(/[^\w-]+/g, "_")}.txt`; a.click(); };
+$("o-errs").onchange = () => $("log").classList.toggle("errs-only", $("o-errs").checked);
+function markFind(d) { const q = $("logq").value.trim().toLowerCase(); d.style.background = q && d.textContent.toLowerCase().includes(q) ? "color-mix(in srgb, var(--warn) 25%, transparent)" : ""; }
+$("logq").oninput = () => { let first = null; for (const d of $("log").children) { markFind(d); if (!first && d.style.background) first = d; } if (first) first.scrollIntoView({ block: "center" }); };
+$("o-notify").checked = localStorage.getItem("vimod.notify") === "1";
+$("o-notify").onchange = async () => { if ($("o-notify").checked && window.Notification && Notification.permission !== "granted") $("o-notify").checked = (await Notification.requestPermission()) === "granted";
+  localStorage.setItem("vimod.notify", $("o-notify").checked ? "1" : "0"); };
+function notify(msg) { if (document.hidden && $("o-notify").checked && window.Notification && Notification.permission === "granted") new Notification("VI Vehicle Mods", { body: msg }); }
 
-// ---- handling ----
+// ---- build page ----
+$("b-validate").onclick = async () => {
+  $("valid").innerHTML = `<div class="note">Checking…</div>`;
+  try {
+    const j = await api("/api/validate", { name: S.proj });
+    const order = { error: 0, warn: 1, ok: 2 };
+    const list = [...j.issues].sort((a, b) => order[a.level] - order[b.level]);
+    const ne = list.filter((x) => x.level === "error").length, nw = list.filter((x) => x.level === "warn").length;
+    $("valid").innerHTML = `<div class="note" style="margin:0 0 4px">${ne ? `<b style="color:var(--bad)">${ne} error(s)</b>: fix them before building.` : "No errors: ready to build."} ${nw ? nw + " warning(s)." : ""}</div>` +
+      list.map((x) => item(x.level, esc(x.message), "", x.level === "ok" ? "" : esc(x.fix))).join("");
+  } catch (e) { $("valid").innerHTML = item("error", esc(e.message)); }
+};
+$("b-build").onclick = () => run({ action: "build_project", name: S.proj, reuse: $("o-reuse").checked,
+  options: { breakable_glass: $("o-glass").checked, keep_seats: $("o-seats").checked } });
+async function loadChecks() {
+  if (!S.proj) return;
+  let j; try { j = await api("/api/checks?name=" + encodeURIComponent(S.proj)); } catch (e) { $("checks").innerHTML = `<div class="note">No build yet.</div>`; return; }
+  if (!j.verdict) { $("checks").innerHTML = `<div class="note">${esc(j.note || "No checks for this build.")}</div>`; return; }
+  const pass = j.verdict.startsWith("PASS");
+  $("checks").innerHTML = `<div class="row" style="margin:0 0 8px"><span class="chip ${pass ? "ok" : "bad"}">${pass ? "PASS" : "FAIL"}</span>
+    <span class="note" style="margin:0">${pass ? "The build may go to the console." : "Install refuses this build. The failing lines are in red."}</span></div>` +
+    (() => { const lines = j.lines.filter((l) => l.text.trim()), ok = lines.filter((l) => l.level === "ok"), rest = lines.filter((l) => l.level !== "ok");
+      const row = (l) => item(l.level === "info" ? "info" : l.level, `<code style="background:none;padding:0">${esc(l.text)}</code>`);
+      return rest.map(row).join("") + (ok.length ? `<details style="margin-top:6px"><summary class="note" style="cursor:pointer">${ok.length} passing line(s)</summary>${ok.map(row).join("")}</details>` : ""); })() +
+    `<p class="note">What they test: ${j.help.map(esc).join(" ")} Warnings (!) do not stop an install.</p>`;
+}
+
+// ---- install page ----
+function renderInstall(f) {
+  const c = S.con || { ports: { ftp: {}, smp: {} }, files: {} }, ftp = c.ports.ftp.open, files = c.files || {};
+  const b = f.build;
+  $("instpre").innerHTML =
+    item(b ? (b.verdict.startsWith("FAIL") ? "error" : "ok") : "error", "A build that passed its checks", b ? `${esc(b.at)}${b.verdict ? " · " + esc(b.verdict) : ""}` : "", b ? (b.verdict.startsWith("FAIL") ? "Fix the failing checks and build again." : "") : "Build it in step 4.") +
+    item(ftp ? "ok" : "error", "ftpsrv running on the console", "", ftp ? "" : "Send ftpsrv to the ELF loader (port 9021).") +
+    item(!ftp ? "unknown" : files.ampr && files.index ? "ok" : "error", "Console set up (AMPR emulator and file index)", "", !ftp ? "" : files.ampr && files.index ? "" : "Setup: press Set up console once.") +
+    item(c.ports.smp && c.ports.smp.open ? "ok" : "warn", "ShadowMount+ running", c.smp_version ? esc(c.smp_version) : "", c.ports.smp && c.ports.smp.open ? "" : "Not needed to upload, but the game only sees the car while ShadowMount+ runs.");
+}
+
+// ---- play page ----
+function renderPlay(f) {
+  const c = S.con || { ports: { elfldr: {}, ftp: {}, klog: {}, smp: {} } }, P = c.ports;
+  const p = f.project, about = p ? "" : "";
+  const installed = f.steps.install[0] === "done";
+  const rows = [
+    [installed, "Your car is on the console", installed ? "" : "Step 5: Install."],
+    [P.elfldr.open, "ELF loader running (port 9021)", P.elfldr.open ? "" : "Run your jailbreak's ELF loader on the PS5."],
+    [P.ftp.open, "ftpsrv loaded (port 2121)", P.ftp.open ? "" : "Send ftpsrv.elf to the ELF loader."],
+    [P.klog.open, "klogsrv loaded (port 3232), optional", P.klog.open ? "" : "Helps when something goes wrong; not needed to play."],
+    [P.smp.open, "ShadowMount+ running", P.smp.open ? "" : "Send ShadowMount+ (1.7beta12 or newer) before starting the game."],
+    [c.game, "GTA VI started", c.game ? "" : "Start the game. If it was running before Install, restart it."],
+    [!!f.menu_sent, "Menu sent", f.menu_sent ? "sent " + f.menu_sent : "Press Send the menu once the game has loaded (not next to VI-Patch)."],
+    [null, `In game: press L3 + R3, open the spawner and spawn the ${esc(donorName(p ? p.donor : ""))}`, "", "Or find one in traffic. Your car shows in its place. Not there? See docs/TROUBLESHOOTING.md."],
+  ];
+  $("playlist").innerHTML = rows.map(([ok, t, d, fix], i) => `<div class="item"><span class="num ${ok ? "done" : ok === null ? "" : "todo"}">${i + 1}</span><span>${t}${d ? `<div class="d">${esc(d)}</div>` : ""}</span><span></span>${fix ? `<div class="fix">${esc(fix)}</div>` : ""}</div>`).join("");
+  $("b-menu").disabled = S.running || !P.elfldr.open;
+}
+$("b-install").onclick = () => run({ action: "install", name: S.proj });
+$("b-restore").onclick = () => { const d = donorName((project() || {}).donor || S.defaultDonor);
+  if (confirm(`Remove the patched archive from the console? The game shows the stock ${d} after a restart.`)) run({ action: "restore" }); };
+$("b-menu").onclick = () => run({ action: "payload", payload: "carlab" });
+$("b-closefix").onclick = () => run({ action: "payload", payload: "closefix" });
+$("b-firstperson").onclick = () => run({ action: "payload", payload: "firstperson" });
+$("b-sigoff").onclick = () => { if (confirm("Research only. Send it with the game CLOSED, then start the game within 10 minutes. Imports never need it. Send?")) run({ action: "payload", payload: "sigoff" }); };
+
+// ==== MAP EDITOR ===================================================================================
+const PART_COLORS = { body: [0.62, 0.63, 0.66], door: [0.15, 0.45, 0.95], mirror: [0.05, 0.7, 0.7], bonnet: [0.96, 0.5, 0.1],
+                      boot: [0.6, 0.3, 0.9], seat: [0.85, 0.65, 0.35], badge: [0.95, 0.8, 0.1], dropped: [0.5, 0.5, 0.5] };
+const ROLE_COLORS = { paint: [0.8, 0.22, 0.15], black: [0.16, 0.16, 0.17], chrome: [0.82, 0.84, 0.88], accent: [0.9, 0.4, 0.7], glass: [0.3, 0.75, 0.9],
+                      lens: [0.95, 0.95, 0.6], lamp: [1, 0.85, 0.2], interior: [0.55, 0.38, 0.25], engine: [0.5, 0.55, 0.2], underside: [0.3, 0.24, 0.2],
+                      badge: [0.95, 0.8, 0.1], drop: [0.5, 0.5, 0.5] };
+const MAP = { id: "", map: null, saved: "", scan: null, labels: [], focus: "", color: "part", loadedFor: null, sel: -1 };
+const deep = (o) => JSON.parse(JSON.stringify(o));
+const getp = (o, path) => path.split(".").reduce((a, k) => (a && typeof a === "object" ? a[k] : undefined), o);
+function setp(o, path, v) { const ks = path.split("."); let a = o; for (const k of ks.slice(0, -1)) { a[k] = a[k] || {}; a = a[k]; } a[ks.at(-1)] = v; }
+
+async function mapOpen() {
+  const p = project();
+  if (!p || p.kind !== "model") return;
+  if (MAP.loadedFor === p.name) { glResize(); return; }
+  MAP.loadedFor = p.name;
+  if (!S.fields) await fillMaps();
+  MAP.id = p.map || p.name;
+  const j = await api("/api/map?id=" + encodeURIComponent(MAP.id));
+  MAP.map = j.map; MAP.saved = JSON.stringify(j.map); MAP.isNew = j.new;
+  $("mapid").value = MAP.id;
+  $("mapstate").textContent = j.new ? "New map from the starter: fit it, then Save." : "";
+  MAP.scan = null; MAP.sel = -1;
+  $("glmsg").style.display = "grid"; $("glmsg").innerHTML = "Loading the scan…";
+  try {
+    const r = await fetch("/api/scan?name=" + encodeURIComponent(p.name)); const s = await r.json();
+    if (s.pieces) { MAP.scan = s; prepScan(); }
+    else $("glmsg").innerHTML = `This model has not been scanned yet.<br><br><button class="primary" onclick="document.getElementById('b-scan').click()">Scan model</button><br><span class="note">Blender reads its pieces: a few seconds to a minute.</span>`;
+  } catch (e) { $("glmsg").textContent = "Could not load the scan."; }
+  renderMapSide(); reclassify();
+}
+$("b-scan").onclick = () => { run({ action: "scan", name: S.proj }); $("glmsg").style.display = "grid"; $("glmsg").textContent = "Scanning with Blender… (see the log)"; };
+$("b-maprevert").onclick = () => { MAP.map = JSON.parse(MAP.saved); renderMapSide(); reclassify(); dirty(); };
+$("b-mapsave").onclick = async () => {
+  const id = $("mapid").value.trim();
+  try {
+    const j = await api("/api/map/save", { id, map: MAP.map });
+    MAP.saved = JSON.stringify(MAP.map); MAP.id = id;
+    const p = project();
+    if (p && p.map !== id) await api("/api/project", { ...p, map: id });
+    const errs = j.issues.filter((x) => x[0] === "error");
+    toast(errs.length ? `Saved, but ${errs.length} problem(s): ${errs[0][1]}` : "Map saved");
+    dirty(); loadProjects().then(refreshFlow);
+  } catch (e) { toast(e.message); }
+};
+function dirty() { const d = JSON.stringify(MAP.map) !== MAP.saved; $("mapstate").textContent = d ? "Unsaved changes" : (MAP.isNew ? "Not saved yet" : "Saved"); $("mapstate").style.color = d ? "var(--warn)" : ""; }
+
+// --- side panel ---
+const GROUPS = [["door", "Doors", "door"], ["mirror", "Mirrors", "mirror"], ["bonnet", "Bonnet", "bonnet"], ["boot", "Boot", "boot"], ["seats", "Seats", "seat"], ["", "Lamps, glass and trim lines", ""]];
+function fld(path, kind, help) {
+  const v = getp(MAP.map.parts, path), id = "f_" + path.replace(/\./g, "_");
+  let input;
+  if (kind === "range" || kind === "range2") input = `<input type="number" step="0.01" data-p="${path}" data-i="0" value="${v ? v[0] : ""}" id="${id}"><input type="number" step="0.01" data-p="${path}" data-i="1" value="${v ? v[1] : ""}">`;
+  else if (kind === "num") input = `<input type="number" step="0.01" data-p="${path}" value="${v ?? ""}" id="${id}">`;
+  else input = `<input type="text" data-p="${path}" data-list="1" value="${esc((v || []).join(", "))}" id="${id}" placeholder="comma separated">`;
+  return `<div class="fld"><label class="h" for="${id}"><b>${esc(path.split(".").pop())}</b> ${esc(help)}</label><span class="in">${input}</span></div>`;
+}
+function renderMapSide() {
+  const m = MAP.map, s = MAP.scan;
+  const empties = s ? s.objects.filter((o) => o.type === "EMPTY").map((o) => o.name) : [];
+  const wheels = getp(m, "wheels.empties") || [];
+  const objs = s ? [...new Set(s.pieces.map((p) => p.obj))] : [];
+  let h = `<fieldset><legend>Import</legend>
+    <div class="fld"><label class="h" for="f_scale"><b>scale</b> makes the car about 4–5 m long (100 for centimetres)</label><span class="in"><input type="number" step="any" id="f_scale" data-imp="scale" value="${m.import.scale ?? 1}"></span></div>
+    <div class="fld"><label class="h" for="f_turn"><b>turn_z_deg</b> turns the car so its front faces +Y (the FRONT label)</label><span class="in"><select id="f_turn" data-imp="turn_z_deg">${[0, 90, 180, 270].map((a) => `<option ${+m.import.turn_z_deg === a ? "selected" : ""}>${a}</option>`).join("")}</select></span></div>
+    <div class="fld"><label class="h" for="f_drop"><b>drop_objects</b> objects left out (comma separated)</label><span class="in"><input type="text" id="f_drop" data-imp="drop_objects" value="${esc((m.import.drop_objects || []).join(", "))}"></span></div>
+    <div class="note" id="sizenote"></div></fieldset>
+  <fieldset><legend>Wheels</legend><div class="note" style="margin:0 0 4px">The four empties at the wheel hubs. ${s ? empties.length + " empties in the model." : "Scan the model to pick them from a list."}</div>
+    ${[0, 1, 2, 3].map((i) => `<div class="fld"><span class="h">${["Front left", "Front right", "Rear left", "Rear right"][i]}</span><span class="in">${
+      empties.length ? `<select data-wheel="${i}" style="width:200px"><option value="">–</option>${empties.map((e) => `<option ${wheels[i] === e ? "selected" : ""}>${esc(e)}</option>`).join("")}</select>`
+                     : `<input type="text" data-wheel="${i}" value="${esc(wheels[i] || "")}">`}</span></div>`).join("")}
+    ${empties.length && !wheels.filter(Boolean).length ? `<button class="small" id="b-autowheels">Guess from names</button>` : ""}</fieldset>
+  <fieldset><legend>Materials</legend><div class="note" style="margin:0 0 6px">Rules, first match wins: a rule's text is looked for in "object|material". The last rule (empty text) catches the rest.</div>
+    <table class="rules" style="width:100%">${(m.materials || []).map((r, i) => `<tr><td><input type="text" data-rule="${i}" data-k="0" value="${esc(r[0])}" placeholder="(everything else)"></td>
+      <td><select data-rule="${i}" data-k="1">${Object.keys(S.roles).map((k) => `<option ${r[1] === k ? "selected" : ""} title="${esc(S.roles[k])}">${k}</option>`).join("")}</select></td>
+      <td style="white-space:nowrap"><button class="small" data-rup="${i}" title="Move up">↑</button><button class="small" data-rdel="${i}" title="Delete">✕</button></td></tr>`).join("")}</table>
+    <div class="row" style="margin-top:6px"><button class="small" id="b-addrule">Add rule</button></div>
+    ${s ? `<h3 style="margin:12px 0 4px">In this model</h3><div class="mats" id="matlist"></div>` : ""}</fieldset>`;
+  for (const [key, title, color] of GROUPS) {
+    const fs = S.fields.filter(([p]) => key ? p.startsWith(key + ".") : !p.includes("."));
+    h += `<fieldset data-group="${key || "lines"}"><legend>${color ? `<i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${rgb(PART_COLORS[color])}"></i> ` : ""}${title} <span class="note" data-count="${key}"></span></legend>${fs.map(([p, k, hp]) => fld(p, k, hp)).join("")}</fieldset>`;
+  }
+  h += `<fieldset><legend>Checks</legend><div class="list" id="mapissues"></div></fieldset>`;
+  $("mapside").innerHTML = h;
+  if (s) renderMatList();
+  const aw = $("b-autowheels"); if (aw) aw.onclick = guessWheels;
+}
+function guessWheels() {
+  const em = MAP.scan.objects.filter((o) => o.type === "EMPTY" && /wheel|whl|tyre|tire/i.test(o.name));
+  const fr = MAP.map.import.turn_z_deg % 360 === 180 ? -1 : 1, sc = MAP.map.import.scale || 1;
+  const pos = (o) => { const p = toModel(o.pos); return p; };
+  const pick = (front, left) => em.filter((o) => (pos(o)[1] > 0) === front && (pos(o)[0] < 0) === left).map((o) => o.name)[0] || "";
+  MAP.map.wheels.empties = [pick(true, true), pick(true, false), pick(false, true), pick(false, false)];
+  renderMapSide(); reclassify(); dirty();
+}
+function renderMatList() {
+  const s = MAP.scan, tally = {};
+  s.pieces.forEach((p, i) => { const k = p.mat || "(no material)"; const t = tally[k] || (tally[k] = { tris: 0, role: null, sample: p }); t.tris += p.tris; const lb = MAP.labels[i]; if (lb && !t.role) t.role = lb[1]; });
+  $("matlist").innerHTML = `<table class="t">${Object.entries(tally).sort((a, b) => b[1].tris - a[1].tris).map(([k, t]) =>
+    `<tr><td style="word-break:break-all">${esc(k)}</td><td class="note">${t.tris.toLocaleString()}</td><td><select data-matset="${esc(k)}">${["", ...Object.keys(S.roles)].map((r) =>
+      `<option value="${r}" ${t.role === r ? "selected" : ""}>${r || "–"}</option>`).join("")}</select></td></tr>`).join("")}</table>`;
+}
+$("mapside").addEventListener("input", (e) => {
+  const t = e.target, m = MAP.map;
+  if (t.dataset.p) {
+    if (t.dataset.list) setp(m.parts, t.dataset.p, t.value.split(",").map((x) => x.trim()).filter(Boolean));
+    else if (t.dataset.i !== undefined) { const cur = getp(m.parts, t.dataset.p) || [0, 0]; cur[+t.dataset.i] = parseFloat(t.value); setp(m.parts, t.dataset.p, cur); }
+    else setp(m.parts, t.dataset.p, parseFloat(t.value));
+  } else if (t.dataset.imp) {
+    m.import[t.dataset.imp] = t.dataset.imp === "drop_objects" ? t.value.split(",").map((x) => x.trim()).filter(Boolean) : parseFloat(t.value);
+    if (t.dataset.imp !== "drop_objects") { prepScan(); }
+  } else if (t.dataset.wheel !== undefined) { m.wheels.empties = m.wheels.empties || []; m.wheels.empties[+t.dataset.wheel] = t.value; }
+  else if (t.dataset.rule !== undefined) { m.materials[+t.dataset.rule][+t.dataset.k] = t.value; }
+  else if (t.dataset.matset !== undefined) { setMatRole(t.dataset.matset, t.value); renderMapSide(); }
+  else return;
+  reclassify(); dirty();
+});
+$("mapside").addEventListener("change", (e) => { if (e.target.tagName === "SELECT") e.target.dispatchEvent(new Event("input", { bubbles: true })); });
+$("mapside").addEventListener("click", (e) => {
+  const t = e.target, m = MAP.map;
+  if (t.id === "b-addrule") { m.materials.splice(Math.max(0, m.materials.length - 1), 0, ["", "black"]); }
+  else if (t.dataset.rdel !== undefined) m.materials.splice(+t.dataset.rdel, 1);
+  else if (t.dataset.rup !== undefined) { const i = +t.dataset.rup; if (i > 0) [m.materials[i - 1], m.materials[i]] = [m.materials[i], m.materials[i - 1]]; }
+  else return;
+  renderMapSide(); reclassify(); dirty();
+});
+$("mapside").addEventListener("focusin", (e) => { const fs = e.target.closest("fieldset[data-group]"); MAP.focus = fs ? fs.dataset.group : "";
+  document.querySelectorAll("#mapside fieldset").forEach((f) => f.classList.toggle("hl", f === fs)); draw(); });
+function setMatRole(mat, role) {
+  const m = MAP.map, i = m.materials.findIndex((r) => r[0] === mat);
+  if (!role) { if (i >= 0) m.materials.splice(i, 1); return; }
+  if (i >= 0) m.materials[i][1] = role; else m.materials.unshift([mat, role]);
+}
+
+// --- classification: the same rules as tools/import/model_map.py / model_car_groups.py ---
+function toModel(p) {
+  const a = (MAP.map.import.turn_z_deg || 0) * Math.PI / 180, k = MAP.map.import.scale || 1, c = Math.cos(a), s = Math.sin(a);
+  const x = p[0] * k, y = p[1] * k; return [c * x - s * y, s * x + c * y, p[2] * k];
+}
+function boxModel(lo, hi) {
+  const pts = []; for (const x of [lo[0], hi[0]]) for (const y of [lo[1], hi[1]]) for (const z of [lo[2], hi[2]]) pts.push(toModel([x, y, z]));
+  return [[0, 1, 2].map((i) => Math.min(...pts.map((p) => p[i]))), [0, 1, 2].map((i) => Math.max(...pts.map((p) => p[i])))];
+}
+const within = (v, r) => r && r[0] <= v && v <= r[1];
+function partOf(lo, hi, role, obj, P) {
+  const c = [0, 1, 2].map((i) => (lo[i] + hi[i]) / 2);
+  const one = lo[0] * hi[0] >= 0 || Math.min(Math.abs(lo[0]), Math.abs(hi[0])) < 0.02;
+  const [ax0, ax1] = [Math.abs(lo[0]), Math.abs(hi[0])].sort((a, b) => a - b), side = c[0] < 0 ? "d" : "p";
+  const m = P.mirror || {}, d = P.door || {}, b = P.boot || {}, n = P.bonnet || {};
+  try {
+    if (one && ax1 > m.abs_x_min && within(c[1], m.centre_y) && within(c[2], m.centre_z)) return "mirror_" + side;
+    if (one && !(d.not_objects || []).some((s) => obj.includes(s)) && ax0 >= d.abs_x[0] && ax1 <= d.abs_x[1]
+        && (ax0 >= d.inner_x_or_long[0] || hi[1] - lo[1] > d.inner_x_or_long[1]) && lo[1] >= d.y[0] && hi[1] <= d.y[1] && lo[2] >= d.z[0] && hi[2] <= d.z[1]) return "door_" + side;
+    if (Math.max(Math.abs(lo[0]), Math.abs(hi[0])) <= b.abs_x_max && lo[1] >= b.y[0] && hi[1] <= b.y[1] && lo[2] >= b.z_min) return "boot";
+    if ((n.roles || []).includes(role) && lo[1] >= n.y_min && lo[2] >= n.z_min && hi[0] - lo[0] > n.min_width && Math.abs(c[0]) < n.abs_centre_x_max) return "bonnet";
+  } catch (e) { /* an unfinished field */ }
+  return "body";
+}
+function reclassify() {
+  const s = MAP.scan, m = MAP.map;
+  if (m) renderIssues();
+  if (!s) return;
+  const objs = Object.fromEntries(s.objects.map((o) => [o.name, o]));
+  const want = new Set((m.wheels.empties || []).filter(Boolean)), drop = new Set(m.import.drop_objects || []), kids = new Set();
+  for (const o of s.objects) { let p = o.parent; while (p) { if (want.has(p)) { kids.add(o.name); break; } p = (objs[p] || {}).parent; } }
+  const counts = {}, P = m.parts, seats = P.seats || {};
+  MAP.labels = s.pieces.map((pc, i) => {
+    if (drop.has(pc.obj) || kids.has(pc.obj)) return null;
+    const key = pc.obj + "|" + pc.mat; let role = "black";
+    for (const [pat, r] of m.materials || []) if (key.includes(pat)) { role = r; break; }
+    if (role === "drop") return null;
+    const [lo, hi] = MAP.boxes[i];
+    let part = role === "badge" ? "badge" : partOf(lo, hi, role, pc.obj, P);
+    if (part === "body" && role === "interior") {
+      const [ax0, ax1] = [Math.abs(lo[0]), Math.abs(hi[0])].sort((a, b) => a - b);
+      try { if (lo[0] * hi[0] >= 0 && ax0 >= seats.abs_x[0] && ax1 <= seats.abs_x[1] && lo[1] >= seats.y[0] && hi[1] <= seats.y[1] && lo[2] >= seats.z[0] && hi[2] <= seats.z[1]) part = "seat"; } catch (e) {}
+    }
+    const g = part.replace(/_[dp]$/, ""); counts[g] = (counts[g] || 0) + 1;
+    return [part, role];
+  });
+  // the car's extent: the pieces the build keeps (a dropped backdrop sphere would swamp it)
+  let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+  MAP.labels.forEach((l, i) => { if (!l) return; const [a, b] = MAP.boxes[i]; for (let j = 0; j < 3; j++) { lo[j] = Math.min(lo[j], a[j]); hi[j] = Math.max(hi[j], b[j]); } });
+  if (lo[0] < 1e9) {
+    MAP.ext = [lo, hi];
+    $("sizenote") && ($("sizenote").textContent = `Size now: ${(hi[0] - lo[0]).toFixed(2)} m wide, ${(hi[1] - lo[1]).toFixed(2)} m long, ${(hi[2] - lo[2]).toFixed(2)} m tall; lowest point ${lo[2].toFixed(2)} m.`);
+    if (MAP.needFrame) { GL.target = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2]; GL.dist = Math.max(4, (hi[1] - lo[1]) * 1.9); MAP.needFrame = false; }
+  }
+  for (const [k] of GROUPS) { const el = document.querySelector(`[data-count="${k}"]`); if (el && k) el.textContent = `· ${counts[k === "seats" ? "seat" : k] || 0} piece(s)`; }
+  const L = MAP.color === "part" ? Object.entries(PART_COLORS).filter(([k]) => k === "dropped" || counts[k] || k === "body") : Object.entries(ROLE_COLORS).filter(([k]) => MAP.labels.some((l) => l && l[1] === k));
+  $("legend").innerHTML = L.map(([k, c]) => `<span><i style="background:${rgb(c)}"></i>${k}${MAP.color === "part" && counts[k] ? " " + counts[k] : ""}</span>`).join("") +
+    `<span style="margin-left:auto">${s.pieces.length.toLocaleString()} pieces · ${s.triangles.toLocaleString()} triangles</span>`;
+  if ($("matlist")) renderMatList();
+  colorize(); draw();
+}
+function renderIssues() {
+  const m = MAP.map, out = [];
+  const e = (msg) => out.push(item("error", esc(msg))), w = (msg) => out.push(item("warn", esc(msg)));
+  if ((m.wheels.empties || []).filter(Boolean).length !== 4) e("Pick all four wheel empties.");
+  if (!(m.materials || []).some((r) => r[1] === "paint")) w("No material is paint: the car would have no body colour.");
+  for (const [p, k] of S.fields || []) { const v = getp(m.parts, p);
+    if (v === undefined) { if (!["floor_z_max", "door.not_objects"].includes(p)) e(`parts.${p} is empty.`); }
+    else if (k === "range" && Array.isArray(v) && v[0] > v[1]) e(`${p}: the first number must be the lower one.`);
+    else if ((k === "range" || k === "range2" || k === "num") && [].concat(v).some((x) => typeof x !== "number" || isNaN(x))) e(`${p} needs number(s).`); }
+  if (MAP.scan && MAP.labels.length) {
+    const has = (x) => MAP.labels.some((l) => l && l[0] === x);
+    if (!has("door_d")) w("No piece in the driver's door box: that door will not open.");
+    if (!has("door_p")) w("No piece in the passenger's door box: that door will not open.");
+    if (!has("bonnet")) w("No bonnet piece (fine when the model's bonnet is not separate).");
+    if (!has("boot")) w("No boot piece (fine when the model's boot is not separate).");
+    const ext = MAP.ext; if (ext) { const len = ext[1][1] - ext[0][1];
+      if (len < 2.5 || len > 7) w(`The car is ${len.toFixed(2)} m long: check the scale.`);
+      if (ext[0][2] < -0.3) w(`The car reaches ${ext[0][2].toFixed(2)} m below the ground: check the scale and the model's origin.`); }
+  }
+  $("mapissues") && ($("mapissues").innerHTML = out.length ? out.join("") : item("ok", "No problems found. Save the map, then build."));
+}
+const rgb = (c) => `rgb(${c.map((x) => Math.round(x * 255)).join(",")})`;
+
+// --- WebGL viewer ---
+const GL = { gl: null, prog: null, yaw: -0.75, pitch: 0.38, dist: 9, target: [0, 0, 0.6], pan: [0, 0] };
+function prepScan() {
+  const s = MAP.scan; if (!s) return;
+  const raw = Uint8Array.from(atob(s.preview), (c) => c.charCodeAt(0));
+  const w = new Float32Array(raw.buffer), n = w.length / 3;
+  const pos = new Float32Array(w.length);
+  const a = (MAP.map.import.turn_z_deg || 0) * Math.PI / 180, k = MAP.map.import.scale || 1, c = Math.cos(a), sn = Math.sin(a);
+  for (let i = 0; i < n; i++) { const x = w[3 * i] * k, y = w[3 * i + 1] * k; pos[3 * i] = c * x - sn * y; pos[3 * i + 1] = sn * x + c * y; pos[3 * i + 2] = w[3 * i + 2] * k; }
+  const nrm = new Float32Array(w.length);
+  for (let t = 0; t < n / 3; t++) {
+    const o = t * 9, ax = pos[o + 3] - pos[o], ay = pos[o + 4] - pos[o + 1], az = pos[o + 5] - pos[o + 2], bx = pos[o + 6] - pos[o], by = pos[o + 7] - pos[o + 1], bz = pos[o + 8] - pos[o + 2];
+    let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    for (let v = 0; v < 3; v++) { nrm[o + v * 3] = nx; nrm[o + v * 3 + 1] = ny; nrm[o + v * 3 + 2] = nz; }
+  }
+  const tri2piece = new Int32Array(n / 3);
+  s.pieces.forEach((p, i) => tri2piece.fill(i, p.first, p.first + p.count));
+  MAP.geo = { pos, nrm, n, tri2piece };
+  MAP.boxes = s.pieces.map((p) => boxModel(p.lo, p.hi));
+  MAP.needFrame = true;
+  $("glmsg").style.display = "none";
+  glInit(); upload3d();
+}
+function colorize() {
+  if (!MAP.geo || !GL.gl) return;
+  const { n, tri2piece } = MAP.geo, col = new Float32Array(n * 4), ids = new Float32Array(n * 4);
+  const showBody = $("o-body").checked, showDrop = $("o-dropped").checked;
+  const carLen = MAP.ext ? MAP.ext[1][1] - MAP.ext[0][1] : 1e9;
+  const huge = MAP.boxes.map(([a, b]) => Math.max(b[0] - a[0], b[1] - a[1], b[2] - a[2]) > 2 * carLen);  // a backdrop or ground plane
+  for (let t = 0; t < n / 3; t++) {
+    const pi = tri2piece[t], lb = MAP.labels[pi];
+    let c, alpha = 1;
+    if (!lb) { c = PART_COLORS.dropped; alpha = showDrop && !huge[pi] ? 0.35 : 0; }
+    else if (MAP.color === "role") c = ROLE_COLORS[lb[1]] || PART_COLORS.body;
+    else { const g = lb[0].replace(/_[dp]$/, ""); c = PART_COLORS[g] || PART_COLORS.body; if (g === "body" && !showBody) alpha = 0.06;
+           if (lb[0].endsWith("_p")) c = c.map((x) => x * 0.72); }
+    if (pi === MAP.sel) c = [1, 1, 1];
+    const id = pi + 1;
+    for (let v = 0; v < 3; v++) { const o = (t * 3 + v) * 4; col[o] = c[0]; col[o + 1] = c[1]; col[o + 2] = c[2]; col[o + 3] = alpha;
+      ids[o] = (id & 255) / 255; ids[o + 1] = ((id >> 8) & 255) / 255; ids[o + 2] = ((id >> 16) & 255) / 255; ids[o + 3] = alpha > 0.01 ? 1 : 0; }
+  }
+  const gl = GL.gl; gl.bindBuffer(gl.ARRAY_BUFFER, GL.bCol); gl.bufferData(gl.ARRAY_BUFFER, col, gl.DYNAMIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, GL.bId); gl.bufferData(gl.ARRAY_BUFFER, ids, gl.DYNAMIC_DRAW);
+}
+const VS = `attribute vec3 p; attribute vec3 nr; attribute vec4 c; uniform mat4 mvp; uniform float lit; varying vec4 vc; varying vec3 vn; varying float vl;
+  void main(){ gl_Position = mvp * vec4(p,1.0); vc = c; vn = nr; vl = lit; }`;
+const FS = `precision mediump float; varying vec4 vc; varying vec3 vn; varying float vl; uniform vec3 eye; uniform float pass;
+  void main(){ if (vc.a < 0.01 || (pass < 0.5 && vc.a < 0.99) || (pass > 0.5 && vc.a >= 0.99)) discard; float d = abs(dot(normalize(vn), normalize(eye))); float k = mix(1.0, 0.35 + 0.65 * d, vl); gl_FragColor = vec4(vc.rgb * k, vc.a); }`;
+function glInit() {
+  if (GL.gl) return;
+  const cv = $("gl"), gl = cv.getContext("webgl", { antialias: true, preserveDrawingBuffer: true });
+  if (!gl) { $("glmsg").style.display = "grid"; $("glmsg").textContent = "This browser has no WebGL."; return; }
+  GL.gl = gl;
+  const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
+  GL.prog = pr; GL.loc = { p: gl.getAttribLocation(pr, "p"), nr: gl.getAttribLocation(pr, "nr"), c: gl.getAttribLocation(pr, "c"),
+    mvp: gl.getUniformLocation(pr, "mvp"), lit: gl.getUniformLocation(pr, "lit"), eye: gl.getUniformLocation(pr, "eye"), pass: gl.getUniformLocation(pr, "pass") };
+  for (const b of ["bPos", "bNrm", "bCol", "bId", "lPos", "lCol"]) GL[b] = gl.createBuffer();
+  GL.fb = gl.createFramebuffer(); GL.tex = gl.createTexture(); GL.rb = gl.createRenderbuffer();
+  // orbit
+  let drag = null;
+  cv.addEventListener("contextmenu", (e) => e.preventDefault());
+  cv.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, b: e.button, moved: false }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener("pointermove", (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true;
+    drag.x = e.clientX; drag.y = e.clientY;
+    if (drag.b === 2 || e.shiftKey) { const s = GL.dist * 0.0016, cy = Math.cos(GL.yaw), sy = Math.sin(GL.yaw);
+      GL.target[0] -= (dx * cy) * s; GL.target[1] -= (dx * sy) * s; GL.target[2] += dy * s; }
+    else { GL.yaw -= dx * 0.008; GL.pitch = Math.max(-1.5, Math.min(1.5, GL.pitch + dy * 0.008)); }
+    draw(); });
+  cv.addEventListener("pointerup", (e) => { if (drag && !drag.moved && drag.b === 0) pickAt(e); drag = null; });
+  cv.addEventListener("wheel", (e) => { e.preventDefault(); GL.dist = Math.max(0.5, Math.min(80, GL.dist * Math.exp(e.deltaY * 0.001))); draw(); }, { passive: false });
+  new ResizeObserver(glResize).observe(cv);
+}
+function upload3d() {
+  const gl = GL.gl; if (!gl || !MAP.geo) return;
+  gl.bindBuffer(gl.ARRAY_BUFFER, GL.bPos); gl.bufferData(gl.ARRAY_BUFFER, MAP.geo.pos, gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, GL.bNrm); gl.bufferData(gl.ARRAY_BUFFER, MAP.geo.nrm, gl.STATIC_DRAW);
+  colorize(); glResize();
+}
+function glResize() { const cv = $("gl"), r = cv.getBoundingClientRect(), d = devicePixelRatio || 1; if (!r.width) return; cv.width = r.width * d; cv.height = r.height * d; draw(); }
+// matrices (column major)
+function persp(f, a, n, fa) { const t = 1 / Math.tan(f / 2); return [t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0]; }
+function lookAt(e, c, u) {
+  const sub = (a, b) => a.map((x, i) => x - b[i]), nor = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); };
+  const cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dt = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const z = nor(sub(e, c)), x = nor(cr(u, z)), y = cr(z, x);
+  return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dt(x, e), -dt(y, e), -dt(z, e), 1];
+}
+function mul(a, b) { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; }
+function camera() {
+  const cv = $("gl"), t = GL.target, cp = Math.cos(GL.pitch);
+  const eye = [t[0] + GL.dist * cp * Math.cos(GL.yaw), t[1] + GL.dist * cp * Math.sin(GL.yaw), t[2] + GL.dist * Math.sin(GL.pitch)];
+  return { eye, mvp: mul(persp(0.75, cv.width / cv.height || 1, 0.05, 200), lookAt(eye, t, [0, 0, 1])) };
+}
+function boxLines() {
+  const P = MAP.map.parts, L = [], C = [];
+  const seg = (a, b, c) => { L.push(...a, ...b); C.push(...c, 1, ...c, 1); };
+  const box = (lo, hi, c) => { const v = (i) => [i & 1 ? hi[0] : lo[0], i & 2 ? hi[1] : lo[1], i & 4 ? hi[2] : lo[2]];
+    for (const [a, b] of [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]) seg(v(a), v(b), c); };
+  const both = (x0, x1, ylo, yhi, zlo, zhi, c) => { box([x0, ylo, zlo], [x1, yhi, zhi], c); box([-x1, ylo, zlo], [-x0, yhi, zhi], c); };
+  const ok = (...a) => a.every((x) => typeof x === "number" && isFinite(x));
+  const f = MAP.focus, dim = (g, c) => (!f || f === g) ? c : c.map((x) => x * 0.45 + 0.25);
+  const ext = MAP.ext || [[-1, -2.5, 0], [1, 2.5, 1.4]];
+  try { const d = P.door; if (ok(d.abs_x[0], d.abs_x[1], d.y[0], d.y[1], d.z[0], d.z[1])) both(d.abs_x[0], d.abs_x[1], d.y[0], d.y[1], d.z[0], d.z[1], dim("door", PART_COLORS.door)); } catch (e) {}
+  try { const m = P.mirror; if (ok(m.abs_x_min, m.centre_y[0], m.centre_z[0])) both(m.abs_x_min, ext[1][0] + 0.05, m.centre_y[0], m.centre_y[1], m.centre_z[0], m.centre_z[1], dim("mirror", PART_COLORS.mirror)); } catch (e) {}
+  try { const b = P.boot; if (ok(b.abs_x_max, b.y[0], b.z_min) && b.abs_x_max > 0) box([-b.abs_x_max, b.y[0], b.z_min], [b.abs_x_max, b.y[1], ext[1][2] + 0.05], dim("boot", PART_COLORS.boot)); } catch (e) {}
+  try { const n = P.bonnet; if (ok(n.y_min, n.z_min) && n.y_min < ext[1][1] && (n.roles || []).length) box([-n.abs_centre_x_max - n.min_width / 2, n.y_min, n.z_min], [n.abs_centre_x_max + n.min_width / 2, ext[1][1] + 0.05, ext[1][2] + 0.05], dim("bonnet", PART_COLORS.bonnet)); } catch (e) {}
+  try { const s = P.seats; if (ok(s.abs_x[0], s.y[0], s.z[0])) both(s.abs_x[0], s.abs_x[1], s.y[0], s.y[1], s.z[0], s.z[1], dim("seats", PART_COLORS.seat)); } catch (e) {}
+  // lamp and lens lines across the car, and the ground grid
+  const plane = (y, c) => { const x = ext[1][0] + 0.15, z0 = 0, z1 = ext[1][2]; seg([-x, y, z0], [x, y, z0], c); seg([-x, y, z1], [x, y, z1], c); seg([-x, y, z0], [-x, y, z1], c); seg([x, y, z0], [x, y, z1], c); };
+  if (!f || f === "lines") { try { plane(P.lamp_y[0], [1, 0.85, 0.2]); plane(P.lamp_y[1], [1, 0.85, 0.2]); plane(P.lens_front_y_min, [0.3, 0.75, 0.9]); plane(P.lens_rear_y_max, [0.3, 0.75, 0.9]); } catch (e) {} }
+  const g = [0.55, 0.55, 0.55]; for (let i = -4; i <= 4; i++) { seg([i * 0.5 * 2, -4, 0], [i * 0.5 * 2, 4, 0], g); seg([-4, i, 0], [4, i, 0], g); }
+  seg([0, 0, 0.002], [0, ext[1][1] + 0.6, 0.002], [0.9, 0.2, 0.1]);
+  return { L: new Float32Array(L), C: new Float32Array(C) };
+}
+function draw(forPick) {
+  const gl = GL.gl, cv = $("gl"); if (!gl || !MAP.geo || !MAP.map) return;
+  const { eye, mvp } = camera(), lc = GL.loc;
+  gl.viewport(0, 0, cv.width, cv.height); gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.useProgram(GL.prog); gl.uniformMatrix4fv(lc.mvp, false, mvp);
+  gl.uniform3f(lc.eye, eye[0] - GL.target[0], eye[1] - GL.target[1], eye[2] - GL.target[2]);
+  const attr = (b, l, n) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 0, 0); };
+  attr(GL.bPos, lc.p, 3); attr(GL.bNrm, lc.nr, 3); attr(forPick ? GL.bId : GL.bCol, lc.c, 4);
+  gl.uniform1f(lc.lit, forPick ? 0 : 1);
+  gl.uniform1f(lc.pass, 0); gl.disable(gl.BLEND);
+  if (forPick) { gl.drawArrays(gl.TRIANGLES, 0, MAP.geo.n); return; }
+  gl.drawArrays(gl.TRIANGLES, 0, MAP.geo.n);  // solid pieces first, then the faint ones blended over them
+  gl.uniform1f(lc.pass, 1); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  gl.drawArrays(gl.TRIANGLES, 0, MAP.geo.n); gl.depthMask(true); gl.uniform1f(lc.pass, 0);
+  if ($("o-boxes").checked) {
+    const { L, C } = boxLines();
+    gl.disableVertexAttribArray(lc.nr); gl.vertexAttrib3f(lc.nr, 0, 0, 1); gl.uniform1f(lc.lit, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, GL.lPos); gl.bufferData(gl.ARRAY_BUFFER, L, gl.DYNAMIC_DRAW); attr(GL.lPos, lc.p, 3);
+    gl.bindBuffer(gl.ARRAY_BUFFER, GL.lCol); gl.bufferData(gl.ARRAY_BUFFER, C, gl.DYNAMIC_DRAW); attr(GL.lCol, lc.c, 4);
+    gl.disable(gl.DEPTH_TEST); gl.drawArrays(gl.LINES, 0, L.length / 3); gl.enable(gl.DEPTH_TEST);
+  }
+  // the FRONT label at the end of the red arrow
+  const fy = (MAP.ext ? MAP.ext[1][1] : 2.5) + 0.7, v = [0, fy, 0, 1], o = [0, 0, 0, 0];
+  for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[r] += mvp[k * 4 + r] * v[k];
+  const lab = $("ov-front"), rr = cv.getBoundingClientRect();
+  if (o[3] > 0) { lab.style.display = "block"; lab.style.left = ((o[0] / o[3] * 0.5 + 0.5) * rr.width - 30) + "px"; lab.style.top = ((-o[1] / o[3] * 0.5 + 0.5) * rr.height - 6) + "px"; } else lab.style.display = "none";
+}
+function pickAt(e) {
+  const gl = GL.gl, cv = $("gl"); if (!gl) return;
+  const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1, x = Math.floor((e.clientX - r.left) * d), y = Math.floor((r.bottom - e.clientY) * d);
+  gl.bindTexture(gl.TEXTURE_2D, GL.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, cv.width, cv.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.bindRenderbuffer(gl.RENDERBUFFER, GL.rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, cv.width, cv.height);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, GL.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, GL.tex, 0);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, GL.rb);
+  draw(true); const px = new Uint8Array(4); gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  const id = px[0] + (px[1] << 8) + (px[2] << 16) - 1;
+  MAP.sel = px[3] ? id : -1; colorize(); draw(); showPick();
+}
+function showPick() {
+  const el = $("pick"), i = MAP.sel;
+  if (i < 0 || !MAP.scan) { el.style.display = "none"; return; }
+  const pc = MAP.scan.pieces[i], lb = MAP.labels[i], [lo, hi] = MAP.boxes[i], f = (a) => a.map((v) => v.toFixed(2)).join(", ");
+  el.style.display = "block"; el.style.pointerEvents = "auto";
+  el.innerHTML = `<b>${esc(pc.obj)}</b> · material <b>${esc(pc.mat || "(none)")}</b> · ${pc.tris.toLocaleString()} triangles<br>
+    ${lb ? `goes to <b>${esc(lb[0])}</b> as <b>${esc(lb[1])}</b>` : "<b>left out</b> (wheel, dropped object or drop role)"} · box (${f(lo)}) to (${f(hi)})
+    <div class="row" style="margin-top:6px">Material role: <select id="pk-role">${["", ...Object.keys(S.roles)].map((r) => `<option value="${r}" ${lb && lb[1] === r && (MAP.map.materials || []).some((m) => m[0] === pc.mat) ? "selected" : ""}>${r || "(by rules)"}</option>`).join("")}</select>
+    <button class="small" id="pk-drop">Leave this object out</button><button class="small" id="pk-close">Close</button></div>`;
+  $("pk-role").onchange = (e) => { setMatRole(pc.mat, e.target.value); renderMapSide(); reclassify(); dirty(); showPick(); };
+  $("pk-drop").onclick = () => { const d = MAP.map.import.drop_objects || (MAP.map.import.drop_objects = []); if (!d.includes(pc.obj)) d.push(pc.obj); MAP.sel = -1; renderMapSide(); reclassify(); dirty(); showPick(); };
+  $("pk-close").onclick = () => { MAP.sel = -1; colorize(); draw(); showPick(); };
+}
+$("colormode").onclick = (e) => { const b = e.target.closest("[data-c]"); if (!b) return; MAP.color = b.dataset.c; document.querySelectorAll("#colormode button").forEach((x) => x.classList.toggle("on", x === b)); reclassify(); };
+for (const id of ["o-boxes", "o-body", "o-dropped"]) $(id).onchange = () => { colorize(); draw(); };
+$("b-view-side").onclick = () => { GL.yaw = 0; GL.pitch = 0.05; draw(); };
+$("b-view-top").onclick = () => { GL.yaw = -Math.PI / 2; GL.pitch = 1.5; draw(); };
+$("b-view-34").onclick = () => { GL.yaw = -0.75; GL.pitch = 0.38; draw(); };
+
+// ==== LIBRARY ======================================================================================
+async function loadCars() {
+  const s = await api("/api/state?donor=" + encodeURIComponent((project() || {}).donor || ""));
+  S.cars = s.cars; renderCars();
+}
+function renderCars() {
+  const q = $("q").value.trim().toLowerCase(), sort = $("sort").value;
+  let list = S.cars.filter((c) => !q || [c.name, c.credits.title, c.credits.author].join(" ").toLowerCase().includes(q));
+  if (sort === "name") list = [...list].sort((a, b) => a.name.localeCompare(b.name));
+  if (sort === "size") list = [...list].sort((a, b) => b.size_mb - a.size_mb);
+  $("cars").innerHTML = list.length ? list.map((c) => `<div class="car"><div class="img" data-open="${esc(c.name)}">${c.images.length ? `<img src="/img/${encodeURIComponent(c.name)}/${c.images[0]}" alt="" loading="lazy">` : esc(c.name.toUpperCase())}</div>
+    <div class="body"><div class="name">${esc(c.name)} ${c.installed_as.length ? `<span class="chip ok">on console</span>` : c.built ? `<span class="chip muted">built</span>` : ""}</div>
+    <div class="meta">${c.kind === "model" ? "model" : "add-on"}${c.built_for.length ? " · built for " + esc(c.built_for.join(", ")) : ""} · ${c.size_mb} MB</div>
+    ${c.credits.title || c.credits.author ? `<div class="meta">${esc(c.credits.title || c.name)}${c.credits.author ? " by " + esc(c.credits.author) : ""}</div>` : ""}
+    <div class="row"><button class="small primary" data-work="${esc(c.name)}">Work on it</button><button class="small" data-open="${esc(c.name)}">Details</button></div></div></div>`).join("")
+    : `<div class="note">${S.cars.length ? "No car matches." : "No cars yet."}</div>`;
+}
+$("q").oninput = renderCars; $("sort").onchange = renderCars;
+document.addEventListener("keydown", (e) => { if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); go("library"); $("q").focus(); } });
+$("cars").onclick = (e) => { const w = e.target.closest("[data-work]"); if (w) { pick(w.dataset.work); go("build"); return; } const o = e.target.closest("[data-open]"); if (o) openCar(o.dataset.open); };
+let cur = { car: null, i: 0 };
+function openCar(name) {
+  const c = S.cars.find((x) => x.name === name); if (!c) return;
+  cur = { car: c, i: 0 }; $("d-name").textContent = c.name; $("t-3d").disabled = !c.has_model;
+  $("d-meta").textContent = [c.installed_as.length ? "On the console as " + c.installed_as.join(", ") : c.built ? "Built " + c.built_at : "Not built", c.size_mb + " MB", "added " + c.added, c.source ? "from " + c.source : ""].filter(Boolean).join(" · ");
+  for (const k of ["title", "author", "url", "notes"]) $("c-" + k).value = c.credits[k] || "";
+  $("d-del").disabled = c.installed_as.length > 0;
+  (c.images.length || !c.has_model) ? showImg(0) : show3d();
+  $("dlg").showModal();
+}
+function showImg(i) {
+  const c = cur.car, n = c.images.length; $("t-img").classList.add("on"); $("t-3d").classList.remove("on");
+  if (!n) { $("stage").innerHTML = `<div class="msg">No renders yet.${c.has_model ? " Try 3D." : ""}</div>`; return; }
+  cur.i = (i + n) % n; $("stage").innerHTML = `<img src="/img/${encodeURIComponent(c.name)}/${c.images[cur.i]}" alt="" style="cursor:pointer">`;
+  $("stage").firstChild.onclick = () => showImg(cur.i + 1);
+}
+let mvLoading = null;
+function show3d() {
+  const c = cur.car; $("t-3d").classList.add("on"); $("t-img").classList.remove("on");
+  $("stage").innerHTML = `<div class="msg">Loading the 3D viewer…</div>`;
+  mvLoading ||= new Promise((ok, bad) => { if (customElements.get("model-viewer")) return ok(); const s = document.createElement("script"); s.type = "module";
+    s.src = "https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"; s.onload = () => customElements.whenDefined("model-viewer").then(ok); s.onerror = () => { mvLoading = null; bad(); }; document.head.appendChild(s); });
+  mvLoading.then(() => {
+    $("stage").innerHTML = `<model-viewer src="/model/${encodeURIComponent(c.name)}.glb" camera-controls auto-rotate shadow-intensity="1" exposure="0.9" tone-mapping="neutral" camera-orbit="35deg 72deg auto" interaction-prompt="none"></model-viewer>`;
+  }, () => { $("stage").innerHTML = `<div class="msg">The 3D viewer loads model-viewer from Google the first time: no internet?</div>`; });
+}
+$("t-img").onclick = () => showImg(cur.i); $("t-3d").onclick = show3d; $("d-close").onclick = () => $("dlg").close();
+$("dlg").addEventListener("close", () => { $("stage").innerHTML = ""; });
+$("d-save").onclick = async () => { const b = { name: cur.car.name }; for (const k of ["title", "author", "url", "notes"]) b[k] = $("c-" + k).value;
+  try { await api("/api/credits", b); toast("Credits saved"); loadCars(); } catch (e) { toast(e.message); } };
+$("d-open").onclick = () => { $("dlg").close(); pick(cur.car.name); go("build"); };
+$("d-del").onclick = async () => { const n = cur.car.name; if (!confirm(`Delete game/custom/${n} from this computer (its builds and renders)?`)) return;
+  try { await api("/api/delete", { name: n }); $("dlg").close(); toast(n + " deleted"); loadCars(); loadProjects(); } catch (e) { toast(e.message); } };
+
+// ==== EXTRAS =======================================================================================
 async function loadHandling(car) {
-  const h = await api("/api/handling?donor=" + encodeURIComponent(donor) + (car ? "&car=" + encodeURIComponent(car) : ""));
-  const el = $("hand");
+  const h = await api("/api/handling?donor=" + encodeURIComponent((project() || {}).donor || "") + (car ? "&car=" + encodeURIComponent(car) : "")).catch((e) => ({ ok: false, error: e.message }));
+  const el = $("hand"); el.dataset.done = "1";
   if (!h.ok) { el.textContent = h.error || "No handling found."; return; }
-  let html = `<div class="note">${esc(h.car)}${car ? "" : " (the donor)"}</div>`, group = "";
+  let html = `<div class="note">${esc(h.car)}${car ? "" : " (the donor: an imported car drives with it)"}</div>`, group = "";
   for (const r of h.rows) {
     if (r.group !== group) { group = r.group; html += `<h4>${esc(group)}</h4>`; }
     html += `<div class="r" title="${esc(r.note || "")}"><span>${esc(r.label)}</span><span>${esc(String(r.value))}${r.unit ? " " + esc(r.unit) : ""}</span></div>`;
-    if (r.curve) {
-      const xs = r.curve.map((p) => p[0]), mx = Math.max(...xs) || 1, my = Math.max(...r.curve.map((p) => p[1])) || 1;
-      html += `<svg viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label="Torque against rpm"><polyline points="${r.curve.map((p) => `${(p[0] / mx * 100).toFixed(1)},${(38 - p[1] / my * 36).toFixed(1)}`).join(" ")}"/></svg>`;
-    }
+    if (r.curve) { const mx = Math.max(...r.curve.map((p) => p[0])) || 1, my = Math.max(...r.curve.map((p) => p[1])) || 1;
+      html += `<svg viewBox="0 0 100 40" preserveAspectRatio="none"><polyline points="${r.curve.map((p) => `${(p[0] / mx * 100).toFixed(1)},${(38 - p[1] / my * 36).toFixed(1)}`).join(" ")}"/></svg>`; }
   }
   el.innerHTML = html;
 }
 $("b-hcar").onclick = () => loadHandling($("hcar").value.trim().toLowerCase());
-$("hcar").onkeydown = (e) => { if (e.key === "Enter") $("b-hcar").click(); };
-
-// ---- car details: renders, 3D model, credits ----
-let cur = { car: null, i: 0, mode: "img" };
-function openCar(name) {
-  const c = cars.find((x) => x.name === name); if (!c) return;
-  cur = { car: c, i: 0, mode: c.images.length || !c.has_model ? "img" : "3d" };
-  $("d-name").textContent = c.name;
-  $("t-3d").disabled = !c.has_model;
-  $("d-meta").textContent = [c.installed_as.length ? "On the console as " + c.installed_as.join(", ") : c.built ? "Built " + c.built_at : "Not built for this car",
-    c.built_for.length ? "built for " + c.built_for.join(", ") : "", c.size_mb + " MB on disk", "added " + c.added,
-    c.source ? "from " + c.source : ""].filter(Boolean).join(" · ");
-  for (const k of ["title", "author", "url", "notes"]) $("c-" + k).value = c.credits[k] || "";
-  $("d-install").disabled = !c.built || running;
-  $("d-del").disabled = c.installed_as.length > 0 || running;
-  $("d-del").title = c.installed_as.length ? "Put the stock car back before deleting this one" : "Delete this car's files from this computer";
-  showMode(cur.mode);
-  $("dlg").showModal();
-}
-function showMode(m) {
-  cur.mode = m;
-  $("t-img").classList.toggle("on", m === "img"); $("t-3d").classList.toggle("on", m === "3d");
-  if (m === "3d") return show3d();
-  showImg(cur.i);
-}
-function showImg(i) {
-  const c = cur.car, n = c.images.length;
-  if (cur.mode !== "img") return;
-  if (!n) { $("stage").innerHTML = `<div class="msg">No renders of this car yet.${c.has_model ? " Try the 3D view." : ""}</div>`; $("thumbs").innerHTML = ""; return; }
-  cur.i = (i + n) % n;
-  const src = (f) => `/img/${encodeURIComponent(c.name)}/${f}`;
-  $("stage").innerHTML = `<img src="${src(c.images[cur.i])}" alt="">` +
-    (n > 1 ? `<button class="nav prev" data-step="-1">‹</button><button class="nav next" data-step="1">›</button>` : "");
-  $("thumbs").innerHTML = n > 1 ? c.images.map((f, k) => `<img src="${src(f)}" data-k="${k}" class="${k === cur.i ? "on" : ""}" alt="">`).join("") : "";
-}
-let mvLoading = null;
-function loadModelViewer() {
-  // Google's <model-viewer>, fetched the first time the 3D tab opens
-  if (customElements.get("model-viewer")) return Promise.resolve();
-  return mvLoading ||= new Promise((ok, bad) => {
-    const s = document.createElement("script");
-    s.type = "module"; s.src = "https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js";
-    s.onload = () => customElements.whenDefined("model-viewer").then(ok); s.onerror = () => { mvLoading = null; bad(); };
-    document.head.appendChild(s);
-  });
-}
-async function show3d() {
-  const c = cur.car;
-  $("thumbs").innerHTML = "";
-  $("stage").innerHTML = `<div class="msg">Loading the 3D viewer…</div>`;
-  try { await loadModelViewer(); }
-  catch (e) { $("stage").innerHTML = `<div class="msg">The 3D viewer needs the internet the first time (it loads model-viewer from Google).</div>`; return; }
-  if (cur.car !== c || cur.mode !== "3d") return;
-  $("stage").innerHTML = `<model-viewer src="/model/${encodeURIComponent(c.name)}.glb" camera-controls auto-rotate
-    shadow-intensity="1.2" exposure="0.9" tone-mapping="neutral" camera-orbit="35deg 72deg auto" interaction-prompt="none"
-    alt="${esc(c.name)}"></model-viewer>`;
-  // GTA models come without their textures and most parts are alpha-blended: show them as
-  // opaque grey clay, like the Blender renders, instead of speckled white
-  $("stage").firstElementChild.addEventListener("load", async (e) => {
-    for (const m of e.target.model.materials) {
-      try {
-        await m.ensureLoaded();
-        m.setAlphaMode("OPAQUE");
-        m.pbrMetallicRoughness.setBaseColorFactor([0.22, 0.23, 0.25, 1]);
-        m.pbrMetallicRoughness.setMetallicFactor(0.5);
-        m.pbrMetallicRoughness.setRoughnessFactor(0.35);
-      } catch (err) { /* leave that part as it is */ }
-    }
-  });
-  $("stage").firstElementChild.addEventListener("error", () => { $("stage").innerHTML = `<div class="msg">Could not load ${esc(c.name)}_hi.glb.</div>`; });
-}
-$("t-img").onclick = () => showMode("img");
-$("t-3d").onclick = () => showMode("3d");
-$("stage").onclick = (e) => { const b = e.target.closest("[data-step]"); if (b) showImg(cur.i + +b.dataset.step); };
-$("thumbs").onclick = (e) => { const t = e.target.closest("[data-k]"); if (t) showImg(+t.dataset.k); };
-$("d-close").onclick = () => $("dlg").close();
-$("dlg").addEventListener("close", () => { $("stage").innerHTML = ""; });
-$("dlg").onclick = (e) => { if (e.target === $("dlg")) $("dlg").close(); };
-$("d-save").onclick = async () => {
-  const body = { name: cur.car.name };
-  for (const k of ["title", "author", "url", "notes"]) body[k] = $("c-" + k).value;
-  try { await api("/api/credits", body); toast("Credits saved"); refresh(); } catch (e) { toast(e.message); }
+$("b-recs").onclick = async () => {
+  $("recs").textContent = "Asking the console…";
+  try { const r = await (await fetch("/api/recordings")).json();
+    if (!r.ok) { $("recs").textContent = r.error || "The console did not answer."; return; }
+    $("recfolder").textContent = "Copies go to " + r.folder;
+    $("recs").innerHTML = r.recordings.length ? r.recordings.map((x) => `<div class="row" style="margin:4px 0"><span style="flex:1">${esc(x.name)} · ${(x.size / 1048576).toFixed(0)} MB</span><button class="small" data-rec="${esc(x.path)}">Copy to PC</button></div>`).join("") : "No recordings.";
+  } catch (e) { $("recs").textContent = "The console did not answer."; }
 };
-$("d-install").onclick = () => { $("dlg").close(); run({ action: "install", name: cur.car.name }); };
-$("d-del").onclick = async () => {
-  const n = cur.car.name;
-  if (!confirm(`Delete ${n}? This removes game/custom/${n} from this computer: its model, renders and builds. The add-on you dropped in is kept only if it is outside that folder.`)) return;
-  try { await api("/api/delete", { name: n }); $("dlg").close(); toast(n + " deleted"); refresh(); } catch (e) { toast(e.message); }
-};
-
-// ---- log tools ----
-function logText() { return [...$("log").children].map((d) => d.textContent).join("\n") || $("log").textContent; }
-$("b-copy").onclick = async () => { try { await navigator.clipboard.writeText(logText()); toast("Log copied"); } catch (e) { toast("Could not copy"); } };
-$("b-dl").onclick = () => {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([logText()], { type: "text/plain" }));
-  a.download = `vimod-${($("jobtitle").textContent || "log").replace(/[^\w-]+/g, "_")}.txt`; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-};
-$("o-errs").onchange = () => $("log").classList.toggle("errs-only", $("o-errs").checked);
-function markFind(div) {
-  const q = $("logq").value.trim().toLowerCase();
-  div.style.background = q && div.textContent.toLowerCase().includes(q) ? "color-mix(in srgb, var(--warn) 25%, transparent)" : "";
-}
-$("logq").oninput = () => {
-  let first = null;
-  for (const d of $("log").children) { markFind(d); if (!first && d.style.background) first = d; }
-  if (first) first.scrollIntoView({ block: "center" });
-};
-
-// ---- notifications ----
-$("o-notify").checked = localStorage.getItem("vimod.notify") === "1" && window.Notification && Notification.permission === "granted";
-$("o-notify").onchange = async () => {
-  if ($("o-notify").checked && window.Notification && Notification.permission !== "granted")
-    $("o-notify").checked = (await Notification.requestPermission()) === "granted";
-  localStorage.setItem("vimod.notify", $("o-notify").checked ? "1" : "0");
-};
-function notify(msg) {
-  if (document.hidden && $("o-notify").checked && window.Notification && Notification.permission === "granted")
-    new Notification("VI-VehicleMods", { body: msg });
+$("recs").onclick = (e) => { const b = e.target.closest("[data-rec]"); if (b) run({ action: "pull", recording: b.dataset.rec }); };
+async function loadHistory() {
+  const s = await api("/api/state").catch(() => null); if (!s || !s.history.length) return;
+  $("hist").innerHTML = s.history.map((x) => item(x.code === 0 ? "ok" : "error", esc(x.title), `${esc(x.started)} · ${fmtSecs(x.seconds)}`)).join("");
+  if (!$("blender").value && s.blender && !s.blender.includes("Blender Foundation")) $("blender").value = s.blender;
 }
 
-// a link straight to a car: #car=<name> or #car=<name>&view=3d
-function openFromHash() {
-  const h = new URLSearchParams(location.hash.slice(1));
-  if (!h.get("car")) return;
-  openCar(h.get("car"));
-  if (h.get("view") === "3d" && cur.car && cur.car.has_model) showMode("3d");
-}
-window.addEventListener("hashchange", openFromHash);
-
-refresh().then(openFromHash).then(() => loadHandling()).then(() => api("/api/job?since=0")).then((j) => { if (j.id) { jobId = j.id; $("log").innerHTML = ""; poll(); } });
-consoleState(); setInterval(consoleState, 5000);
+// ---- start ----
+(async () => {
+  const h = new URLSearchParams(location.hash.slice(1));  // links: #page=map&car=sample
+  if (h.get("car")) S.proj = h.get("car");
+  if (h.get("page")) S.page = h.get("page");
+  await loadProjects().catch(() => {});
+  await fillMaps().catch(() => {});
+  go(document.getElementById("p-" + S.page) ? S.page : "setup");
+  refreshConsole(); loadDoctor(false); loadHistory();
+  if (h.get("doc")) openDoc(h.get("doc"));
+  const j = await api("/api/job?since=0").catch(() => null);
+  if (j && j.id) { S.jobId = j.id; $("log").innerHTML = ""; poll(); }
+  setInterval(() => { if (!S.running) refreshFlow(); }, 15000);
+})();
 </script>
 </body>
 </html>

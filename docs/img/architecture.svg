@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" role="img" aria-labelledby="t d">
+  <title id="t">Architecture</title>
+  <desc id="d">On the PC the launcher starts the web interface, which runs import_car.py; that calls Blender, openrage-cli in Docker and the check scripts. Over the network it talks to the console's ELF loader, FTP server, klog server and ShadowMount+, which serves the patched archive to GTA VI through the AMPR emulator.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8a857d"/></marker>
+    <marker id="o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#f97316"/></marker>
+  </defs>
+  <rect width="1200" height="560" rx="16" fill="#1c1b19"/>
+  <g font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14">
+    <!-- PC -->
+    <rect x="24" y="24" width="640" height="512" rx="14" fill="#24221f" stroke="#35322e"/>
+    <text x="44" y="52" font-size="13" font-weight="700" fill="#9a958d" letter-spacing="1.5">PC (WINDOWS, LINUX, MACOS)</text>
+    <g>
+      <rect x="44" y="72" width="200" height="56" rx="10" fill="#2e2b27" stroke="#3e3a35"/>
+      <text x="60" y="96" font-weight="700" fill="#f4f4f0">start.cmd / start.ps1</text><text x="60" y="116" font-size="12.5" fill="#9a958d">.venv, then the checks</text>
+      <rect x="44" y="148" width="200" height="56" rx="10" fill="#2e2b27" stroke="#3e3a35"/>
+      <text x="60" y="172" font-weight="700" fill="#f4f4f0">tools/doctor.py</text><text x="60" y="192" font-size="12.5" fill="#9a958d">what is missing, and the fix</text>
+      <rect x="284" y="72" width="360" height="132" rx="10" fill="#33281f" stroke="#f97316"/>
+      <text x="300" y="96" font-weight="700" fill="#f4f4f0">Web interface  tools/import/ui.py + ui.html</text>
+      <text x="300" y="118" font-size="12.5" fill="#d8c3ae">127.0.0.1:8765, this computer only. Six steps, the</text>
+      <text x="300" y="136" font-size="12.5" fill="#d8c3ae">console panel, the model-map editor (WebGL), one</text>
+      <text x="300" y="154" font-size="12.5" fill="#d8c3ae">job at a time with its live log and a plain-language</text>
+      <text x="300" y="172" font-size="12.5" fill="#d8c3ae">explanation when it fails.</text>
+      <rect x="44" y="236" width="290" height="76" rx="10" fill="#2e2b27" stroke="#3e3a35"/>
+      <text x="60" y="260" font-weight="700" fill="#f4f4f0">tools/import/import_car.py</text>
+      <text x="60" y="280" font-size="12.5" fill="#9a958d">validate · fetch · setup · build</text><text x="60" y="298" font-size="12.5" fill="#9a958d">install · restore (the same on the command line)</text>
+      <rect x="354" y="236" width="290" height="76" rx="10" fill="#2e2b27" stroke="#3e3a35"/>
+      <text x="370" y="260" font-weight="700" fill="#f4f4f0">project.py + model_map.py</text>
+      <text x="370" y="280" font-size="12.5" fill="#9a958d">game/custom/&lt;car&gt;/project.json,</text><text x="370" y="298" font-size="12.5" fill="#9a958d">models/&lt;car&gt;.json, "Validate project"</text>
+      <rect x="44" y="344" width="190" height="96" rx="10" fill="#2e2b27" stroke="#3e3a35"/>
+      <text x="60" y="368" font-weight="700" fill="#f4f4f0">Blender (headless)</text>
+      <text x="60" y="388" font-size="12.5" fill="#9a958d">map_scan.py</text><text x="60" y="406" font-size="12.5" fill="#9a958d">model_car_groups.py</text><text x="60" y="424" font-size="12.5" fill="#9a958d">gta5_car_groups.py</text>
+      <rect x="250" y="344" width="190" height="96" rx="10" fill="#2e2b27" stroke="#3e3a35"/>
+      <text x="266" y="368" font-weight="700" fill="#f4f4f0">openrage-cli</text>
+      <text x="266" y="388" font-size="12.5" fill="#9a958d">in Docker on Windows</text><text x="266" y="406" font-size="12.5" fill="#9a958d">export, import, list</text><text x="266" y="424" font-size="12.5" fill="#9a958d">RPF9 archives</text>
+      <rect x="456" y="344" width="188" height="96" rx="10" fill="#2e2b27" stroke="#3e3a35"/>
+      <text x="472" y="368" font-weight="700" fill="#f4f4f0">Python steps</text>
+      <text x="472" y="388" font-size="12.5" fill="#9a958d">transplant_groups.py</text><text x="472" y="406" font-size="12.5" fill="#9a958d">finish_car.py, coronas.py</text><text x="472" y="424" font-size="12.5" fill="#9a958d">offline checks</text>
+      <rect x="44" y="460" width="600" height="56" rx="10" fill="#211f1c" stroke="#35322e" stroke-dasharray="5 4"/>
+      <text x="60" y="484" font-weight="700" fill="#cfcac2">game/  (git-ignored)</text>
+      <text x="60" y="503" font-size="12.5" fill="#9a958d">donor/ the fetched archive and its export · custom/&lt;car&gt;/ groups, out/&lt;donor&gt;/&lt;archive&gt;, checks.txt</text>
+    </g>
+    <g stroke="#8a857d" stroke-width="1.8" fill="none" marker-end="url(#a)">
+      <line x1="244" y1="100" x2="281" y2="100"/>
+      <line x1="144" y1="128" x2="144" y2="145"/>
+      <path d="M244 176 L281 176"/>
+      <line x1="380" y1="204" x2="250" y2="233"/>
+      <line x1="500" y1="204" x2="500" y2="233"/>
+      <line x1="334" y1="274" x2="351" y2="274"/>
+      <line x1="139" y1="312" x2="139" y2="341"/>
+      <line x1="300" y1="312" x2="335" y2="341"/>
+      <line x1="320" y1="312" x2="520" y2="341"/>
+    </g>
+    <!-- network -->
+    <g stroke="#f97316" stroke-width="2" fill="none" marker-end="url(#o)">
+      <path d="M644 108 L785 108"/>
+      <path d="M644 140 C 716 140 716 194 785 194"/>
+      <path d="M644 168 C 706 168 706 280 785 280"/>
+      <path d="M644 196 C 696 196 696 376 785 376"/>
+    </g>
+    <g font-size="12" fill="#c08a5c" stroke="#211d1a" stroke-width="5" paint-order="stroke">
+      <text x="722" y="100">ELF 9021</text><text x="726" y="176">FTP 2121</text><text x="718" y="262">klog 3232</text><text x="710" y="360">HTTP 10101</text>
+    </g>
+    <!-- PS5 -->
+    <rect x="788" y="24" width="388" height="512" rx="14" fill="#211d1a" stroke="#4a3322"/>
+    <text x="808" y="52" font-size="13" font-weight="700" fill="#c08a5c" letter-spacing="1.5">PS5 (JAILBROKEN)</text>
+    <g>
+      <rect x="808" y="80" width="348" height="56" rx="10" fill="#33281f" stroke="#4a3322"/>
+      <text x="824" y="104" font-weight="700" fill="#f4f4f0">ELF loader</text><text x="824" y="124" font-size="12.5" fill="#d8c3ae">runs payloads: ftpsrv, klogsrv, the menu</text>
+      <rect x="808" y="166" width="348" height="56" rx="10" fill="#33281f" stroke="#4a3322"/>
+      <text x="824" y="190" font-weight="700" fill="#f4f4f0">ftpsrv</text><text x="824" y="210" font-size="12.5" fill="#d8c3ae">fetch archives, upload builds, read status</text>
+      <rect x="808" y="252" width="348" height="56" rx="10" fill="#33281f" stroke="#4a3322"/>
+      <text x="824" y="276" font-weight="700" fill="#f4f4f0">klogsrv</text><text x="824" y="296" font-size="12.5" fill="#d8c3ae">the console's log, when something goes wrong</text>
+      <rect x="808" y="338" width="348" height="76" rx="10" fill="#33281f" stroke="#f97316"/>
+      <text x="824" y="362" font-weight="700" fill="#f4f4f0">ShadowMount+ (1.7beta12+)</text>
+      <text x="824" y="382" font-size="12.5" fill="#d8c3ae">loads our AMPR emulator (fakelib) and serves</text><text x="824" y="400" font-size="12.5" fill="#d8c3ae">/data/homebrew/backports/PPSA38500/... as /app0</text>
+      <rect x="808" y="444" width="348" height="72" rx="10" fill="#3a2a1c" stroke="#4a3322"/>
+      <text x="824" y="468" font-weight="700" fill="#f4f4f0">GTA VI  01.002.001</text>
+      <text x="824" y="488" font-size="12.5" fill="#d8c3ae">reads the patched archive in place of its own;</text><text x="824" y="506" font-size="12.5" fill="#d8c3ae">the menu payload (L3 + R3) spawns the donor</text>
+    </g>
+    <line x1="982" y1="414" x2="982" y2="441" stroke="#f97316" stroke-width="2" marker-end="url(#o)"/>
+  </g>
+</svg>

@@ -1,0 +1,94 @@
+# Troubleshooting
+
+Find the symptom, then the fix. When a step fails, the web interface shows its most likely cause under
+**Running step**; the full log is at the bottom of the page (**Save** it to attach to a bug report).
+
+## Setting up
+
+**start.cmd closes at once, or says Python is missing.** Install Python 3.12 from python.org and tick
+*Add python.exe to PATH*. The `python` that opens the Microsoft Store does not count.
+
+**"pip could not install the requirements".** The first start needs the internet to fetch numpy into
+`.venv`. Behind a proxy, set `HTTPS_PROXY` before starting.
+
+**Blender is installed but not found.** Put its path in the Setup page's Blender field (the file
+`blender.exe`), or `BLENDER="C:/Program Files/Blender Foundation/Blender 4.2/blender.exe"` in `vimod.env`.
+
+**"Docker Desktop, running" fails.** Start Docker Desktop and wait for *Engine running*. On Windows it
+needs WSL 2; Docker's installer sets that up.
+
+**openrage-cli, the AMPR emulator or the menu is missing.** They are built once: see [Build](BUILD.md).
+
+## Connecting the console
+
+**ftpsrv does not answer.** Send `ftpsrv.elf` to the ELF loader (port 9021) again; it stops when the PS5
+sleeps. Check the IP address in Setup (the PS5's network settings show it).
+
+**ShadowMount+ shows "not running".** Send ShadowMount+ to the ELF loader before starting the game. An
+old ShadowMount+ without its web API shows as running only if its page answers on port 10101.
+
+**Fetch: "sha256 ... is not the expected".** The game on the console is not version 01.002.001.
+
+**Fetch stops half way.** Press Fetch again: it resumes. Stay at the main menu while it runs.
+
+**"the console has no .../ampr_emu.index".** Set up console was not done, or was done for another game
+folder. Press **Set up console**, then restart the game.
+
+## Mapping a model
+
+**The 3D view stays empty after Scan model.** Look at the log: Blender may not read the file (a
+`.blend` from a newer Blender, a `.gltf` whose `.bin` is missing). Export a `.glb`.
+
+**The car is tiny, huge or lying on its side.** Change `scale` until the size note says about 4 to 5 m;
+change `turn_z_deg` until it faces the FRONT arrow. A model whose up axis is not Z after import needs
+fixing in Blender first.
+
+**A door does not turn blue.** The door is not a separate piece, or the door box misses it. Click the
+door in the 3D view: its box is shown. Widen `door.y` or `door.z` to include it, and check
+`door.abs_x` against the box's x values. If the door is welded to the body, separate it in Blender
+(Edit Mode, select the door, P, Selection).
+
+**The seats or the dashboard go to a door.** Raise `door.inner_x_or_long`'s first number (pieces must
+start further out), or add their object names to `door.not_objects`.
+
+**"No piece of the model is paint".** Give the body's material the role `paint`.
+
+## Building
+
+**"validation found N error(s)".** The lines above it say what and how to fix it. The same list is in
+Build and check → Validate.
+
+**"has no rules for detailed models".** Pick the Coquette or the '72 Tulip as the donor.
+
+**"changed size: the game's index would need a new entry".** The car did not fit the donor's archive
+at its size. Use a model with fewer triangles, or drop small details (`drop_objects`, role `drop`).
+
+**Offline checks FAIL.**
+
+- *open parts* (a part on two bones, or an edge over 0.8 m): a door or bonnet piece reaches into the body.
+  Tighten that part's box.
+- *triangle check*: the archive does not hold the triangles that were cut; build again without
+  *Reuse the parts*.
+- *lattice* warnings (vertices past 2 cm of the damage grid) do not block an install; the part may dent
+  oddly.
+
+**Interior colours are wrong.** The Coquette profile colours the cabin with material boxes made for the
+BMW i8 (`tools/import/models/bmw_i8_vecarz_interior.json`); other models get those shades for now.
+
+## In the game
+
+**The stock car shows, not mine.** In order: the Console panel shows *Patched Coquette* with your car;
+ShadowMount+ was running **before** the game started (after a console restart it is not); the game was
+restarted after Install; you spawned the donor, not another car.
+
+**The game crashes while loading.** Usually the emulator's index lists a file that is not on the console.
+Press **Back to the stock car** (it removes the entry first), restart, and install again. Experimental
+archives renamed to `.rpf.off` must not be in the index either.
+
+**The menu does not open.** It cannot run next to VI-Patch: start the game without it. Send the menu
+once the game has loaded, then press L3 + R3.
+
+**The car drives like the donor.** It does: handling, wheels and collision stay the donor's.
+
+**The car turns into the donor far away.** Past 30 m the game draws the donor's low model; that is
+known and not changed yet.
