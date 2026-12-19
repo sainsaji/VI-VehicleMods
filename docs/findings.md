@@ -1947,3 +1947,18 @@ capstone); the console was not touched.
   250,350 of 350,211 shown, scan file 13.7 MB, scan 10 s; the view is nearly solid. Only the preview
   changes: classification and the build always use every triangle. Other cars need Scan model again.
   A cleaner fix (a slimmed preview mesh instead of skipped triangles) is still open.
+
+## Next: two pathways, Guess roles and car recipes (plan, 2026-12-19)
+
+- **Developer pathway** (today's flow), plus a **Guess roles** button in Map parts. It sets material roles
+  from each material's colour, alpha, emission and place, as done by hand for m3-competition: the biggest
+  glossy material wrapping the car is paint; alpha BLEND is glass; emissive materials at the ends are lamps,
+  in the cabin interior; materials in the cabin box are interior, under the bonnet engine; bits left at the
+  arches are dropped; the rest black. Rules as `|<material>`, longest first.
+- **Beginner pathway: car recipes.** A recipe is the model's download link, the SHA-256 of the exact file,
+  the prepare settings, the finished map, the donor and "tested in game" notes. Never a built archive (it
+  holds Rockstar data) and never the model file (licences). The user downloads the model, the tool checks
+  the hash, then prepares, builds and installs in one go; on a mismatch it opens the developer pathway with
+  the recipe's map. "Share as recipe" exports a working car. First library: m3-competition, m3test (first
+  M3), Lykan, sample coupe.
+- Still open from Part 2: run streamprobe with the game in play, then the vimod590 rename test.
