@@ -2111,3 +2111,8 @@ capstone); the console was not touched.
   Lykan's inner panels. On the saved groups: Mustang paint, paintdoor, glass, lamps, lens_f, lens_r turned;
   Lykan, m3-competition, i8 unchanged.
 - Rebuilding ford_mustang_gt3 (full, through the user's UI).
+- First rebuild: paint and glass were not turned. The in-loop test used the car's extent from the pieces in
+  the model frame, but the groups are already in the donor frame by then. Now a pass after all groups are
+  written, with the extent of the saved groups. Second rebuild (17:5x): paint, paintdoor, glass, lamps,
+  lens_f, lens_r turned on hi and mid; paint 89% -> 10% inward (the 10% are pieces meant to face in);
+  checks PASS, triangle check PASS. Installed through the user's UI. Waiting for the user's look in game.
