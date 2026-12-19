@@ -2294,3 +2294,16 @@ capstone); the console was not touched.
 - Sent: the menu (it was waiting for the game: klog shows its full search; `ps5.py send --wait` did not
   return with the menu, stopped after 90 s), then `sigoff.elf` (sent after the menu, which ends other
   `payload.elf` processes).
+- **In game 15:21 (sigoff + `newcar2/lodtest`, shot `game/screenshots/vimod590/20261219_205150_*.png`):** the game
+  started with no crash, and `vimod590` spawns, but it is **still the blocky low LOD** (hexagon wheels), even
+  with the registry lods pointing at `coquette_hi` / `coquette_mid`. So the car never asks for a hi/mid model
+  through the registry; the hi/mid choice comes from somewhere else (neither renamed `vimod590_hi/_mid` rows
+  (final2) nor registry lods (lodtest) change it).
+- **streamprobe, step 1 done (15:2x, game in play, pid 384 `eboot.bin`, base 0x400000):** all 13 function
+  heads match. RawStreamer 0x10017A9800, vtable ok, 4,233 loose entries (map capacity 8,192; [1..11] are
+  `platform:/...rpf` archives, type 255). Collection registry 0x10014159E0, tables 0x10014A0010 /
+  0x1001794000; collection 0 is the RawStreamer (+8, vtable 0xA3B9010), 1-5 wrappers (vt[0x78] 0x55CAB0)
+  with inner archives at +0x58. Modules: type 3 (fragments, .pft) 0xEB99630, base 247,753, version 98,
+  find 0x8BB9150, add 0x8BB91C0; type 2 (drawables) base 66,753 v177; type 4 base 14,053; type 5
+  (textures) base 238,753 v3; type 11 base 337,231. Handle table 0x100341E150. The static addresses are
+  right for this build.
