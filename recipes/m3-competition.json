@@ -1,0 +1,459 @@
+{
+ "recipe": 1,
+ "title": "BMW M3 Competition widebody (GTA-style rig)",
+ "model": {
+  "page": "https://sketchfab.com/3d-models/bmw-m3-competition-feb4ac88e53c44b59f17289ada1e8e63",
+  "title": "BMW M3 Competition",
+  "author": "VTX (https://sketchfab.com/VTX_car)",
+  "license": "CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/)",
+  "file": "bmw_m3_competition.glb",
+  "bytes": 45084604,
+  "sha256": "9e595cf504201bd1c1a4d880b3177cd43f213d8bf87931327d327b6c2c30f5f5"
+ },
+ "prepare": {
+  "front": "auto",
+  "length": 4.794
+ },
+ "expect": {
+  "pieces": 9944,
+  "triangles": 350211
+ },
+ "donor": "coquette_hatch",
+ "build": {
+  "breakable_glass": false,
+  "keep_seats": false
+ },
+ "tested": {
+  "in_game": true,
+  "when": "2026-12-19 15:56, recorded driving: whole body with wing and vented bonnet, tinted glass, a door open",
+  "notes": "Coquette donor. Carbon bonnet, roof scoop and wing kept; the underglow strip (Object_29/32) left out. Not yet seen: the bonnet opening, another paint colour."
+ },
+ "made": {
+  "date": "2026-12-19",
+  "from_car": "m3-competition",
+  "tool": "eec4d45"
+ },
+ "map": {
+  "about": "BMW M3 widebody (bmw_m3_competition.glb, a GTA-style rig), prepared; carbon bonnet, roof scoop and wing kept, underglow left out",
+  "import": {
+   "scale": 1,
+   "turn_z_deg": 0,
+   "drop_objects": [
+    "Object_29",
+    "Object_32"
+   ]
+  },
+  "wheels": {
+   "empties": [
+    "wheel_lf",
+    "wheel_rf",
+    "wheel_lr",
+    "wheel_rr"
+   ],
+   "drop_children": true
+  },
+  "materials": [
+   [
+    "Object_14|",
+    "black"
+   ],
+   [
+    "Object_17|",
+    "black"
+   ],
+   [
+    "Object_20|",
+    "black"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_29",
+    "engine"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_41",
+    "drop"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_26",
+    "interior"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_22",
+    "interior"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_18",
+    "interior"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_24",
+    "interior"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_19",
+    "interior"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_20",
+    "interior"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_23",
+    "interior"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_27",
+    "interior"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_15",
+    "interior"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_37",
+    "interior"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_17",
+    "interior"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_21",
+    "interior"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_36",
+    "interior"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_28",
+    "interior"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_31",
+    "interior"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_16",
+    "interior"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_38",
+    "interior"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_39",
+    "interior"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_25",
+    "interior"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_14",
+    "interior"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_40",
+    "interior"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_10",
+    "black"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_11",
+    "black"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_12",
+    "black"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_13",
+    "black"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_8",
+    "lamp"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_6",
+    "interior"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_3",
+    "interior"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_2",
+    "black"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_4",
+    "black"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_5",
+    "black"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_7",
+    "black"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_9",
+    "black"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001_1",
+    "black"
+   ],
+   [
+    "|3erg20_stitch_WHEEL.001",
+    "black"
+   ],
+   [
+    "|3erg20_screen2.001_12",
+    "lamp"
+   ],
+   [
+    "|3erg20_screen2.001_11",
+    "lamp"
+   ],
+   [
+    "|3erg20_screen2.001_10",
+    "interior"
+   ],
+   [
+    "|3erg20_screen2.001_1",
+    "lamp"
+   ],
+   [
+    "|3erg20_screen2.001_4",
+    "interior"
+   ],
+   [
+    "|3erg20_screen2.001_2",
+    "interior"
+   ],
+   [
+    "|3erg20_screen2.001_3",
+    "interior"
+   ],
+   [
+    "|3erg20_screen2.001_5",
+    "interior"
+   ],
+   [
+    "|3erg20_screen2.001_6",
+    "interior"
+   ],
+   [
+    "|3erg20_screen2.001_7",
+    "interior"
+   ],
+   [
+    "|3erg20_screen2.001_8",
+    "interior"
+   ],
+   [
+    "|3erg20_screen2.001_9",
+    "interior"
+   ],
+   [
+    "|3erg20_screen2.001",
+    "lamp"
+   ],
+   [
+    "|Material.032",
+    "paint"
+   ],
+   [
+    "|Material.001",
+    "paint"
+   ],
+   [
+    "|Material.011",
+    "glass"
+   ],
+   [
+    "|Material.060",
+    "glass"
+   ],
+   [
+    "|Material.058",
+    "glass"
+   ],
+   [
+    "|Material.051",
+    "chrome"
+   ],
+   [
+    "|Material.028",
+    "drop"
+   ],
+   [
+    "|Material.045",
+    "drop"
+   ],
+   [
+    "|Material.039",
+    "drop"
+   ],
+   [
+    "|Material.064",
+    "drop"
+   ],
+   [
+    "|Material.063",
+    "interior"
+   ],
+   [
+    "|Material.052",
+    "interior"
+   ],
+   [
+    "|Material.055",
+    "interior"
+   ],
+   [
+    "|Material.068",
+    "interior"
+   ],
+   [
+    "|Material.056",
+    "interior"
+   ],
+   [
+    "|Material.057",
+    "interior"
+   ],
+   [
+    "|Material.061",
+    "black"
+   ],
+   [
+    "|Material.002",
+    "black"
+   ],
+   [
+    "|Material.067",
+    "black"
+   ],
+   [
+    "|Material.048",
+    "black"
+   ],
+   [
+    "|Material.049",
+    "black"
+   ],
+   [
+    "paint",
+    "paint"
+   ],
+   [
+    "glass",
+    "glass"
+   ],
+   [
+    "window",
+    "glass"
+   ],
+   [
+    "light",
+    "lamp"
+   ],
+   [
+    "interior",
+    "interior"
+   ],
+   [
+    "seat",
+    "interior"
+   ],
+   [
+    "",
+    "black"
+   ]
+  ],
+  "parts": {
+   "door": {
+    "abs_x": [
+     0.55,
+     1
+    ],
+    "inner_x_or_long": [
+     0.65,
+     0.8
+    ],
+    "y": [
+     -0.9,
+     1
+    ],
+    "z": [
+     0.1,
+     1.15
+    ],
+    "not_objects": []
+   },
+   "mirror": {
+    "abs_x_min": 0.95,
+    "centre_y": [
+     0.3,
+     0.9
+    ],
+    "centre_z": [
+     0.75,
+     1.05
+    ]
+   },
+   "bonnet": {
+    "roles": [
+     "paint"
+    ],
+    "y_min": 0.9,
+    "z_min": 0.6,
+    "min_width": 0.6,
+    "abs_centre_x_max": 0.2,
+    "objects": [
+     "Object_14",
+     "Object_17",
+     "Object_20"
+    ]
+   },
+   "boot": {
+    "abs_x_max": 0.85,
+    "y": [
+     -2.4,
+     -1.2
+    ],
+    "z_min": 0.7,
+    "surface": 0.08
+   },
+   "seats": {
+    "abs_x": [
+     0.05,
+     0.62
+    ],
+    "y": [
+     -0.6,
+     0.4
+    ],
+    "z": [
+     0.1,
+     1.05
+    ]
+   },
+   "underside_z_max": 0.3,
+   "lamp_y": [
+    1.3,
+    -1.3
+   ],
+   "lens_front_y_min": 1.5,
+   "lens_rear_y_max": -1.5,
+   "floor_z_max": 0.4
+  }
+ }
+}

@@ -2002,3 +2002,37 @@ capstone); the console was not touched.
   triangles, the reason and a role menu to change; **Use these** puts the rules in, switches the 3D view to
   Materials colours and leaves the map unsaved. Tested on port 8777 with headless Edge (CDP): 8-9 s for the
   first M3 (its scan is 33 MB). m3test's map not saved.
+
+## Car recipes: the beginner pathway (2026-12-19, evening)
+
+- **Format and place:** `recipes/<id>.json`, documented in `docs/recipes.md`: the model's page, title,
+  author and licence (from the glTF's `asset.extras`, which Sketchfab writes), file name, size and
+  **SHA-256**, the Prepare settings, `expect` (the prepared model's scan: pieces, triangles), donor, build
+  options, `tested` (in game, when, notes), `made` (date, car, commit) and the whole map. Never a built
+  archive, never the model; `bundled` only for a model tracked by git (the sample coupe).
+- `tools/import/recipes.py` (list, check, cook, share). **cook**: hash check, car folder, map written as
+  `models/<car>.json`, `project.json` (with `recipe`), `credits.json`, Prepare model with the recipe's
+  settings, piece count against `expect`, Build, optionally Install, in one job. A hash mismatch stops it,
+  unless `--start-only` (the developer fallback: stop after Prepare, the recipe's map as the start). A piece
+  mismatch with a matching hash stops before the build with exit code 3 (the UI then opens Map parts).
+- Prepare model now writes its settings to `project.json` (`prepare`); `project.save` and `/api/project`
+  keep `original`, `prepare` and `recipe`.
+- **The first cook was wrong:** m3-competition and the first M3 had been prepared with a typed length of
+  4.794 m (the real M3), which nothing recorded. Without it the widebody stays 4.40 m: 10,093 pieces instead
+  of 9,944, other object boxes. The piece check caught it. Both recipes now say `length: 4.794`.
+- **Second cook of m3-competition from `~/Downloads/bmw_m3_competition.glb`: 9,944 pieces as recorded,
+  checks PASS, triangle check PASS, and `vehicles_cars_sport.rpf` byte-identical to the build tested in game
+  at 15:56** (370,294,544 bytes, `cmp` no difference). About 14 minutes. Test car removed afterwards.
+- First library: **m3-competition** (tested in game), **lykan** (tested 2026-12-17, no prepare step),
+  **m3-g80** (the first M3: map from Guess roles on the starter boxes, `models/m3test.json`, validates with
+  only "no bonnet piece"; not built), **sample** (bundled, not seen in game).
+- Web UI: **Car recipes** page (nav, and an "Easiest: a car recipe" card on Import): recipe cards (tested
+  chip, author, licence, notes, Download page link), then four steps: download, drop or path (a file in
+  Downloads with the right size and hash is found by itself), hash check, Make the car (name, donor, "Install
+  when built" ticked). On a mismatch: **Open in Map parts with this recipe's map**. Play page: **Works in game?
+  Share it as a recipe** (seen-in-game text and notes). Tested on port 8777 with headless Edge: list, match,
+  mismatch, the fallback (Lykan recipe with the M3 file: landed in Map parts with the map `lykan-2`, removed
+  after), share through the API to a throwaway id.
+- Encoding: edit scripts that open files without `encoding="utf-8"` use cp1252 here. One such edit put a
+  bare 0x85 byte ("…") into ui.html in the Guess roles commit, and a failed write truncated ui.html (restored
+  from git). Fixed; open files as UTF-8 in edit scripts.

@@ -63,8 +63,10 @@ def save(p):
         raise ValueError("a car name is letters, digits, - _ and . (up to 40)")
     d.mkdir(parents=True, exist_ok=True)
     keep = {k: p.get(k, "") for k in ("name", "kind", "source", "map", "donor")}
-    if p.get("original"):  # the download a prepared model was made from (Prepare model)
-        keep["original"] = p["original"]
+    # the download a prepared model was made from, the Prepare model settings, the recipe it came from
+    for k in ("original", "prepare", "recipe"):
+        if p.get(k):
+            keep[k] = p[k]
     keep["updated"] = time.strftime("%Y-%m-%d %H:%M")
     (d / "project.json").write_text(json.dumps(keep, indent=2) + "\n", encoding="utf-8")
     return keep

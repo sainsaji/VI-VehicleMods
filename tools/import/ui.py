@@ -31,6 +31,7 @@ import guess_roles  # noqa: E402
 import model_map  # noqa: E402
 import model_report  # noqa: E402
 import project  # noqa: E402
+import recipes  # noqa: E402
 sys.path.insert(0, str(HERE.parent))
 import doctor  # noqa: E402
 
@@ -45,6 +46,7 @@ VIDEOS = Path.home() / "Videos" / "GTA6 mods"
 PS5 = ROOT / "tools" / "console" / "ps5.py"
 SCAN = ROOT / "tools" / "blender" / "map_scan.py"
 PREPARE = HERE / "prepare_model.py"
+RECIPES_PY = HERE / "recipes.py"
 SAMPLE = ROOT / "examples" / "sample-coupe" / "sample_coupe.glb"
 SMP_PORT = 10101  # ShadowMount+'s web API
 # payloads the UI can send: id -> (file, title, seconds of output to wait for)
@@ -609,6 +611,11 @@ class Handler(BaseHTTPRequestHandler):
                 out.append({**p, "built": b, "installed": bool(inst)})
             self._json({"projects": out, "donors": donors(), "default_donor": ic.DEFAULT_DONOR,
                         "model_donors": [d["id"] for d in donors() if ic.load_profile(d["id"]).get("model_budgets")]})
+        elif u.path == "/api/recipes":
+            out = []
+            for r in recipes.list_all():
+                out.append({**recipes.summary(r), "found": recipes.find_download(r), "free_name": recipes.free_name(r["id"])})
+            self._json({"ok": True, "recipes": out})
         elif u.path == "/api/maps":
             self._json({"maps": model_map.list_maps(), "roles": model_map.ROLES, "fields": model_map.FIELDS})
         elif u.path == "/api/map":
@@ -730,9 +737,10 @@ class Handler(BaseHTTPRequestHandler):
             if kind == "model" and mp and not model_map.map_path(mp):
                 return self._json({"ok": False, "error": "a map name is letters, digits, - and _"}, 400)
             old = project.load(name) or {}
-            keep_orig = old.get("original") if old.get("source") and Path(old["source"]).resolve() == Path(src).resolve() else ""
+            same = old.get("source") and Path(old["source"]).resolve() == Path(src).resolve()
             p = project.save({"name": name, "kind": kind, "source": str(Path(src).resolve()), "map": mp if kind == "model" else "",
-                              "donor": valid_donor(data.get("donor")), "original": keep_orig})
+                              "donor": valid_donor(data.get("donor")),
+                              **({k: old.get(k) for k in ("original", "prepare", "recipe")} if same else {})})
             return self._json({"ok": True, "project": p})
         if u.path == "/api/sample":
             if not SAMPLE.exists():
@@ -750,6 +758,23 @@ class Handler(BaseHTTPRequestHandler):
             mp.write_text(json.dumps(d, indent=2) + "\n", encoding="utf-8")
             print(f"saved {mp}", flush=True)
             return self._json({"ok": True, "issues": model_map.check_map(d)})
+        if u.path == "/api/recipe/check":
+            r = recipes.load(data.get("id", ""))
+            src = Path(str(data.get("path", "")).strip().strip('"'))
+            if not r:
+                return self._json({"ok": False, "error": "no such recipe"}, 404)
+            if not src.is_file():
+                return self._json({"ok": False, "error": f"there is no file {src}"}, 400)
+            return self._json({"ok": True, **recipes.check(r, src)})
+        if u.path == "/api/recipe/share":
+            if JOB.running:
+                return self._json({"ok": False, "error": "wait for the running step to finish"}, 409)
+            try:
+                out = recipes.share(data.get("name", ""), str(data.get("tested", "")).strip()[:300],
+                                    str(data.get("notes", "")).strip()[:2000], data.get("id") or None)
+            except SystemExit as e:
+                return self._json({"ok": False, "error": str(e).removeprefix("error: ")}, 400)
+            return self._json({"ok": True, "path": out.relative_to(ROOT).as_posix()})
         if u.path == "/api/guess":
             # Guess roles: material rules from each material's look and place, for the map being edited
             p = project.load(data.get("name", ""))
@@ -847,6 +872,25 @@ class Handler(BaseHTTPRequestHandler):
                         return self._json({"ok": False, "error": "a car is 2 to 8 m long"}, 400)
                     args += ["--length", str(length)]
                 if not JOB.start(f"Prepare {Path(p['source']).name}", args, "", script=PREPARE):
+                    return self._json({"ok": False, "error": "another step is still running"}, 409)
+                return self._json({"ok": True})
+            elif action == "recipe":
+                # the beginner pathway: hash check, car, map, Prepare, Build (and Install) in one job
+                r = recipes.load(data.get("id", ""))
+                src = Path(str(data.get("path", "")).strip().strip('"'))
+                if not r:
+                    return self._json({"ok": False, "error": "no such recipe"}, 404)
+                if not src.is_file():
+                    return self._json({"ok": False, "error": f"there is no file {src}"}, 400)
+                if r.get("prepare") and not blender_path():
+                    return self._json({"ok": False, "error": "Blender was not found: see Setup"}, 400)
+                car = str(data.get("name", "")).strip()
+                if car and not re.fullmatch(r"[A-Za-z0-9][\w-]{0,40}", car):
+                    return self._json({"ok": False, "error": "a car name is letters, digits, - and _ (up to 40)"}, 400)
+                args = ["cook", r["id"], str(src)] + (["--name", car] if car else [])
+                args += ["--install"] if data.get("install") else []
+                args += ["--start-only"] if data.get("start_only") else []
+                if not JOB.start(f"Recipe {r.get('title', r['id'])}", args, "", script=RECIPES_PY):
                     return self._json({"ok": False, "error": "another step is still running"}, 409)
                 return self._json({"ok": True})
             elif action == "build_project":

@@ -74,6 +74,15 @@ def _material_of(name, mats):
     return mats.get(base)
 
 
+def with_hubs(scan, d):
+    """The map, with Prepare model's hub empties as its wheels when it has none yet (as the editor does)."""
+    hubs = ["wheel_lf", "wheel_rf", "wheel_lr", "wheel_rr"]
+    names = {o["name"] for o in scan["objects"] if o["type"] == "EMPTY"}
+    if not [w for w in model_map.get(d, "wheels.empties", []) if w] and all(h in names for h in hubs):
+        d = {**d, "wheels": {**d.get("wheels", {}), "empties": hubs, "drop_children": True}}
+    return d
+
+
 def car_frame(scan, d):
     """The car's size and wheel hubs, in the map's model frame, from the pieces the build keeps."""
     fr = model_map.frame(d)
@@ -147,11 +156,7 @@ def _regions(lo, hi, C, covered=0.0):
 def guess(scan, source, d):
     """[{mat, role, why, tris, pieces, look}] for every material the build keeps, biggest first."""
     mats = _gltf_materials(source)
-    hubs = ["wheel_lf", "wheel_rf", "wheel_lr", "wheel_rr"]  # Prepare model's empties, as the editor picks them
-    names = {o["name"] for o in scan["objects"] if o["type"] == "EMPTY"}
-    if not [w for w in model_map.get(d, "wheels.empties", []) if w] and all(h in names for h in hubs):
-        d = {**d, "wheels": {**d.get("wheels", {}), "empties": hubs, "drop_children": True}}
-    C = car_frame(scan, d)
+    C = car_frame(scan, with_hubs(scan, d))
     looks = {}
     for _, _, pc in C["boxes"]:
         if pc["mat"] not in looks:
@@ -283,6 +288,7 @@ def main():
         st = sum(g["tris"] for g in rows if now.get(g["mat"]) == g["role"])
         print(f"same as the map: {same} of {len(rows)} materials, {st / t:.1%} of the triangles")
     if "--write" in a:
+        d = with_hubs(scan, d)
         d["materials"] = merged(d, rules(rows))
         mp.write_text(json.dumps(d, indent=1) + "\n", encoding="utf-8")
         print(f"wrote {len(rows)} rules to {mp}")

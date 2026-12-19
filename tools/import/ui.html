@@ -69,6 +69,8 @@
   button.danger { color: var(--bad); }
   button:disabled { opacity: .45; cursor: default; }
   button.small { padding: 2px 8px; font-size: 12.5px; }
+  a.btn { display: inline-block; border: 1px solid var(--line); background: var(--panel); color: var(--ink); padding: 6px 12px; border-radius: 8px; text-decoration: none; }
+  a.btn.small { padding: 2px 8px; font-size: 12.5px; } a.btn:hover { border-color: var(--muted); }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
   label.f { display: block; font-size: 12.5px; color: var(--muted); margin: 10px 0 4px; }
   input[type=text], input[type=number], input[type=search], select, textarea {
@@ -223,6 +225,7 @@
     <button class="step" data-page="install"><span class="num" id="n-install">5</span><span class="t">Install</span><span class="s" id="s-install">…</span></button>
     <button class="step" data-page="play"><span class="num" id="n-play">6</span><span class="t">Play</span><span class="s" id="s-play">…</span></button>
     <div class="sep"></div>
+    <button class="minor" data-page="recipes">Car recipes: no mapping</button>
     <button class="minor" data-page="library">Car library</button>
     <button class="minor" data-page="extras">Extras: handling, recordings, payloads</button>
   </nav>
@@ -275,6 +278,11 @@
     <div class="page" id="p-import">
       <div class="pagehead"><span class="num big" id="h-import">2</span><div><h2>Import</h2><p>Pick a car model and the stock car it replaces.</p></div></div>
       <div class="next" id="x-import"></div>
+      <section class="card">
+        <h3>Easiest: a car recipe</h3>
+        <div class="row" style="margin-top:0"><button class="primary" data-go="recipes">Car recipes</button>
+          <span class="note" style="margin:0">Someone already mapped these models: download the model, drop it in, and the tool makes, builds and installs the car in one go.</span></div>
+      </section>
       <section class="card">
         <h3>A new car</h3>
         <div class="choice">
@@ -403,6 +411,37 @@
         <div class="list playlist" id="playlist"></div>
         <div class="row"><button class="primary" id="b-menu">Send the menu</button><span class="note" style="margin:0">Waits about 15 s for the menu's answer.</span></div>
       </section>
+      <section class="card" id="sharebox">
+        <h3>Works in game? Share it as a recipe</h3>
+        <p class="note" style="margin-top:0">Writes <code>recipes/&lt;car&gt;.json</code>: the model's page and the SHA-256 of your download, the Prepare settings, the donor and this car's map. Never the model or a built archive. Others then make the same car without mapping.</p>
+        <div class="grid2"><div><label class="f" for="sh-tested">Seen in game (when, and what worked)</label><input type="text" id="sh-tested" placeholder="2026-12-19 15:56, drives, doors open"></div>
+          <div><label class="f" for="sh-notes">Notes for others</label><input type="text" id="sh-notes" placeholder="Bonnet does not open; paint looks best dark"></div></div>
+        <div class="row"><button id="b-share">Share as recipe</button><span class="note" style="margin:0" id="sh-state"></span></div>
+      </section>
+    </div>
+
+    <!-- RECIPES -->
+    <div class="page" id="p-recipes">
+      <div class="pagehead"><div><h2>Car recipes</h2><p>Cars someone already made work: download the model from its page, drop it here, and the tool prepares, builds and installs it. No map editing.</p></div></div>
+      <section class="card"><div class="cars" id="recipelist"><div class="note">Loading…</div></div></section>
+      <section class="card" id="recipebox" hidden>
+        <h3 id="rc-title"></h3>
+        <div class="list">
+          <div class="item"><span class="m info">1</span><span><b>Download the model</b><div class="d" id="rc-dl"></div></span><span></span></div>
+          <div class="item"><span class="m info">2</span><span><b>Drop the file here</b>
+            <div class="drop" id="rc-drop" style="margin-top:6px"><strong>Drop the downloaded file here</strong>, or click to choose it
+              <input type="file" id="rc-file" hidden><div class="bar" id="rc-bar"><div></div></div></div>
+            <label class="f" for="rc-path">…or the path to it on this computer</label><input type="text" id="rc-path" placeholder="C:\Users\you\Downloads\car.glb"></span><span></span></div>
+          <div class="item"><span class="m info">3</span><span><b>Check the file</b><div class="d" id="rc-check">Waiting for the file.</div></span><span></span></div>
+          <div class="item"><span class="m info">4</span><span><b>Make the car</b>
+            <div class="grid2" style="margin-top:6px"><div><label class="f" for="rc-name">Car name</label><input type="text" id="rc-name"></div>
+              <div><label class="f">Replaces</label><div id="rc-donor" style="padding:8px 0"></div></div></div>
+            <label class="f" style="color:var(--ink)"><input type="checkbox" id="rc-install" checked> Install on the console when it is built <span class="note">(replaces the car on that donor now; uploading while the game runs is fine)</span></label>
+            <div class="row"><button class="primary" id="b-cook" disabled>Make the car</button>
+              <button id="b-cookdev" hidden title="Make the car from this file with the recipe's map as a start, then fit the parts yourself in Map parts">Open in Map parts with this recipe's map</button>
+              <span class="note" style="margin:0" id="rc-time"></span></div></span><span></span></div>
+        </div>
+      </section>
     </div>
 
     <!-- LIBRARY -->
@@ -511,6 +550,7 @@ function go(page) {
   document.querySelectorAll("#nav [data-page]").forEach((b) => b.classList.toggle("on", b.dataset.page === page));
   if (page === "map") mapOpen();
   if (page === "library") loadCars();
+  if (page === "recipes") loadRecipes();
   if (page === "extras" && !$("hand").dataset.done) loadHandling();
   if (page === "build") loadChecks();
   window.scrollTo({ top: 0 });
@@ -638,6 +678,84 @@ $("file").onchange = (e) => e.target.files[0] && upload(e.target.files[0]);
 drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
 drop.ondragleave = () => drop.classList.remove("over");
 drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files[0]) upload(e.dataTransfer.files[0]); };
+
+// ---- car recipes: the beginner pathway (tools/import/recipes.py) ----
+const RC = { list: [], cur: null, path: "", ok: false };
+const noUrl = (t) => (t || "").replace(/\s*\(http[^)]*\)\s*$/, "");
+async function loadRecipes() {
+  let j; try { j = await api("/api/recipes"); } catch (e) { $("recipelist").innerHTML = item("error", esc(e.message)); return; }
+  RC.list = j.recipes;
+  $("recipelist").innerHTML = j.recipes.length ? j.recipes.map((r) => { const m = r.model || {}, t = r.tested || {};
+    return `<div class="car" style="padding:12px"><h3 style="margin:0 0 6px">${esc(r.title || r.id)}</h3>
+      <div><span class="chip ${t.in_game ? "ok" : "muted"}">${t.in_game ? "Tested in game" : "Not tested in game yet"}</span>${m.bundled ? ` <span class="chip muted">comes with the tool</span>` : ""}</div>
+      <div class="note">${m.author ? "By " + esc(noUrl(m.author)) + ". " : ""}${m.license ? "Licence " + esc(noUrl(m.license)) + ". " : ""}Replaces the ${esc(donorName(r.donor))}.</div>
+      ${t.when ? `<div class="note">Seen in game: ${esc(t.when)}</div>` : ""}<div class="note">${esc(t.notes || "")}</div>
+      <div class="row">${m.page ? `<a class="btn small" href="${esc(m.page)}" target="_blank" rel="noopener">Download page</a>` : ""}
+        <button class="small ${RC.cur && RC.cur.id === r.id ? "" : "primary"}" data-recipe="${esc(r.id)}">${RC.cur && RC.cur.id === r.id ? "Picked" : "Use this recipe"}</button>${r.found ? ` <span class="note" style="margin:0">✓ file found</span>` : ""}</div></div>`; }).join("")
+    : `<div class="note">No recipes in <code>recipes/</code> yet.</div>`;
+}
+function pickRecipe(id) {
+  const r = RC.list.find((x) => x.id === id); if (!r) return;
+  RC.cur = r; RC.ok = false; const m = r.model || {};
+  $("recipebox").hidden = false; $("rc-title").textContent = r.title || r.id;
+  $("rc-dl").innerHTML = m.bundled ? `This model comes with the tool: <code>${esc(m.bundled)}</code>. Nothing to download.`
+    : `Open <a href="${esc(m.page)}" target="_blank" rel="noopener">the model's page</a>, sign in, press <b>Download 3D model</b> and pick <b>glTF (.glb)</b>. The recipe was made from
+      <code>${esc(m.file)}</code> (${(m.bytes / 1048576).toFixed(1)} MB). Keep to the author's licence${m.license ? ` (${esc(noUrl(m.license))})` : ""}.`;
+  $("rc-name").value = r.free_name; $("rc-donor").textContent = donorName(r.donor);
+  $("rc-time").textContent = r.prepare ? "About 10–15 minutes: Prepare, then Build. The log is below." : "About 5–10 minutes. The log is below.";
+  $("rc-path").value = r.found || ""; RC.path = "";
+  $("b-cook").disabled = true; $("b-cookdev").hidden = true;
+  $("rc-check").textContent = "Waiting for the file.";
+  if (r.found) checkRecipeFile(r.found);
+  loadRecipes();
+  $("recipebox").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+async function checkRecipeFile(path) {
+  const r = RC.cur; if (!r || !path) return;
+  RC.path = path; $("rc-check").innerHTML = "Checking the file (SHA-256)…";
+  let j; try { j = await api("/api/recipe/check", { id: r.id, path }); } catch (e) { $("rc-check").innerHTML = esc(e.message); $("b-cook").disabled = true; return; }
+  if (RC.path !== path) return;
+  RC.ok = j.match;
+  $("rc-check").innerHTML = j.match ? `<span class="m ok">✓</span> <b>${esc(j.name)}</b> is the exact file the recipe was made from.`
+    : `<span class="m bad">✕</span> <b>${esc(j.name)}</b> is not the file the recipe was made from (SHA-256 ${esc(j.sha256.slice(0, 12))}…, the recipe's is ${esc(j.expected.slice(0, 12))}…).
+       The author may have changed the model, or another format was downloaded, so the recipe's map may not fit. Start from it in Map parts and check the parts yourself.`;
+  $("b-cook").disabled = !j.match; $("b-cookdev").hidden = j.match;
+}
+async function cookRecipe(startOnly) {
+  const r = RC.cur; if (!r || !RC.path) return;
+  RC.car = $("rc-name").value.trim(); RC.startOnly = startOnly; RC.install = !startOnly && $("rc-install").checked;
+  RC.started = true;
+  await run({ action: "recipe", id: r.id, path: RC.path, name: RC.car, install: RC.install, start_only: startOnly });
+  if (!S.running) RC.started = false;
+}
+function uploadTo(file, bar, done) {
+  if (S.running) return toast("Another step is still running");
+  const fill = bar.firstElementChild; bar.style.display = "block"; fill.style.width = "0";
+  const x = new XMLHttpRequest(); x.open("POST", "/api/upload"); x.setRequestHeader("X-Filename", file.name);
+  x.upload.onprogress = (e) => { if (e.lengthComputable) fill.style.width = (100 * e.loaded / e.total) + "%"; };
+  x.onload = () => { bar.style.display = "none"; let j = {}; try { j = JSON.parse(x.responseText); } catch (e) {}
+    if (x.status !== 200 || !j.ok) return toast(j.error || "upload failed"); done(j.path); };
+  x.onerror = () => { bar.style.display = "none"; toast("Upload failed: is the tool still running?"); };
+  x.send(file);
+}
+$("recipelist").addEventListener("click", (e) => { const b = e.target.closest("[data-recipe]"); if (b) pickRecipe(b.dataset.recipe); });
+$("b-cook").onclick = () => cookRecipe(false);
+$("b-cookdev").onclick = () => cookRecipe(true);
+$("rc-path").onchange = () => checkRecipeFile($("rc-path").value.trim().replace(/^"|"$/g, ""));
+{
+  const d = $("rc-drop"), got = (f) => uploadTo(f, $("rc-bar"), (p) => { $("rc-path").value = p; checkRecipeFile(p); });
+  d.onclick = (e) => { if (e.target.id !== "rc-file") $("rc-file").click(); };
+  $("rc-file").onchange = (e) => e.target.files[0] && got(e.target.files[0]);
+  d.ondragover = (e) => { e.preventDefault(); d.classList.add("over"); };
+  d.ondragleave = () => d.classList.remove("over");
+  d.ondrop = (e) => { e.preventDefault(); d.classList.remove("over"); if (e.dataTransfer.files[0]) got(e.dataTransfer.files[0]); };
+}
+$("b-share").onclick = async () => {
+  const p = project(); if (!p) return toast("Pick a car first");
+  try { const j = await api("/api/recipe/share", { name: p.name, tested: $("sh-tested").value, notes: $("sh-notes").value });
+    $("sh-state").textContent = "Wrote " + j.path; toast("Recipe written: " + j.path); }
+  catch (e) { $("sh-state").textContent = e.message; toast(e.message); }
+};
 
 // ---- flow: status of each step ----
 const NEXT_BTN = { setup: null, import: null, map: null, build: "b-build", install: "b-install", play: "b-menu" };
@@ -770,6 +888,14 @@ async function poll() {
       if (j.code) $("logbox").open = true;
       if (/^(Scan|Prepare) /.test(j.title) && j.code === 0) { MAP.scan = null; MAP.loadedFor = null; if (S.page === "map") loadProjects().then(mapOpen); }
       if (/^Prepare /.test(j.title)) loadModelCheck();
+      if (/^Recipe /.test(j.title) && RC.started) {  // the car the recipe made: open its next step
+        RC.started = false;
+        const m = logText().match(/car {3}game\/custom\/([\w.-]+)/), n = m ? m[1] : RC.car;
+        loadProjects().then(() => {
+          if (n && j.code === 0) { pick(n); go(RC.startOnly ? "map" : RC.install ? "play" : "install"); }
+          else if (n && j.code === 3) { pick(n); go("map"); toast("Stopped before the build: check the parts in Map parts, then Build"); }
+          loadRecipes(); });
+      }
     }
     loadProjects().then(refreshFlow); refreshConsole(true); if (S.page === "build") loadChecks();
   }
@@ -1007,7 +1133,7 @@ $("mapside").addEventListener("focusin", (e) => { const fs = e.target.closest("f
   document.querySelectorAll("#mapside fieldset").forEach((f) => f.classList.toggle("hl", f === fs)); draw(); });
 // --- Guess roles (tools/import/guess_roles.py): proposals the user checks, then "Use these" ---
 async function guessRoles() {
-  const box = $("guessbox"); box.innerHTML = `<div class="note">Guessing� (a few seconds)</div>`;
+  const box = $("guessbox"); box.innerHTML = `<div class="note">Guessing… (a few seconds)</div>`;
   let j; try { j = await api("/api/guess", { name: S.proj, map: MAP.map }); } catch (e) { box.innerHTML = item("error", esc(e.message)); return; }
   MAP.guess = j.rows;
   box.innerHTML = `<h3 style="margin:12px 0 4px">Guesses</h3><div class="note" style="margin:0 0 4px">Car ${j.size[1]} m long, ${j.size[0]} m wide. Change any role, then <b>Use these</b>: they go in as "|material" rules, longest first, after rules for single objects.</div>

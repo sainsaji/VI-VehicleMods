@@ -60,6 +60,7 @@ def main():
     if blender(args) or not out.exists():
         sys.exit("error: Prepare model failed (see above). Only cars with four wheels on the ground are supported.")
     p["original"] = str(src)
+    p["prepare"] = {"front": a.front, "length": a.length}  # kept for "Share as recipe"
     p["source"] = str(out)
     project.save(p)
     print(f"the car's model is now {out}", flush=True)
