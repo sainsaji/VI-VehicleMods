@@ -1926,3 +1926,7 @@ capstone); the console was not touched.
   in both `model_map.part_of` (editor) and `model_car_groups.part_of` (build). Here Object_14/17/20,
   role black (the i8 map already built a black-trim bonnet). Result: bonnet 23 pieces, doors 526/317,
   boot 718, mirrors 9/9; paint 106k triangles. Validate: only the interior-colours note.
+- 14:30: the user's first Build of m3-competition stopped in `transplant_groups.py` (`pieces`): **No module
+  named 'scipy'**. `start.cmd` makes `.venv` with numpy only. The old UI ran on the system Python, which
+  has scipy, so this never showed. Now scipy is in `requirements.txt`, the start scripts check
+  `import numpy, scipy`, and the doctor lists scipy as required. Installed into `.venv` (1.18.1).

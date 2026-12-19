@@ -72,6 +72,12 @@ def checks(fast=False):
     except ImportError:
         out.append(check("numpy", "numpy (Python package)", "required", False, "not installed",
                          f"Run: \"{sys.executable}\" -m pip install -r requirements.txt"))
+    try:
+        import scipy  # noqa: F401  (transplant_groups.py: pieces of a mesh)
+        out.append(check("scipy", "scipy (Python package)", "required", True, scipy.__version__, ""))
+    except ImportError:
+        out.append(check("scipy", "scipy (Python package)", "required", False, "not installed",
+                         f"Run: \"{sys.executable}\" -m pip install -r requirements.txt"))
 
     b = find_blender(e)
     if not b or not (Path(b).exists() or shutil.which(b)):

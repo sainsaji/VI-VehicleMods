@@ -18,7 +18,7 @@ ShadowMount+ also loads our build of the **AMPR emulator** (`libSceAmpr.sprx`) w
 
 | Piece | Where | Does |
 |---|---|---|
-| Launcher | `start.ps1`, `start.cmd`, `start.sh` | `.venv` with numpy, the checks, then the web interface |
+| Launcher | `start.ps1`, `start.cmd`, `start.sh` | `.venv` with numpy and scipy, the checks, then the web interface |
 | Checks | `tools/doctor.py` | Python, numpy, Blender, Docker, openrage-cli, settings; one list with fixes |
 | Web interface | `tools/import/ui.py`, `ui.html` | standard-library HTTP server on 127.0.0.1; one job at a time; the guided steps |
 | Projects | `tools/import/project.py` | `game/custom/<car>/project.json`; "Validate project" |

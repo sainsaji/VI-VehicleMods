@@ -33,7 +33,7 @@ Double-click **`start.cmd`** in the repo folder, or in PowerShell:
 .\start.ps1
 ```
 
-It finds Python, makes a private environment in `.venv` with numpy, checks Blender, Docker and the
+It finds Python, makes a private environment in `.venv` with numpy and scipy, checks Blender, Docker and the
 built tools, and opens **http://127.0.0.1:8765** in your browser. Only this computer can reach that page.
 
 Something missing? The window and the **Setup** page say exactly what, and how to get it. The tools in

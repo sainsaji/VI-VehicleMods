@@ -26,7 +26,7 @@ It has been tested with a 2015 BMW i8: as a GTA V add-on on the Tulip, and as a 
 
 **PC** (Windows, Linux or macOS)
 
-- Python 3.10+ with numpy (`pip install -r requirements.txt`).
+- Python 3.10+ with numpy and scipy (`pip install -r requirements.txt`).
 - Blender 4.2 or newer. Set `BLENDER` in `vimod.env` if it is not on PATH.
 - Docker (on Windows and macOS, openrage-cli runs in a Linux container).
 - About 5 GB free for the donor archive, its export and the output.

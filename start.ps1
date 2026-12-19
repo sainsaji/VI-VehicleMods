@@ -3,7 +3,7 @@
   One command to set up and open VI Vehicle Mods on Windows.
 
 .DESCRIPTION
-  Finds Python 3.10+, makes a private Python environment in .venv with numpy, checks Blender,
+  Finds Python 3.10+, makes a private Python environment in .venv with numpy and scipy, checks Blender,
   Docker and openrage-cli (tools/doctor.py), says exactly what is missing, then opens the web
   interface at http://127.0.0.1:8765. Nothing is installed outside this folder.
 
@@ -59,20 +59,20 @@ if (-not $py) {
 '@
 }
 
-# ---- 2. A private environment with numpy -------------------------------------------------------
+# ---- 2. A private environment with numpy and scipy -------------------------------------------------------
 $venvPy = Join-Path $Root '.venv\Scripts\python.exe'
 if (-not (Test-Path $venvPy)) {
   Say '  ..   making .venv (a private Python environment for this folder)'
   & $py -m venv .venv
   if ($LASTEXITCODE -ne 0) { Stop-With '  Could not make .venv. Is the folder writable? Try: python -m venv .venv' }
 }
-& $venvPy -c "import numpy" 2>$null
+& $venvPy -c "import numpy, scipy" 2>$null
 if ($LASTEXITCODE -ne 0) {
-  Say '  ..   installing numpy into .venv (needs the internet once)'
+  Say '  ..   installing numpy and scipy into .venv (needs the internet once)'
   & $venvPy -m pip install --disable-pip-version-check -q -r requirements.txt
   if ($LASTEXITCODE -ne 0) { Stop-With '  pip could not install the requirements. Check the internet connection, then run this again.' }
 }
-Say '  ok   .venv with numpy' Green
+Say '  ok   .venv with numpy and scipy' Green
 
 # ---- 3. Blender, Docker, openrage-cli, console settings -----------------------------------------
 if (-not (Test-Path (Join-Path $Root 'vimod.env')) -and (Test-Path (Join-Path $Root 'vimod.env.example'))) {
