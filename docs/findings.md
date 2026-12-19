@@ -2365,3 +2365,11 @@ capstone); the console was not touched.
 - Served at four candidate loose paths (the 12-07 probe log has no `_bvh` lookups, so the path is a guess):
   `/app0/pack/core_bvhN/[data/]levels/americas/vehicles/vehicles_cars_sport_bvh.rpf`, all four in the index
   (190 files), each read back. Next start: sigoff, klog for `bvh`, spawn vimod590, archprobe +0x78.
+- **In game 16:0x (sigoff + BVH copies): still blocky.** klog (`ps5.py klog` over the start) has no `_bvh` lookup
+  at all, and no `/app0/pack/core_bvh*` probe: the emulator logs only misses, but lodprobe on module 17 shows
+  **no `vimod590` .pbft** (coquette 16952, coquette_hi 16914, coquette_mid 16924, italirsx 16960, ...: the hi
+  and mid LODs have .pbft entries too, from other BVH archives). So the BVH pack's nested archives take no loose
+  override at those paths. archprobe: vimod590 +0x78 still 0x3FFFFF.
+- Test: `payload/archfix` (writes one u32) copies coquette's +0x78 (0x04404238) into vimod590's archetype;
+  `mdbg_copyin` fails on the heap (rc -1), `kernel_proc_copyin` works. Written and read back, then
+  `spawn vimod590` from the remote. Waiting for the user's look.

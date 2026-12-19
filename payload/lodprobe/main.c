@@ -45,8 +45,8 @@ int main(void) {
   }
   if (!base) { printf("lodprobe: game not found\n"); return 1; }
   printf("lodprobe: pid %d base %lx\n", pid, (unsigned long)base);
-  int types[] = {3};
-  for (int t = 0; t < 1; t++) {
+  int types[] = {3, 17};
+  for (int t = 0; t < 2; t++) {
     uint64_t m = q(base + MODULES + 8 * types[t]);
     uint64_t nodes = q(m + 0x78), bk = q(m + 0x88); uint32_t cnt = d(m + 0x90), mbase = d(m + 8);
     printf("module %d at %lx: buckets %u, base %u\n", types[t], (unsigned long)m, cnt, mbase);
