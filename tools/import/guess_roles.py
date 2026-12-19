@@ -33,7 +33,7 @@ END_SHARE = 0.2       # the front and rear fifth of the length are the "ends"
 # words in a material's own name that say its role; they come before the look and the place
 # (each pattern matches at the start of a word; CamelCase names are split into words first)
 NAMED = [(r"paint|carpaint|bodycol", "paint"), (r"lens", "lens"), (r"glass|window|windscreen|windshield", "glass"),
-         (r"light|lamp", "lamp"), (r"interior|seat|dash|belt|steer|carpet|leather", "interior"),
+         (r"light(?! (?:grey|gray|blue|green|brown|metal))|lamp", "lamp"), (r"interior|seat|dash|belt|steer|carpet|leather", "interior"),
          (r"engine|motor", "engine"), (r"chrome", "chrome"), (r"calip|callip|brake|rotor|disc|tyre|tire", "drop"),
          (r"underside|underbody|chassis|base", "underside"), (r"grill|carbon|badge|logo|manufacturer", "black"),
          (r"colou?red|accent|secondary", "accent")]

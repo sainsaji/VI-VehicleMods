@@ -2046,3 +2046,12 @@ capstone); the console was not touched.
 - **The model check's size is wrong for this file:** it says 5.57 x 3.48 x 2.08 m. `model_report.facts` takes
   each mesh's accessor min/max box through the node transforms; rotated nodes blow the box up. Prepare model
   measures the real vertices, so it is not affected. To fix: report from the vertices, or say "about".
+- Prepare (user, 17:0x): 266,506 triangles + 6,612 glass, wheels found, 11,908 pieces. Front: "no part names
+  or tail lights tell it, so +Y is taken". **Backwards:** the white glowing headlights
+  (`AR3DMat_PBR_Light_Cool_White`) and the yellow lenses (`Glass_Yellow`, GT3 race headlights) sit at y -1.9;
+  the wing is at +Y. Prepare again with Front -Y. Idea for `--front=auto`: white glowing materials at one end
+  are the headlights.
+- The Guess roles button was missing in the user's UI: the server on 8765 runs the old code (no
+  `/api/guess`), while it serves the new page. Restart needed.
+- Guess roles fix: `Light_grey_metallic_plastic` read as a lamp ("light"); colour words after "light" now
+  don't count. Mustang: now interior (98% in the cabin). m3-competition, Lykan, sample unchanged.
