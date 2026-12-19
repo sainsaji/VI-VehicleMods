@@ -9,6 +9,7 @@ vertices are welded, and whether it has an empty at each wheel hub. Each finding
 """
 import json
 import math
+import re
 import struct
 import sys
 from pathlib import Path
@@ -58,7 +59,11 @@ def facts(path):
     world, in_wheel = {}, set()
 
     def is_hub(n):
-        return "mesh" not in n and n.get("children") and any(k in n.get("name", "").lower() for k in HUB_NAMES)
+        # an empty with the wheel under it, or one named for a corner (Prepare model mirrors a hub
+        # for a side the model has no wheels on, as GTA-style models carry the left wheels only)
+        name = n.get("name", "").lower()
+        return "mesh" not in n and ((n.get("children") and any(k in name for k in HUB_NAMES))
+                                    or re.fullmatch(r"(wheel|hub)_[lr][fr]", name) is not None)
 
     def walk(i, parent, wheel=False):
         world[i] = _mul(parent, _local(nodes[i]))
@@ -72,6 +77,7 @@ def facts(path):
     for i in scene.get("nodes", []):
         walk(i, eye)
     lo, hi = [math.inf] * 3, [-math.inf] * 3
+    node_box = {}  # mesh node -> (lo, hi) in world space
     see_through = {i for i, m in enumerate(j.get("materials", [])) if m.get("alphaMode") == "BLEND"}
     tris = verts = objects = glass = wheels = 0
     for i, m in world.items():
@@ -97,9 +103,47 @@ def facts(path):
                             v = [sum(m[r][k] * c for k, c in enumerate((cx, cy, cz, 1))) for r in range(3)]
                             lo = [min(a, b) for a, b in zip(lo, v)]
                             hi = [max(a, b) for a, b in zip(hi, v)]
+                            nb = node_box.setdefault(i, ([math.inf] * 3, [-math.inf] * 3))
+                            node_box[i] = ([min(a, b) for a, b in zip(nb[0], v)], [max(a, b) for a, b in zip(nb[1], v)])
     size = [h - l for l, h in zip(lo, hi)] if objects and lo[0] != math.inf else [0, 0, 0]
     hubs = [nodes[i].get("name", "") for i in world if is_hub(nodes[i])]
-    return {"triangles": tris, "glass_triangles": glass, "wheel_triangles": wheels, "vertices": verts, "objects": objects, "materials": len(j.get("materials", [])),
+    # Real hub empties sit at the four corners; named groups at the origin (some exports) do not count.
+    cx, cz = (lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2
+    corners = set()
+    for i in world:
+        if is_hub(nodes[i]):
+            x, z = world[i][0][3], world[i][2][3]
+            if abs(x - cx) > 0.2 * size[0] / 2 and abs(z - cz) > 0.2 * size[2] / 2:
+                corners.add((x > cx, z > cz))
+    hubs_ok = len(corners) == 4
+
+    # The car more than once: sibling groups "car" and "car.001", each about as long as the car.
+    def sub_len(i):
+        pts = []
+        stack = [i]
+        while stack:
+            k = stack.pop()
+            if k in node_box:
+                pts += [node_box[k][0], node_box[k][1]]
+            stack += nodes[k].get("children", [])
+        if not pts:
+            return 0.0
+        return max(max(p[0] for p in pts) - min(p[0] for p in pts), max(p[2] for p in pts) - min(p[2] for p in pts))
+
+    car_len = max(size[0], size[2])
+    copies = []
+    for i in world:
+        groups = {}
+        for c in nodes[i].get("children", []):
+            if "mesh" in nodes[c]:
+                continue
+            n = re.sub(r"(_\d+)+$", "", nodes[c].get("name", ""))
+            groups.setdefault(re.sub(r"\.\d{3}$", "", n), []).append((c, bool(re.search(r"\.\d{3}$", n))))
+        for mem in groups.values():
+            full = [c for c, _ in mem if sub_len(c) > 0.6 * car_len]
+            if len(full) >= 2 and any(d for c, d in mem if c in full):
+                copies += [nodes[c].get("name", "") for c in full]
+    return {"triangles": tris, "glass_triangles": glass, "wheel_triangles": wheels, "hubs_at_corners": hubs_ok, "copies": copies, "vertices": verts, "objects": objects, "materials": len(j.get("materials", [])),
             # glTF is Y up: length is the longer of X and Z, height is Y
             "length": round(max(size[0], size[2]), 3), "width": round(min(size[0], size[2]), 3),
             "height": round(size[1], 3), "wheel_empties": hubs}
@@ -137,7 +181,11 @@ def report(path):
         prep = True
         out.append(("warn", "Its triangles are not joined to each other (every triangle has vertices of its own), "
                     "so the map cannot tell a door from the body.", "Prepare model welds them."))
-    if len(f["wheel_empties"]) < 4:
+    if f["copies"]:
+        prep = True
+        out.append(("warn", f"The car is in the file more than once ({', '.join(f['copies'][:3])}): the copies would overlap.",
+                    "Prepare model keeps the most detailed copy."))
+    if not f["hubs_at_corners"]:
         prep = True
         found = f" (found {', '.join(f['wheel_empties'])})" if f["wheel_empties"] else ""
         out.append(("warn", f"No empty at each wheel hub{found}: the build needs four.",

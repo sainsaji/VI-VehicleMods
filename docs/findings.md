@@ -1871,3 +1871,38 @@ capstone); the console was not touched.
   the only prompt was a toast). Step 3 kept showing the selected car, `m3test`, with its `_ready.glb`.
   Now the Import page runs the model check on the dropped file or typed path (`/api/report?path=`),
   before the car exists, and puts "Next: check the name and press Create car" by the button.
+
+### A second download: a GTA-style rig in a .glb, and the front (2026-12-19, 13:40-14:10)
+
+- `bmw_m3_competition.glb` (45 MB, a widebody M3 with a wing; Sketchfab of a GTA V-style car, `pbbmwm3`):
+  - skinned meshes on 6 skins, bones named chassis, wheel_lf, hub_lf, bumper_f, steeringwheel;
+  - **the car twice**: `pbbmwm3` (530k triangles) and the low-detail `pbbmwm3.001` (57k), plus
+    mod-shop parts (`_bonnet1` 49k, `_roof3`, `_spoiler2`) on top of the body;
+  - **left wheels only** (`wheel_lf.child`, `wheel_lr.child`): GTA copies them to the right in game;
+  - six `Icosphere` helper meshes, one 2 m across inside the car down to z 0 (it set the ground).
+- The web page in the user's screenshot (empty map name, no side panel) was a tab still running the
+  code from before the server restart. A fresh load worked.
+- `prepare_glb.py` now:
+  - drops Blender default primitives with under 500 triangles (Icosphere, Cube, Plane...);
+  - drops a second copy of the car: sibling *groups* (never single meshes: chunk names like
+    `model_7_Material.012_0.004` also end in .00N, and the first try dropped 30 body chunks of the first
+    M3 that way) named x and x.001, each over 60% of the car's length, keeping the most triangles;
+  - bakes armature deformation into skinned meshes and gives instanced meshes their own data;
+  - `--front=auto`: front and rear bone/empty names (bumper_f, headlight, steer, wheel_lf / bumper_r,
+    taillight, exhaust, wheel_lr) decide; without names, red materials in the end 20% of the length are
+    the tail lights; else +Y. **The first M3 had been prepared backwards** (its tail lights are at +Y; in
+    the renders, +Y is the right side of the image). It now says "front faces -y", wheelbase 2.849 m.
+    The build places the car from the hub positions after `turn_z_deg`, not the wheel names, so a turn of
+    180 in the map would also have worked;
+  - tyres must look like tyres (z min under 6 cm, 25 cm to 1 m long, at least 25 cm high); a corner with
+    no tyre takes the other side's hub mirrored (the donor's wheels are used anyway).
+- Widebody result: front +y from 22 front and 24 rear names, bones baked into 217 objects, LOD copy
+  dropped, hubs at y +1.50 and -1.17, wheelbase 2.672 m (scaled by its length, which includes the wing and
+  diffuser; the build rescales to the donor's wheelbase anyway), body 300k + glass 44k, 9,944 pieces.
+  Mod-shop parts are still in it: give them the role "drop" in step 3.
+- Model check: hub empties count only at four distinct corners, or when named exactly wheel_xx / hub_xx
+  (mirrored hubs have no children); a "car in the file more than once" warning. The car remembers the
+  download (`original` in project.json) and Prepare always starts from it. Prepare has a Front choice
+  (auto, +Y, -Y, +X, -X).
+- Both cars prepared again through the UI (37 s and 64 s), both "Ready to map", wheels picked.
+  `~/Downloads/bmw_m3_competition_g80_ready.glb` replaced with the corrected one.

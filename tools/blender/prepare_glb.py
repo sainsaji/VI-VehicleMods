@@ -1,7 +1,7 @@
 # Make a downloaded car .glb ready for Import -> Detailed model: hub empties, metres, fewer triangles.
 #
 #   blender -b --factory-startup --python tools/blender/prepare_glb.py -- <in.glb> <out.glb> \
-#       [--length=4.79] [--front=+y] [--target-tris=300000] [--weld=0.0001]
+#       [--length=4.79] [--front=auto|+y|-y|+x|-x] [--target-tris=300000] [--weld=0.0001]
 #
 # What it does, without merging objects (the map needs each panel as its own loose piece):
 # - scales the model uniformly so it is --length metres long (default: keep it if it is 3 to 6.5 m
@@ -27,7 +27,7 @@ argv = sys.argv[sys.argv.index("--") + 1:]
 src, dst = argv[0], argv[1]
 opts = dict(a[2:].split("=", 1) for a in argv[2:] if a.startswith("--"))
 target = int(opts.get("target-tris", "300000"))
-front = opts.get("front", "+y")
+front = opts.get("front", "auto")
 
 
 def say(*a):
@@ -36,16 +36,142 @@ def say(*a):
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=src)
+import re
+
+
+def tris(o):
+    return sum(len(p.vertices) - 2 for p in o.data.polygons)
+
+
+def meshes_under(o):
+    return [c for c in [o, *o.children_recursive] if c.type == "MESH"]
+
+
+# The same car twice (a low-detail copy, "car" and "car.001"): keep the copy with the most triangles.
+def base(name):
+    n = re.sub(r"(_\d+)+$", "", name)
+    return re.sub(r"\.\d{3}$", "", n), bool(re.search(r"\.\d{3}$", n))
+
+
+# Helper shapes left in many exports (a light probe sphere, a ground plane, a cube): Blender's default
+# primitive names with few triangles. They would set the ground and the size.
+helpers = [o for o in bpy.context.scene.objects if o.type == "MESH" and tris(o) < 500
+           and re.match(r"(icosphere|sphere|cube|plane|cylinder|circle|cone|torus|grid)(\.\d+)?(_\d+)*$", o.name, re.I)]
+if helpers:
+    say(f"dropped {len(helpers)} helper shapes: " + ", ".join(sorted({re.sub(r'[._].*', '', o.name) for o in helpers})))
+    for o in helpers:
+        bpy.data.objects.remove(o)
+
+
+def span_y(objs):
+    ys = [(o.matrix_world @ Vector(c)).y for o in objs for c in o.bound_box]
+    return max(ys) - min(ys) if ys else 0.0
+
+
+car_len = span_y([o for o in bpy.context.scene.objects if o.type == "MESH"])
+for parent in [o for o in bpy.context.scene.objects if o.type != "MESH"] + [None]:
+    # a copy of the car is a group (an empty with the car's objects under it), never a single mesh:
+    # exports split one mesh into chunks named x.001, x.002 that each span the car
+    kids = [c for c in bpy.context.scene.objects if c.parent == parent and c.type != "MESH"]
+    groups = {}
+    for c in kids:
+        b_, dup = base(c.name)
+        groups.setdefault(b_, []).append((c, dup))
+    for b_, mem in groups.items():
+        # only whole cars count: each member as long as most of the car
+        mem = [m for m in mem if span_y(meshes_under(m[0])) > 0.6 * car_len]
+        if len(mem) < 2 or not any(dup for _, dup in mem):
+            continue
+        mem = sorted(mem, key=lambda m: -sum(tris(x) for x in meshes_under(m[0])))
+        for c, _ in mem[1:]:
+            gone = meshes_under(c)
+            say(f"dropped a second copy of the car: {c.name} ({sum(tris(x) for x in gone)} triangles; kept {mem[0][0].name})")
+            for x in gone:
+                bpy.data.objects.remove(x)
+
 meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+
+# Skinned models (GTA-style rigs: wheels and doors on bones): bake the rest pose into the meshes,
+# so every part sits where it shows, then drop the bones.
+skinned = 0
+for o in meshes:
+    for m in [m for m in o.modifiers if m.type == "ARMATURE"]:
+        if o.data.shape_keys:
+            o.shape_key_clear()
+        if o.data.users > 1:
+            o.data = o.data.copy()
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.modifier_apply(modifier=m.name)
+        skinned += 1
+if skinned:
+    say(f"baked the bones into {skinned} skinned objects")
+
+# Which way is the front? With --front=auto, named bones and empties decide (GTA-style rigs and many
+# downloads have bumper_f, headlight_l, steeringwheel, wheel_lf...); without any, +Y.
+if front == "auto":
+    named = [(o.name, o.matrix_world.translation.copy()) for o in bpy.context.scene.objects if o.type == "EMPTY"]
+    for arm in [o for o in bpy.context.scene.objects if o.type == "ARMATURE"]:
+        named += [(b.name, arm.matrix_world @ b.head_local) for b in arm.data.bones]
+    fr = [v for n, v in named if re.search(r"bumper_f|headlight|steer|bonnet|hood|grille|wheel_[lr]f|hub_[lr]f", n, re.I)]
+    rr = [v for n, v in named if re.search(r"bumper_r|taillight|boot|trunk|exhaust|wheel_[lr]r|hub_[lr]r", n, re.I)]
+    front = "+y"
+    if fr and rr:
+        d = sum(fr, Vector()) / len(fr) - sum(rr, Vector()) / len(rr)
+        front = ("+x" if d.x > 0 else "-x") if abs(d.x) > abs(d.y) else ("+y" if d.y > 0 else "-y")
+        say(f"front faces {front} (from {len(fr)} front and {len(rr)} rear names such as bumper_f, wheel_lf)")
+    else:
+        front = "lamps"  # decided below from the tail lights, once the meshes are in place
 
 # Apply every transform and drop the importer's empties, so each mesh is in world space.
 for o in meshes:
     mw = o.matrix_world.copy()
+    if o.data.users > 1:  # instanced meshes (a wheel used four times) get data of their own first
+        o.data = o.data.copy()
     o.parent = None
     o.data.transform(mw)
     o.matrix_world.identity()
 for o in [o for o in bpy.context.scene.objects if o.type != "MESH"]:
     bpy.data.objects.remove(o)
+
+# No part names: red materials at one end of the car are tail lights, so that end is the rear.
+if front == "lamps":
+    def reddish(m):
+        if not m or not m.use_nodes:
+            return False
+        bsdf = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if not bsdf:
+            return False
+        r, g, b, _ = bsdf.inputs["Base Color"].default_value
+        return r > 0.35 and g < 0.4 * r and b < 0.4 * r
+
+    allv = [o.matrix_world @ v.co for o in meshes for v in o.data.vertices]
+    ys = [v.y for v in allv]
+    xs_ = [v.x for v in allv]
+    y0, y1, x0_, x1_ = min(ys), max(ys), min(xs_), max(xs_)
+    ends = {"+y": 0.0, "-y": 0.0, "+x": 0.0, "-x": 0.0}
+    long_y = (y1 - y0) >= (x1_ - x0_)
+    lo_, hi_ = (y0, y1) if long_y else (x0_, x1_)
+    cut = 0.2 * (hi_ - lo_)
+    for o in meshes:
+        reds = {i for i, sl in enumerate(o.material_slots) if reddish(sl.material)}
+        if not reds:
+            continue
+        for poly in o.data.polygons:
+            if poly.material_index in reds:
+                c = poly.center
+                t = c.y if long_y else c.x
+                if t > hi_ - cut:
+                    ends["+y" if long_y else "+x"] += poly.area
+                elif t < lo_ + cut:
+                    ends["-y" if long_y else "-x"] += poly.area
+    rear = max(ends, key=ends.get)
+    if ends[rear] > 0:
+        front = {"+y": "-y", "-y": "+y", "+x": "-x", "-x": "+x"}[rear]
+        say(f"front faces {front} (the red tail lights are at the {rear} end)")
+    else:
+        front = "+y"
+        say("front: no part names or tail lights tell it, so +Y is taken "
+            "(if the FRONT arrow in step 3 points at the back, prepare again with the other front)")
 
 # Turn so the front faces +Y.
 turn = {"+y": None, "-y": (180, "Z"), "+x": (90, "Z"), "-x": (-90, "Z")}[front]
@@ -115,17 +241,37 @@ say(f"{len(meshes)} objects, {len(pieces)} loose pieces")
 # Tyres: pieces that touch the ground, not wider than a wheel, grouped by corner.
 _, gmx = bbox([v.co for o in meshes for v in o.data.vertices])
 half_w = gmx.x
-ground = [p for p in pieces if p[2].z < 0.04 and (p[3].y - p[2].y) < 1.0 and abs(p[2].x + p[3].x) / 2 > 0.4 * half_w]
+def tyre_like(p):
+    dy, dz = p[3].y - p[2].y, p[3].z - p[2].z
+    return p[2].z < 0.06 and 0.25 <= dy < 1.0 and dz >= 0.25 and abs(p[2].x + p[3].x) / 2 > 0.4 * half_w
+
+
+ground = [p for p in pieces if tyre_like(p)]
 hubs = {}
+missing = []
 for key, sx, sy in (("wheel_lf", -1, 1), ("wheel_rf", 1, 1), ("wheel_lr", -1, -1), ("wheel_rr", 1, -1)):
     grp = [p for p in ground if (p[2].x + p[3].x) * sx > 0 and (p[2].y + p[3].y) * sy > 0]
     if not grp:
-        sys.exit(f"PREP ERROR no tyre found at {key}: is the model upright with its wheels on the ground?")
+        missing.append(key)
+        continue
     a = Vector((min(p[2].x for p in grp), min(p[2].y for p in grp), min(p[2].z for p in grp)))
     b = Vector((max(p[3].x for p in grp), max(p[3].y for p in grp), max(p[3].z for p in grp)))
     hubs[key] = ((a + b) / 2, (b.z - a.z) / 2, a.x, b.x)
     c, r = hubs[key][0], hubs[key][1]
     say(f"{key}: hub ({c.x:.3f}, {c.y:.3f}, {c.z:.3f}) m, radius {r:.3f} m, width {b.x - a.x:.3f} m")
+# GTA-style models carry the left wheels only (the game copies them to the right): a corner without a
+# tyre takes the other side's hub, mirrored. The build uses the donor's wheels, so only the hub matters.
+mirror = {"wheel_lf": "wheel_rf", "wheel_rf": "wheel_lf", "wheel_lr": "wheel_rr", "wheel_rr": "wheel_lr"}
+for key in missing:
+    other = hubs.get(mirror[key])
+    if not other:
+        for q in sorted(pieces, key=lambda q: q[2].z)[:15]:
+            say(f"  low piece {q[0].name}: x {q[2].x:.2f}..{q[3].x:.2f} y {q[2].y:.2f}..{q[3].y:.2f} z {q[2].z:.2f}..{q[3].z:.2f}")
+        sys.exit(f"PREP ERROR no tyre found at {key} nor on the other side: only cars with four wheels on the ground "
+                 "are supported (is it upright?)")
+    c, r, x0, x1 = other
+    hubs[key] = (Vector((-c.x, c.y, c.z)), r, -x1, -x0)
+    say(f"{key}: no tyre there, the hub of {mirror[key]} mirrored ({-c.x:.3f}, {c.y:.3f}, {c.z:.3f}) m")
 wb = (hubs["wheel_lf"][0].y + hubs["wheel_rf"][0].y - hubs["wheel_lr"][0].y - hubs["wheel_rr"][0].y) / 2
 say(f"wheelbase {wb:.3f} m")
 

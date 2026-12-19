@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Prepare a car's downloaded model for the map, then scan it: the web UI's "Prepare model".
 
-  python tools/import/prepare_model.py <car> [--length 4.79]
+  python tools/import/prepare_model.py <car> [--length 4.79] [--front auto|+y|-y|+x|-x]
 
 Runs tools/blender/prepare_glb.py on the car's model (weld, metres, hub empties, thinning), writes
 game/custom/<car>/<model>_ready.glb, makes it the car's model, and scans it for the map editor.
@@ -39,11 +39,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("car")
     ap.add_argument("--length", type=float, help="the real car's length in metres, if known")
+    ap.add_argument("--front", default="auto", choices=["auto", "+y", "-y", "+x", "-x"],
+                    help="where the model's front points; auto reads part names or the tail lights")
     a = ap.parse_args()
     p = project.load(a.car)
     if not p or p.get("kind") != "model":
         sys.exit(f"error: {a.car} is not a car made from a model")
-    src = Path(p["source"])
+    # always start from the download, also when the car already uses a prepared copy
+    src = Path(p.get("original") or p["source"])
     if not src.exists():
         sys.exit(f"error: the model {src} is gone")
     if src.suffix.lower() not in (".glb", ".gltf"):
@@ -53,8 +56,10 @@ def main():
     args = ["--python", str(PREP), "--", str(src), str(out)]
     if a.length:
         args.append(f"--length={a.length}")
+    args.append(f"--front={a.front}")
     if blender(args) or not out.exists():
         sys.exit("error: Prepare model failed (see above). Only cars with four wheels on the ground are supported.")
+    p["original"] = str(src)
     p["source"] = str(out)
     project.save(p)
     print(f"the car's model is now {out}", flush=True)

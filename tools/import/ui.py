@@ -728,8 +728,10 @@ class Handler(BaseHTTPRequestHandler):
             mp = str(data.get("map", "")).strip()
             if kind == "model" and mp and not model_map.map_path(mp):
                 return self._json({"ok": False, "error": "a map name is letters, digits, - and _"}, 400)
+            old = project.load(name) or {}
+            keep_orig = old.get("original") if old.get("source") and Path(old["source"]).resolve() == Path(src).resolve() else ""
             p = project.save({"name": name, "kind": kind, "source": str(Path(src).resolve()), "map": mp if kind == "model" else "",
-                              "donor": valid_donor(data.get("donor"))})
+                              "donor": valid_donor(data.get("donor")), "original": keep_orig})
             return self._json({"ok": True, "project": p})
         if u.path == "/api/sample":
             if not SAMPLE.exists():
@@ -820,6 +822,10 @@ class Handler(BaseHTTPRequestHandler):
                     length = float(data.get("length") or 0)
                 except (TypeError, ValueError):
                     return self._json({"ok": False, "error": "the length is a number of metres, such as 4.79"}, 400)
+                front = data.get("front") or "auto"
+                if front not in ("auto", "+y", "-y", "+x", "-x"):
+                    return self._json({"ok": False, "error": "unknown front"}, 400)
+                args += ["--front", front]
                 if length:
                     if not 2.0 <= length <= 8.0:
                         return self._json({"ok": False, "error": "a car is 2 to 8 m long"}, 400)
