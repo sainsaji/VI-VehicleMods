@@ -2441,3 +2441,7 @@ Next:
 - Labels: vehicle names are in the text archives listed by `changesets/ccs_core_language.meta` (common.rpf):
   `data/lang/american_final.rpf` = nested 0x8410E9BB60B98D7E in `/app0/data_concat.rpf` (33,178,208 bytes, entry
   23). To fetch at the main menu: the head of `data_concat.rpf` for the offset, then the archive.
+- `data_concat.rpf` head (first 1 MB, `game/donors/lang/data_concat.head.rpf`, fetched with the user's go-ahead
+  during play): `data/lang/american_final.rpf` 0x8410E9BB60B98D7E starts at **129,980,032**, 33,178,208 bytes,
+  stored plain. Next: fetch it (8 MB pieces), find the Coquette's make/model labels in vimod590's definition,
+  add two text entries, point the copy at them.
