@@ -2148,3 +2148,27 @@ capstone); the console was not touched.
   game" before it), the flow's next step ("Send the menu first, then start GTA VI"), Menu remote's hint,
   GETTING_STARTED, TROUBLESHOOTING, README. `/api/flow` has `menu_live` (port 9045, 0.4 s, only while the
   game runs). Checked on 8777 with headless Edge; the user's server restarted.
+
+## Next: a new car slot, by renaming a spare car (plan for a new session, 2026-12-19, evening)
+
+- The user's idea: duplicate an existing car under a new name, spawn it, then replace it bit by bit. Done on
+  2026-12-17 as `vimod590` (a Coquette copy: new rows plus a renamed pack): "Spawned: vimod590", but drawn with
+  its low LOD only, and it needed the signature check off, which the user has dropped. The way without it is
+  the **in-place rename** (section "A new car without the signature check"): `italirsx` -> `vimod590` inside
+  `vehicle_metadata.rpf`, same size, table bytes unchanged (`game/research/exp/inplace/vehicle_metadata.rpf`,
+  `tools/research/rename_car_inplace.py`). It gives a car of its own name in exchange for the Italirsx; a car
+  in addition needs runtime registration (step 4) or the signature check.
+- Order, each step its own test, the user watching for anything that touches the console:
+  1. `payload/streamprobe/streamprobe.elf` with the game in play (read-only): check the RawStreamer, module
+     table and RegisterStreamingFile addresses against the running game.
+  2. The renamed `vehicle_metadata.rpf` on the console (as a backport listed in `ampr_emu.index`, only with the
+     game at its main menu or closed; take it off again, renamed `.off` and out of the index, before the user
+     restarts if it fails). Spawn `vimod590` from Menu remote (`spawn vimod590`; it is in the menu's list):
+     an Italirsx under the new name = the rename works; "Unknown model" = the definition also lives elsewhere
+     (check italirsx's registry in its vehicle archive by h64).
+  3. Then the italirsx slot is ours: its fragments (in its vehicle archive) take our model the way the
+     Coquette's do (a donor profile for italirsx), so the Coquette goes back to stock.
+- New since the plan: the menu now has a remote control (port 9045, `tools/import/ui.py` `menu_command`),
+  is sent before the game (close game fix and skip intro logos at start; menu patches 0005 to 0008), and
+  `Invoker::CallEngine` is the way for step 4's RPC. Build: the build turns inside-out paint, glass and lamp
+  groups (`face_out`), Validate reports them.
