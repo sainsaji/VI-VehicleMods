@@ -2253,3 +2253,23 @@ capstone); the console was not touched.
   compressed and encrypted: a rename there needs decompress, swap, recompress to at most the stored size,
   pad, encrypt again (the Xbox way), with `data.rpf` (121.7 MB) as one more backport. The population model
   sets are the likeliest crash source (resolved while the world loads).
+
+### Test 2c built: every outside reference renamed (2026-12-19, 15:1x)
+
+- openrage already does same-size body edits: `rpf9 extract --entry <hash> --decrypt` gives an entry
+  decompressed, `rpf9 fits --from <folder>` says whether each fits, `rpf9 patch --from <folder>` writes a copy
+  with every table byte-identical (recompressed, padded, encrypted again). Needs `--exe game/eboot.self.bin`
+  and `--names game/names`.
+- **`data.rpf`** (`game/research/exp/inplace/data/data.rpf`, 121,714,736, same as stock): h64 italirsx ->
+  vimod590 in the 7 entries (95 uses), all "fits in place", 7 chunks changed; layoutsets, population and
+  scenario model sets read back identical to the edited files.
+- **`common.rpf`** names the car as text (XML meta): vehicle recipes `hash_247939e0c7e03c72` and lights
+  `hash_29323b83163902b8` (`<vehicleName>`/`<vehicleModelName>` 9x each), `discoverablecollections.meta` (1),
+  the two performance metas (`key="italirsx"`). Only exact model-name values changed (`>italirsx<`,
+  `"italirsx"`); recipe and preset *names* (`ITALIRSX_AMBIENT_S...`, `italirsx_CLEAN`, `vehiclepreset_italirsx_...`)
+  are their own ids and stay (the presets file's `vehicleName` fields are empty). `game/research/exp/inplace/
+  common/common.rpf`, 58,591,712, 5 chunks changed, read back.
+- Not changed: `packs.rpf` and `script_concat.rpf` hold only joaat(italirsx), which the rename keeps;
+  italirsx's own fragments (texture names inside them).
+- Test 2c set: renamed `vehicle_metadata.rpf`, renamed-registry sport archive, this `data.rpf` and `common.rpf`
+  (both already in the index at these sizes), the 186-file index.
