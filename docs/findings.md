@@ -2307,3 +2307,11 @@ capstone); the console was not touched.
   find 0x8BB9150, add 0x8BB91C0; type 2 (drawables) base 66,753 v177; type 4 base 14,053; type 5
   (textures) base 238,753 v3; type 11 base 337,231. Handle table 0x100341E150. The static addresses are
   right for this build.
+- **lodprobe (15:2x, read-only, `payload/lodprobe`):** looks names up in the streaming modules' hash maps the way
+  module find 0x8BB9150 does (buckets u32 at module+0x88, count +0x90, nodes {u64 h64, u32 slot, u32 next} at
+  +0x78). Module 3 (fragments, 16,411 buckets): `vimod590` slot 41571, **`vimod590_hi` 41126, `vimod590_mid`
+  41815 — all registered**, like coquette (42226 / 41346 / 41554), italirsx and tulip. Module 2 (drawables)
+  holds none of them (cars are fragments only). So streaming knows our hi/mid fragments; the car still draws
+  its low LOD, so the archetype's hi/mid link is set from something else than the name, the registry lods or
+  the streaming slots. Next: find in the eboot where a vehicle archetype gets its HD/mid fragment
+  (static), or compare the coquette and vimod590 archetype objects in memory.
