@@ -2061,3 +2061,6 @@ capstone); the console was not touched.
   download now shows **Prepare again**, with its last front and length filled in.
 - Mustang prepared again with front -Y (through the user's UI, server restarted twice for the fixes):
   wheelbase 2.776 m, 11,907 pieces, 266,494 triangles; headlights now at +Y.
+- The user never found Guess roles: it sat under the Materials rules, a scroll down in the side panel. Now also
+  a **Guess roles** button in the map toolbar (by Scan model / Save map) that opens the guesses. Checked with
+  headless Edge on 8765 (read only: guesses shown, nothing saved).

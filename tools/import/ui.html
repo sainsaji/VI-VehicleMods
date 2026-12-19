@@ -342,6 +342,7 @@
           <label class="note" style="margin:0" for="mapid">Map file</label>
           <code>tools/import/models/</code><input type="text" id="mapid" style="width:180px"><code>.json</code>
           <button id="b-scan" title="Read the model's pieces with Blender (a few seconds to a minute)">Scan model</button>
+          <button id="b-guesstop" title="Set each material's role (paint, glass, lamp, interior...) from its colour, see-through, glow and place in the car. You check the list before using it.">Guess roles</button>
           <button class="primary" id="b-mapsave">Save map</button>
           <button id="b-maprevert">Revert</button>
           <span class="note" style="margin:0" id="mapstate"></span>
@@ -1034,6 +1035,10 @@ async function mapOpen() {
   renderMapSide(); reclassify();
   if (MAP.autoWheels) { MAP.autoWheels = false; dirty(); }
 }
+$("b-guesstop").onclick = async () => {
+  if (!MAP.scan) return toast("Scan the model first");
+  await guessRoles(); const g = $("guessbox"); if (g) g.scrollIntoView({ behavior: "smooth", block: "start" });
+};
 $("b-scan").onclick = () => { run({ action: "scan", name: S.proj }); $("glmsg").style.display = "grid"; $("glmsg").textContent = "Scanning with Blender… (see the log)"; };
 $("b-maprevert").onclick = () => { MAP.map = JSON.parse(MAP.saved); renderMapSide(); reclassify(); dirty(); };
 $("b-mapsave").onclick = async () => {
