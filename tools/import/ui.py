@@ -50,7 +50,7 @@ RECIPES_PY = HERE / "recipes.py"
 SAMPLE = ROOT / "examples" / "sample-coupe" / "sample_coupe.glb"
 SMP_PORT = 10101  # ShadowMount+'s web API
 MENU_PORT = 9045  # our menu's remote control (payload/VehicleMods_Menu.elf, third_party/.../src/remote.cpp)
-MENU_CMD = re.compile(r"(state|up|down|left|right|select|back|home|open|close|pick \d{1,3}|set \d{1,3} (left|right)|spawn [A-Za-z0-9_]{1,30})")
+MENU_CMD = re.compile(r"(state|newcars|up|down|left|right|select|back|home|open|close|pick \d{1,3}|set \d{1,3} (left|right)|spawn [A-Za-z0-9_]{1,30})")
 
 
 def menu_command(cmd):
@@ -76,7 +76,7 @@ PAYLOADS = {
     "carlab": (ROOT / "payload" / "VehicleMods_Menu.elf", "VI Vehicle Mods menu", 15),
     "closefix": (ROOT / "payload" / "closefix" / "closefix.elf", "Close game fix", 15),
     "firstperson": (ROOT / "payload" / "firstperson" / "firstperson.elf", "First person (R3 + Right)", 15),
-    "sigoff": (ROOT / "payload" / "sigoff" / "sigoff.elf", "Archive signature check off", 5),
+    "sigoff": (ROOT / "payload" / "sigoff" / "sigoff.elf", "Signature check off (new cars)", 5),
 }
 
 

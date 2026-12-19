@@ -93,3 +93,13 @@ after the game starts. Web UI, Menu remote: "Connected" means it is attached.
 
 **The car turns into the donor far away.** Past 30 m the game draws the donor's low model; that is
 known and not changed yet.
+
+## New cars (their own name, such as vimod590)
+
+- **The game crashes about 40 s after starting.** A new car's archives need the signature check off before every
+  start: Play, Send the menu, then Signature check off (in that order: the menu ends other payloads), then start
+  the game.
+- **The new car is blocky (flat panels, hexagon wheels).** It has no BVH of its own; the menu lends it its donor's
+  about a minute after the game starts. Spawn it again once the menu says it is active. Menu remote, New cars,
+  shows whether it is done.
+- **Far away it turns into the donor car.** Its distant models are still the donor's (open work).

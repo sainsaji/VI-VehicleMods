@@ -419,6 +419,7 @@
         <div class="list playlist" id="playlist"></div>
         <div class="row"><button class="primary" id="b-menu">Send the menu</button><span class="note" style="margin:0">Best before starting the game (the console then says "start GTA VI now"). Waits about 15 s for the menu's answer.</span>
           <button data-go="remote">Menu remote</button></div>
+        <div class="row"><button id="b-sigoff2">Signature check off</button><span class="note" style="margin:0">Only while a new car (such as vimod590) is on the console: send it <b>after</b> the menu (the menu ends other payloads) and before starting the game, every start. Cars that replace a donor never need it.</span></div>
       </section>
       <section class="card" id="sharebox">
         <h3>Works in game? Share it as a recipe</h3>
@@ -441,8 +442,13 @@
       </section>
       <section class="card">
         <h3>Spawn a car</h3>
-        <div class="row" style="margin-top:0"><button class="primary" data-mquick="coquette">Coquette (your patched car)</button><button data-mquick="tulip">Tulip</button><button data-mquick="vimod590">vimod590</button></div>
+        <div class="row" style="margin-top:0"><button class="primary" data-mquick="coquette">Coquette (your patched car)</button><button data-mquick="tulip">Tulip</button><button data-mquick="vimod590">vimod590 (new car)</button></div>
         <div class="row"><input type="text" id="mr-model" placeholder="model name, such as cheetah2" style="width:240px"><button id="mr-spawn">Spawn</button></div>
+      </section>
+      <section class="card">
+        <h3>New cars</h3>
+        <div class="note" id="mr-newcars" style="margin-top:0">Checking…</div>
+        <p class="note">A new car (its own name, such as vimod590) borrows its donor's BVH: the menu gives it about a minute after the game starts. Spawn it after the menu says it is active; one spawned earlier stays blocky (spawn it again). Far away it still turns into the donor's distant models.</p>
       </section>
     </div>
 
@@ -491,9 +497,9 @@
             <div class="row" style="margin-top:0">
               <button id="b-closefix" title="VI-Patch's close game fix on its own; a game restart undoes it">Close game fix</button>
               <button id="b-firstperson" title="First-person camera: R3 + D-pad Right in game">First person</button>
-              <button id="b-sigoff" title="Research only: send before the game starts. Not needed to import cars.">Signature check off (research)</button>
+              <button id="b-sigoff" title="For new cars only: send after the menu, before the game starts. Not needed for cars that replace a donor.">Signature check off (new cars)</button>
             </div>
-            <p class="note">The menu already applies the close game fix and first person; these are for use without it. Send once the game has loaded. Signature check off is for research on new cars only; normal imports never need it.</p></section>
+            <p class="note">The menu already applies the close game fix and first person; these are for use without it. Send once the game has loaded. Signature check off is for new cars (their own name, own rows): send it after the menu and before every game start while one is on the console. Cars that replace a donor never need it.</p></section>
           <section class="card"><h3>Recordings</h3><div id="recs" class="note">Press Refresh to list the game's latest recordings.</div>
             <div class="row"><button id="b-recs">Refresh</button></div><p class="note" id="recfolder"></p></section>
           <section class="card"><h3>Recent steps</h3><div id="hist" class="list note">Nothing has run since the tool started.</div>
@@ -737,6 +743,13 @@ async function menuPoll() {
   clearTimeout(MR.timer);
   if (S.page !== "remote") return;
   if (!MR.busy) { try { renderMenu(await (await fetch("/api/menu")).json()); } catch (e) { renderMenu({ ok: false, error: e.message }); } }
+  if (!MR.ncAt || Date.now() - MR.ncAt > 5000) {
+    MR.ncAt = Date.now();
+    try { const j = await api("/api/menu", { cmd: "newcars" });
+      $("mr-newcars").textContent = j.ok && j.newcars ? j.newcars.replace(/^new cars: /, "") + (/(\d+) of \1/.test(j.newcars) ? ": ready to spawn." : ": not yet (wait for the menu, or the game is still loading).")
+        : "This menu build has no new-car support: send the menu again from Play.";
+    } catch (e) { $("mr-newcars").textContent = /unknown command/.test(e.message) ? "This menu build has no new-car support: send the menu again from Play." : "The menu does not answer (send it from Play; it needs the game running)."; }
+  }
   MR.timer = setTimeout(menuPoll, 1500);
 }
 $("mr-list").addEventListener("click", (e) => {
@@ -915,7 +928,7 @@ $("b-setup").onclick = () => run({ action: "setup", donor: (project() || {}).don
 // ---- jobs and log ----
 function setRunning(r) {
   S.running = r;
-  document.querySelectorAll("#b-fetch,#b-setup,#b-build,#b-install,#b-restore,#b-menu,#b-scan,#b-prepare,#b-closefix,#b-firstperson,#b-sigoff").forEach((b) => {
+  document.querySelectorAll("#b-fetch,#b-setup,#b-build,#b-install,#b-restore,#b-menu,#b-scan,#b-prepare,#b-closefix,#b-firstperson,#b-sigoff,#b-sigoff2").forEach((b) => {
     if (r) { if (b.dataset.was === undefined) b.dataset.was = b.disabled ? "1" : ""; b.disabled = true; }
     else if (b.dataset.was !== undefined) { b.disabled = b.dataset.was === "1"; delete b.dataset.was; }
   });
@@ -1048,7 +1061,9 @@ $("b-restore").onclick = () => { const d = donorName((project() || {}).donor || 
 $("b-menu").onclick = () => run({ action: "payload", payload: "carlab" });
 $("b-closefix").onclick = () => run({ action: "payload", payload: "closefix" });
 $("b-firstperson").onclick = () => run({ action: "payload", payload: "firstperson" });
-$("b-sigoff").onclick = () => { if (confirm("Research only. Send it with the game CLOSED, then start the game within 10 minutes. Imports never need it. Send?")) run({ action: "payload", payload: "sigoff" }); };
+const sendSigoff = () => { if (confirm("For new cars only. Send it with the game CLOSED and AFTER the menu (the menu ends other payloads), then start the game within 10 minutes. Send?")) run({ action: "payload", payload: "sigoff" }); };
+$("b-sigoff").onclick = sendSigoff;
+$("b-sigoff2").onclick = sendSigoff;
 
 // ==== MAP EDITOR ===================================================================================
 const PART_COLORS = { body: [0.62, 0.63, 0.66], door: [0.15, 0.45, 0.95], mirror: [0.05, 0.7, 0.7], bonnet: [0.96, 0.5, 0.1],
