@@ -2315,3 +2315,8 @@ capstone); the console was not touched.
   its low LOD, so the archetype's hi/mid link is set from something else than the name, the registry lods or
   the streaming slots. Next: find in the eboot where a vehicle archetype gets its HD/mid fragment
   (static), or compare the coquette and vimod590 archetype objects in memory.
+- **Detailed body in the low row (`game/research/exp/sigoff/hilow/`, 398,672,048 bytes, uploaded 15:3x with the
+  game running, index sport size updated, read back):** the car always draws its `vimod590` fragment, so that row
+  now holds the detailed i8 body (`newcar2/bodies/sec_hi`, `rpf9 replace --resource`, `VIMOD_STORE_AS_IS=1`)
+  and shares `coquette_hi`'s dependency and 0xD07A rows (`rename --name @copyrow:0x62367f8c81abab61`; 118 deps,
+  same as `coquette_hi`). Read back: the row body equals `vimod590_hi`'s. Needs sigoff; next start.
