@@ -1930,3 +1930,10 @@ capstone); the console was not touched.
   named 'scipy'**. `start.cmd` makes `.venv` with numpy only. The old UI ran on the system Python, which
   has scipy, so this never showed. Now scipy is in `requirements.txt`, the start scripts check
   `import numpy, scipy`, and the doctor lists scipy as required. Installed into `.venv` (1.18.1).
+- 14:40: next Build failure, in the mid pass: `AssertionError: ('paint', 8164, 5210)`, budget 8051:10753.
+  The paint is many tiny loose bits; Decimate cannot merge separate pieces, so thinning stops short of the
+  vertex budget. `model_car_groups.py` now leaves out the smallest bits by area until the group fits and
+  reports it (`drop_smallest`; connected pieces in numpy, since Blender's Python has no scipy; the first try
+  with scipy failed there). Here: 37 bits, under 0.001 m2. Build m3-competition (reuse the parts, 481 s):
+  hi paint 9,037 tris / 11,834 verts, mid paint 5,170 / 8,049, 156 rows fit in place, **checks PASS,
+  triangle check PASS**. Not installed yet.

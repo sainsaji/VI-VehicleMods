@@ -431,6 +431,42 @@ def thin(ob, vb, tb):
     return pos, nrm, idx, ratio
 
 
+def drop_smallest(pos, nrm, idx, tag, vb, tb):
+    """When thinning cannot reach a budget (a part made of many tiny loose bits: bolts, badges, trim edges;
+    each keeps at least one triangle), leave out the smallest bits by area until the group fits."""
+    n = len(pos)
+    e = np.concatenate([idx[:, [0, 1]], idx[:, [1, 2]], idx[:, [2, 0]]])
+    # connected pieces with numpy only (Blender's Python has no scipy): spread the lowest label
+    # along the edges, with pointer jumping, until nothing changes
+    comp = np.arange(n)
+    while True:
+        m = np.minimum(comp[e[:, 0]], comp[e[:, 1]])
+        new = comp.copy()
+        np.minimum.at(new, e[:, 0], m)
+        np.minimum.at(new, e[:, 1], m)
+        new = new[new]
+        if np.array_equal(new, comp):
+            break
+        comp = new
+    _, comp = np.unique(comp, return_inverse=True)
+    tri_comp = comp[idx[:, 0]]
+    area = 0.5 * np.linalg.norm(np.cross(pos[idx[:, 1]] - pos[idx[:, 0]], pos[idx[:, 2]] - pos[idx[:, 0]]), axis=1)
+    c_area = np.bincount(tri_comp, area, comp.max() + 1)
+    c_verts = np.bincount(comp, minlength=comp.max() + 1)
+    c_tris = np.bincount(tri_comp, minlength=comp.max() + 1)
+    drop, nv, nt = set(), n, len(idx)
+    for c in np.argsort(c_area):
+        if nv <= vb and nt <= tb:
+            break
+        drop.add(int(c)); nv -= c_verts[c]; nt -= c_tris[c]
+    keep_t = ~np.isin(tri_comp, list(drop))
+    idx = idx[keep_t]
+    used = np.unique(idx)
+    remap = np.full(n, -1)
+    remap[used] = np.arange(len(used))
+    return pos[used], nrm[used], remap[idx], tag[used], len(drop), float(c_area[list(drop)].sum()) if drop else 0.0
+
+
 report = []
 for grp, (vb, tb) in budgets.items():
     tags = list(parts.get(grp, {}))
@@ -462,7 +498,10 @@ for grp, (vb, tb) in budgets.items():
         report.append(f"  {grp:9s} {t:34s} {ft:6d} -> {len(idx):6d} tris (ratio {ratio:.2f}, {int(bad.sum())} slivers dropped"
                       + (f", {split} triangles added splitting wide ones" if split else "") + ")")
     pos, nrm, idx, tag = np.concatenate(P_), np.concatenate(N_), np.concatenate(I_), np.concatenate(T_)
-    # the budget is shared out by rounding down, so this always fits; check anyway
+    # the budget is shared out by rounding down, so this fits unless thinning stopped short
+    if len(pos) > vb or len(idx) > tb:
+        pos, nrm, idx, tag, nd, ad = drop_smallest(pos, nrm, idx, tag, vb, tb)
+        report.append(f"  {grp:9s} thinning stopped short of the budget: left out the {nd} smallest bits ({ad:.3f} m2)")
     assert len(pos) <= vb and len(idx) <= tb, (grp, len(pos), len(idx))
     np.savez(os.path.join(out_dir, grp + ".npz"), pos=pos.astype(np.float32), nrm=nrm.astype(np.float32),
              uv=np.zeros((len(pos), 2), np.float32), idx=idx.astype(np.uint32), tag=tag.astype(np.uint8), tags=np.array(tags))
