@@ -2493,3 +2493,18 @@ Next:
   (index 191 files, muscle 662,993,968), read back at five ranges. The name record is still the Coquette's
   (reverted), the text archive with Ford/Mustang stays. Open: whether a `.pbft` row in a `platform:` vehicle
   archive registers in module 17 (lodprobe after the start).
+- **In game (2026-12-20, ~00:1x): still blocky.** lodprobe: the muscle archive's rows **are registered in module
+  17** (`vimod590` slot 22423, `vimod590_mid` 22424, `vimod590_hi` 22425): a `.pbft` row in a `platform:` vehicle
+  archive works, so the BVH archive itself is not needed for new cars (and the menu's +0x78 copy is no longer
+  needed either). archprobe: vimod590 +0x78 = 0x04405797 (its own `.pbft`, slot 22423, set at startup; the menu
+  then left it alone), +0x58 = 0x0140xxxx fragment ref, record from +0x2C0 still zero
+  (`game/research/exp/sigoff/bvhrows/archprobe_after_rows.txt`).
+- So with every BVH present the car still never completes when its registry LODs are its own rows
+  `vimod590_hi/_mid` (renamed Coquette mod-part rows holding the Mustang). With the registry pointing at
+  `coquette_hi/_mid` (lodtest + archfix) it completed and drew detailed. **Open question for next session: why
+  the renamed own LOD rows are not loadable** (2026-12-17 question, now isolated). Ideas: the renamed rows lack
+  something per row (name32, 0xB6F5 content hash, chunk records, their place in the sorted table, the
+  registry's per-LOD data), or the registry entry for vimod590 is not read (h64 order in the registry body).
+  Quick tests: (a) registry lods = coquette_hi / vimod590_mid / vimod590 (one own row at a time); (b) put the
+  Mustang into rows added with `rpf9 add` (fresh rows) instead of renamed ones; (c) compare a renamed row's
+  table cells with coquette_hi's (`rpf9 list --json`).
