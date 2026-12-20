@@ -2508,3 +2508,29 @@ Next:
   Quick tests: (a) registry lods = coquette_hi / vimod590_mid / vimod590 (one own row at a time); (b) put the
   Mustang into rows added with `rpf9 add` (fresh rows) instead of renamed ones; (c) compare a renamed row's
   table cells with coquette_hi's (`rpf9 list --json`).
+
+## Why the own LOD rows don't load: content hash 0 (2026-12-20)
+
+- **Step 1(c), table cells compared** (openrage `list --json` now prints every column's cell as `col_73bc`
+  name64, `col_b707` name32, `col_ba18` 20-byte row, `col_33f7` 24-byte row, `col_b6f5` content hash;
+  `game/research/exp/sigoff/mustang/vehicles_cars_sport.rpf`): `vimod590_hi` / `_mid` / `vimod590` have the
+  same dependency and 0xD07A cells and the same w0/w4/pages as `coquette_hi` / `_mid` / `coquette`, and the
+  20-byte row's offset field (u32 at +12, start >> 4) points at bodies that start like the Coquette's. Body
+  alignment is not it either (1,031 stock rows sit at 16-byte offsets). **The one per-row difference: content
+  hash 0xB6F5 = 0** on our three rows (openrage's body replace zeroes it). Of 1,694 entries only 4 have 0: these
+  three and the replaced registry `0x9191815442ab1459` (read at mount, not streamed).
+- The hash is not checked against the body: `coquette`, `coquette_hi`, `coquette_mid` hold the i8 here and keep
+  the stock hashes (same as `game/donor/vehicles_cars_sport/`), and that car loads. So 0 likely means "no
+  resource" to the streamer, or every 0 row shares one content id.
+- openrage hook `rename --name @sethash:<0xHEX>` writes only that entry's content-hash cell (patch
+  `tools/patches/openrage/0007-content-hash-hook-and-column-dump.patch`; binaries kept as
+  `bin/openrage-cli.before-coldump`, `.before-sethash`).
+- **Test (one change):** the three rows get back the stock hashes of the mod-part rows they were renamed from:
+  `vimod590_hi` 0x2AF0B857EC1F653B (was `0x438a67a13298ef09`), `vimod590_mid` 0x8EFFEF4CE09AE990
+  (`0xae305847745bf469`), `vimod590` 0xC8BA647BC64C6BAD (`0x860b6b21b742bbc0`). Everything else equal: listing
+  diff shows only these 3 cells, bytes differ only at 119,072..127,999 (table). Same size 397,151,712, so the
+  index stays. `game/research/exp/sigoff/chash/vehicles_cars_sport.rpf`, uploaded 2026-12-20 06:05 (console
+  clock), read back at 6 ranges (table, the three rows, 200 MB, last MB).
+- Next start: menu, sigoff, start, `spawn vimod590` after "menu active". Detailed and enterable -> hash 0 was
+  the cause (fix openrage's replace/add to keep or make a nonzero hash). Still blocky -> step 1(a)/(b).
+  Undo: `game/research/exp/sigoff/mustang/vehicles_cars_sport.rpf`.

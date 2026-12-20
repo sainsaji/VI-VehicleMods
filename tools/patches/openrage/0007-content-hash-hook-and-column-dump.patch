@@ -1,0 +1,67 @@
+diff -ruN a/crates/io/or-io/src/container/rpf/gta6_container_table.rs b/crates/io/or-io/src/container/rpf/gta6_container_table.rs
+--- a/crates/io/or-io/src/container/rpf/gta6_container_table.rs	2026-12-20 11:35:33.198244600 +0530
++++ b/crates/io/or-io/src/container/rpf/gta6_container_table.rs	2026-12-20 11:35:33.198244600 +0530
+@@ -362,6 +362,15 @@
+         }
+     }
+ 
++    /// VI-VehicleMods: write entry `e`'s 0xb6f5 content-hash cell as `value`.
++    pub(super) fn set_hash(&mut self, e: usize, value: u64) {
++        if let Some(c) = self.col(GROUP_CONTENT_HASH, 8) {
++            if self.row_of(e, c).is_some() {
++                self.set_cell(e, c, Some(value.to_le_bytes().to_vec()), Vec::new());
++            }
++        }
++    }
++
+     pub(super) fn remove(&mut self, e: usize) {
+         self.index.remove(e);
+         self.relaid = true;
+diff -ruN a/crates/io/or-io/src/container/rpf/gta6_container_write.rs b/crates/io/or-io/src/container/rpf/gta6_container_write.rs
+--- a/crates/io/or-io/src/container/rpf/gta6_container_write.rs	2026-12-20 11:35:33.200258100 +0530
++++ b/crates/io/or-io/src/container/rpf/gta6_container_write.rs	2026-12-20 11:35:33.201248200 +0530
+@@ -626,6 +626,13 @@
+         table.zero_hash(e);
+         return Ok(());
+     }
++    // VI-VehicleMods: "@sethash:<0xHEX>" writes only this entry's 0xb6f5 content hash.
++    if let Some(v) = name.strip_prefix("@sethash:") {
++        let v = u64::from_str_radix(v.trim_start_matches("0x"), 16)
++            .map_err(|_| bad(format!("{v:?} is no hex value")))?;
++        table.set_hash(e, v);
++        return Ok(());
++    }
+     // VI-VehicleMods: "@copyrow:<0xHASH>" makes this entry share the dependency-list and 0xd07a rows
+     // of the entry named by that 64-bit hash (a model moved into a renamed row needs its original's).
+     if let Some(src) = name.strip_prefix("@copyrow:") {
+diff -ruN a/crates/tools/or-cli/src/rpf9.rs b/crates/tools/or-cli/src/rpf9.rs
+--- a/crates/tools/or-cli/src/rpf9.rs	2026-12-20 11:35:33.204160400 +0530
++++ b/crates/tools/or-cli/src/rpf9.rs	2026-12-20 11:35:33.204160400 +0530
+@@ -311,8 +311,27 @@
+         // VI-VehicleMods: each headerless entry's decoded 20-byte row (w0 virtual, w4 flags/physical).
+         let d07a = or_io::container::rpf::gta6_container_write::column_cells(&mount.archive.toc, 0xD07A_10F0_4686_160D, 8).unwrap_or_default();
+         let deps = or_io::container::rpf::gta6_container_write::column_cells(&mount.archive.toc, 0x97C2_7D97_4803_FFEC, 8).unwrap_or_default();
++        // VI-VehicleMods: every other column's raw cell per entry (name64, name32, 20-byte row, content hash).
++        let others: Vec<(u64, Vec<Option<(Vec<u8>, Vec<u8>)>>)> = [
++            (0x73BC_B72D_CE74_F11Fu64, 8usize),
++            (0xB707_6B62_45D3_5FB5, 4),
++            (0xBA18_0AFB_232D_1B4B, 20),
++            (0x33F7_0DFA_F2C5_0989, 24),
++            (0xB6F5_BDB2_C66D_A2E9, 8),
++        ]
++        .iter()
++        .map(|&(h, w)| (h, or_io::container::rpf::gta6_container_write::column_cells(&mount.archive.toc, h, w).unwrap_or_default()))
++        .collect();
+         if let serde_json::Value::Array(items) = &mut value {
+             for (i, item) in items.iter_mut().enumerate() {
++                for (h, cells) in &others {
++                    if let Some(Some((cell, slice))) = cells.get(i) {
++                        item[format!("col_{:04x}", h >> 48)] = serde_json::json!(cell.iter().map(|b| format!("{b:02x}")).collect::<String>());
++                        if !slice.is_empty() {
++                            item[format!("col_{:04x}_slice", h >> 48)] = serde_json::json!(slice.iter().map(|b| format!("{b:02x}")).collect::<String>());
++                        }
++                    }
++                }
+                 if let Some(Some((cell, slice))) = d07a.get(i) {
+                     item["d07a_cell"] = serde_json::json!(cell.iter().map(|b| format!("{b:02x}")).collect::<String>());
+                     item["d07a"] = serde_json::json!(slice.iter().map(|b| format!("{b:02x}")).collect::<String>());
