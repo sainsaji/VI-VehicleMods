@@ -411,7 +411,7 @@
       </section>
       <section class="card">
         <h3>Or as a car patch (for players, no PC tools)</h3>
-        <p>A car patch holds only what your build changed (a few MB). On the console, <b>VehicleMods_Cars.elf</b> rebuilds the car from the game's own files: copy the patch to <code>/data/vimod/cars/</code>, start the game, send the installer at the loading screen, then restart the game. See <code>docs/INSTALL_CARS.md</code>.</p>
+        <p>A car patch holds only what your build changed (a few MB). On the console, <b>VehicleMods_Cars.elf</b> rebuilds the car from the game's own files: send it, open <code>http://&lt;console&gt;:9050</code>, upload the patch and press Install (it restarts the game itself when needed). See <code>docs/INSTALL_CARS.md</code>.</p>
         <div class="row"><button id="b-mkpatch">Make car patch</button><button id="b-putpatch">Copy patch to the console</button><button id="b-cars">Send car installer</button></div>
         <p class="note">Share only patches of models you may share: never of pack cars or other authors' models without permission.</p>
       </section>
@@ -1150,7 +1150,7 @@ $("b-restore").onclick = () => { const d = donorName((project() || {}).donor || 
 $("b-menu").onclick = () => run({ action: "payload", payload: "carlab" });
 $("b-mkpatch").onclick = () => run({ action: "make_patch", name: S.proj });
 $("b-putpatch").onclick = () => run({ action: "put_patch", name: S.proj });
-$("b-cars").onclick = () => { if (confirm("Send the car installer? The game must be running (loading screen is fine); restart it afterwards.")) run({ action: "payload", payload: "cars" }); };
+$("b-cars").onclick = () => { if (confirm("Send the car installer? It stays running with its page on port 9050 and installs any patch in /data/vimod/cars/ that isn't on the console yet.")) run({ action: "payload", payload: "cars" }); };
 $("b-closefix").onclick = () => run({ action: "payload", payload: "closefix" });
 $("b-firstperson").onclick = () => run({ action: "payload", payload: "firstperson" });
 const sendSigoff = () => { if (confirm("For new cars only. Send it with the game CLOSED and AFTER the menu (the menu ends other payloads), then start the game within 10 minutes. Send?")) run({ action: "payload", payload: "sigoff" }); };

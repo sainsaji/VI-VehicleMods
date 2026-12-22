@@ -6,13 +6,21 @@
 replaces a stock car's body, with opening doors, bonnet and boot, and a guided web interface takes you
 from the model to driving it.
 
-[Getting started](docs/GETTING_STARTED.md) · [Workspace tour](docs/WORKSPACE.md) · [Build](docs/BUILD.md) · [Architecture](docs/ARCHITECTURE.md) · [Troubleshooting](docs/TROUBLESHOOTING.md)
+[Getting started](docs/GETTING_STARTED.md) · [Installing cars (players)](docs/INSTALL_CARS.md) · [Workspace tour](docs/WORKSPACE.md) · [Build](docs/BUILD.md) · [Architecture](docs/ARCHITECTURE.md) · [Troubleshooting](docs/TROUBLESHOOTING.md)
 
 Game: GTA VI `PPSA38500` version 01.002.001 (fpkg), with ShadowMount+ 1.7beta12 or newer.
 
 ![A BMW i8 in GTA VI, on the Coquette](docs/img/i8_coquette_ingame.jpg)
 
-## Start
+## Two sides
+
+- **Players** need no PC tools: send one file, **`VehicleMods_Cars.elf`**, then add, remove and spawn cars from
+  a web page on the phone or PC (`http://<console>:9050`). A car comes as a **car patch** (`.vmpatch`, a few MB:
+  only the bytes the car changes); the console rebuilds the car from its own game files. Swapping and removing
+  cars need no game restart. See [Installing cars](docs/INSTALL_CARS.md).
+- **Car makers** use the PC tools below to turn a model into a car and a car patch.
+
+## Start (car makers)
 
 On Windows, double-click **`start.cmd`** (or run `.\start.ps1`). It checks Python, Blender, Docker and
 openrage-cli, says exactly what is missing, and opens the web interface at http://127.0.0.1:8765.
@@ -32,6 +40,9 @@ On Linux or macOS: `./start.sh`. Then follow [Getting started](docs/GETTING_STAR
 | Lamps glow at the new car's lamps | Works on the Coquette |
 | Validate project, offline checks before install | Works |
 | Install over FTP, back to the stock car | Works (ShadowMount+ backport and our AMPR emulator) |
+| Car patches (`.vmpatch`): only the changed bytes, rebuilt on the console | Works (`tools/import/make_patch.py`, "Make car patch") |
+| Player installer `VehicleMods_Cars.elf`: web page, install, remove, spawn, checklist | Works: brings the menu along, restarts the game itself when needed |
+| Swap or remove a car without restarting the game | Works once a donor is in use; the first car on a donor restarts the game once |
 | Spawn the car in game | Works: our menu (`payload/VehicleMods_Menu.elf`, L3 + R3) |
 | The car's own textures, wheels, collision, handling | Not yet: they stay the donor's |
 | A new car next to its donor, with its own name | Research ([findings](docs/findings.md)) |
@@ -75,9 +86,11 @@ The last two need their models, which this repo cannot ship; their maps are here
 
 ## Docs
 
+- [Installing cars](docs/INSTALL_CARS.md): for players, the installer page and car patches.
 - [Getting started](docs/GETTING_STARTED.md): from nothing to your first car.
+- [Car packs](docs/CAR_PACKS.md): ready-made cars from a pack, for your own tests.
 - [Workspace tour](docs/WORKSPACE.md): every screen and every model-map field.
-- [Build](docs/BUILD.md): building openrage-cli, the AMPR emulator and the payloads.
+- [Build](docs/BUILD.md): building openrage-cli, the AMPR emulator and the payloads; `sh docker/build.sh` does it all.
 - [Architecture](docs/ARCHITECTURE.md): how the pieces fit, a build step by step, adding a donor.
 - [Troubleshooting](docs/TROUBLESHOOTING.md): symptom, cause, fix.
 - [Importing cars](docs/importing-cars.md) and [workflow](docs/workflow.md): the command-line reference.
@@ -87,7 +100,9 @@ The last two need their models, which this repo cannot ship; their maps are here
 ## Licences and sharing
 
 Car models are other people's work: most ask for credit, many forbid redistribution. Every patched
-archive contains Rockstar's data. Share the tools and your model maps, never the built archives. The
+archive contains Rockstar's data. Share the tools and your model maps, never the built archives. A car patch
+holds only what a build changed, so it can be passed on when the model's licence allows it (never for pack cars
+or other authors' models without permission). The
 tools build on [openrage](https://github.com/ragetools/openrage), [ampr_emu](https://github.com/drakmor/ampr_emu),
 [ShadowMount+](https://github.com/drakmor/ShadowMountPlus) and
 [vice-mod-menu-ps5](https://github.com/Kuroosh/vice-mod-menu-ps5), with our patches in `tools/patches/`.

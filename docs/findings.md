@@ -2990,3 +2990,13 @@ it, the game restarts, with no PC at all. Checked against our code; nothing buil
   quietly on send (the page chooses). ELF 1,319,136 bytes.
 - Spawn button now on every card while the game runs ("Spawn in game" when installed, "Spawn the stock <donor>" when not, "Spawn what's there now" for another car); before, a donor with no installed card had none (user).
 - **User: after the in-place stock write, Spawn the stock Tulip gave the stock Tulip** (no restart).
+
+## Repo tidy-up (2026-12-22, night)
+
+- Committed the read-only research probes `payload/archdiff`, `fragcheck`, `lodcheck` (sources; from the
+  2026-12-20 LOD research, mentioned above but never committed; ELFs stay ignored).
+- README: "Two sides" (players: one ELF and the page; car makers: the PC tools), new rows in What works (car
+  patches, the player installer, no-restart swaps), docs links (Installing cars, Car packs, `docker/build.sh`),
+  car patches in Licences and sharing. ARCHITECTURE: the car patch, installer and Docker pieces, and a section on
+  car patches and restarts. TROUBLESHOOTING: the player installer. PC UI: the car patch card's text follows the
+  page flow.

@@ -94,6 +94,23 @@ after the game starts. Web UI, Menu remote: "Connected" means it is attached.
 **The car turns into the donor far away.** Past 30 m the game draws the donor's low model; that is
 known and not changed yet.
 
+## The player installer (VehicleMods_Cars.elf)
+
+**The page at `http://<console>:9050` does not open.** Same Wi-Fi? After a console restart it is gone: send
+the ELF again. Sent again while it runs, it says "already running" (that is fine).
+
+**Install says the game's archive is not the one the patch was made for.** The game version differs from the
+one the patch was built for (01.002.001). Nothing was changed.
+
+**Installed without a restart, but the old car still spawns.** The game still had that car loaded: get far
+away from it (or leave and come back), then spawn again. A restart always works.
+
+**Spawn in game says the menu does not answer.** The menu attaches about a minute after the game starts.
+Wait, or press Restart GTA VI on the page (it starts the menu first).
+
+**The checklist shows a ✗.** Each line says what to do; most are fixed by ShadowMount+ running before the
+game, or by the first install (emulator and file index).
+
 ## New cars (their own name, such as vimod590)
 
 - **The game crashes about 40 s after starting.** A new car's archives need the signature check off before every

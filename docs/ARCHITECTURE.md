@@ -29,6 +29,9 @@ ShadowMount+ also loads our build of the **AMPR emulator** (`libSceAmpr.sprx`) w
 | openrage-cli | `bin/openrage-cli` (built, patched) | export and import RPF9 archives and their models |
 | Console | `tools/console/ps5.py` | send payloads, klog, FTP get and put |
 | Donor profiles | `tools/import/profiles/*.json` | the donor's archive, fragment, slots, budgets and transplant rules |
+| Car patches | `tools/import/make_patch.py` | a build minus its stock archive: `<car>.vmpatch` (format `VIMODPT1`: header, changed byte ranges, zlib) |
+| Player installer | `payload/carinstall/` (`VehicleMods_Cars.elf`) | on the console: web page on port 9050, applies patches from the game's own files, the index entry, the emulator, the bundled menu, game restarts |
+| Docker build | `docker/ps5sdk.Dockerfile`, `docker/build.sh` | every shipped file from public pieces, into `dist/` |
 
 ## A model build, step by step
 
@@ -78,3 +81,16 @@ map groups to slots. Detailed models need `model_budgets` and `model_transplant`
 
 [findings.md](findings.md) is the research log: what was tried, what the game does, with dates. It is
 not needed to use the tools.
+
+## Car patches and the player installer
+
+A built archive holds Rockstar's data, so players get a **car patch** instead: `make_patch.py make <car>`
+compares the build with the stock archive and keeps only the changed byte ranges (the C7: 3.99 MB of a
+370 MB archive). On the console, `VehicleMods_Cars.elf` reads the stock archive from the game's own
+`levels_concat.rpf` (at the offset the patch names; the game's files are mounted only while it runs), checks
+its sha256, applies the patch, checks the result's sha256 and lists the file in `ampr_emu.index`.
+
+Restarts: the emulator reads its index at game start and then streams a listed file as the game asks. So the
+first car on a donor needs one restart (the installer does it: closes the game, starts the bundled menu, starts
+the game); after that the installer writes cars, and the stock car, into the served file in place (only the
+changed 1 MiB blocks), and the next spawn shows them without a restart.
