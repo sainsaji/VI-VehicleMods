@@ -16,6 +16,11 @@ fragment in the same layout as the PS5's, and names itself (`coquette_hi.#ft`).
   python tools/import/pack_cars.py export <car> [--lod hi|mid|low] [--pack ...]
       -> <pack>/cars/<car>/<car>_<lod>.gltf (+ .bin, textures), through openrage's fragment export
   python tools/import/pack_cars.py list   [--pack ...]
+  python tools/import/pack_cars.py prepare <car> [--name pk_<car>] [--donor ...]
+      export, tools/blender/pack_car_glb.py (skin baked, metres, hub empties, materials by shader, objects by
+      part bone), car project game/custom/pk_<car>, scan, map (parts.by_object from the bones, roles from
+      Guess roles): then build it like any car (import_car.py build ... --map tools/import/models/pk_<car>.json)
+  python tools/import/pack_cars.py status
 
 Nothing from the pack is run; its files are only read. Built for one person's local tests: the cars
 are other authors' models, so nothing made from them is shared or committed (game/ is git-ignored).
@@ -251,12 +256,112 @@ def export(pack, car, lod="hi"):
     return work / f"{stem}.gltf"
 
 
+# ---- prepare: a car project with its map, ready to build ----------------------------------------------
+PARTS = ("door_d", "door_p", "bonnet", "boot", "mirror_d", "mirror_p")
+# Boxes that pick nothing, for parts the bones already found (the boxes would add body pieces to them)
+NO_BOX = {"door": {"abs_x": [9.0, 9.5]}, "mirror": {"abs_x_min": 9.0}, "bonnet": {"roles": []},
+          "boot": {"abs_x_max": -1}}
+
+
+def car_name(car):
+    return f"pk_{car}"
+
+
+def prepare(pack, car, name=None, donor=None):
+    """Export, make ready (tools/blender/pack_car_glb.py), car project, scan, map: the car is ready to build."""
+    import subprocess
+    import import_car
+    import model_map
+    import project
+    _, cars = load(pack)
+    if car not in cars:
+        sys.exit(f"{car}: not in the pack (pack_cars.py list)")
+    info = cars[car]
+    name = name or car_name(car)
+    donor = donor or info.get("donor") or "coquette_hatch"
+    gltf = Path(pack, "cars", car, f"{car}_hi.gltf")
+    if not gltf.exists():
+        export(pack, car, "hi")
+    d = project.folder(name)
+    d.mkdir(parents=True, exist_ok=True)
+    ready = d / f"{car}_ready.glb"
+    print(f"\n== making {car} ready for the map (Blender)", flush=True)
+    r = subprocess.run([import_car.blender_exe(), "-b", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1",
+                        "--python", str(ROOT / "tools" / "blender" / "pack_car_glb.py"), "--", str(gltf), str(ready)],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    lines = [x[5:] for x in r.stdout.splitlines() if x.startswith("PACK ")]
+    print("\n".join(lines))
+    if r.returncode or not ready.exists():
+        print(r.stdout[-2000:] + r.stderr[-2000:])
+        sys.exit("pack_car_glb.py failed")
+    found = set()
+    for x in lines:
+        if x.startswith("parts from bones:"):
+            found = {p.split()[0] for p in x.split(":", 1)[1].split(",")} & set(PARTS)
+    p = project.save({"name": name, "kind": "model", "source": str(ready.resolve()), "map": name, "donor": donor})
+    (d / "pack.json").write_text(json.dumps({"pack": str(Path(pack).resolve()), "car": car, "title": info.get("title"),
+                                             "make": info.get("make"), "source": info.get("source"),
+                                             "category": info.get("category"), "parts_from_bones": sorted(found)},
+                                            indent=1), encoding="utf-8")
+    print(f"\n== scanning the model", flush=True)
+    scan = project.scan_file(name, ready)
+    r = subprocess.run([import_car.blender_exe(), "-b", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1",
+                        "--python", str(ROOT / "tools" / "blender" / "map_scan.py"), "--", str(ready), str(scan)],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode:
+        print(r.stdout[-2000:] + r.stderr[-2000:])
+        sys.exit("map_scan.py failed")
+    # the map: starter, parts from the bones, roles from Guess roles
+    m = model_map.starter(f"{info.get('title') or car} from the car pack ({car}_hi), parts from its bones")
+    m["wheels"]["empties"] = ["wheel_lf", "wheel_rf", "wheel_lr", "wheel_rr"]
+    m["parts"]["by_object"] = {f"{part}__": part for part in sorted(found)}
+    for key, box in NO_BOX.items():
+        if any(part.startswith(key) for part in found):
+            m["parts"][key].update(box)
+    mp = model_map.map_path(name)
+    mp.write_text(json.dumps(m, indent=2) + "\n", encoding="utf-8")
+    print(f"\n== guessing material roles", flush=True)
+    r = subprocess.run([sys.executable, str(HERE / "guess_roles.py"), name, "--write"], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
+    print(r.stdout[-3000:])
+    if r.returncode:
+        print(r.stderr[-2000:])
+        sys.exit("guess_roles.py failed")
+    print(f"\nready to build: {name} on {donor} (map {mp.name})")
+    return name
+
+
+def status(pack):
+    """Per car: prepared / built / installed, from the car folders (game/custom/pk_<car>)."""
+    import import_car
+    _, cars = load(pack)
+    inst = import_car.installed()
+    on = {v.get("car"): k for k, v in inst.items()}
+    out = {}
+    for car in cars:
+        name = car_name(car)
+        d = ROOT / "game" / "custom" / name
+        st = {"name": name, "stage": "new"}
+        if (d / "pack.json").exists():
+            st["stage"] = "prepared"
+        checks = list(d.glob("out/*/checks.txt"))
+        if checks:
+            text = checks[0].read_text(encoding="utf-8", errors="replace")
+            st["stage"] = "built" if "PASS" in text and "FAIL" not in text else "build failed"
+        if name in on:
+            st["stage"], st["archive"] = "installed", on[name]
+        out[car] = st
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["index", "export", "list"])
+    ap.add_argument("cmd", choices=["index", "export", "list", "prepare", "status"])
     ap.add_argument("car", nargs="?")
     ap.add_argument("--lod", default="hi", choices=list(LODS))
     ap.add_argument("--pack", default=str(DEFAULT_PACK))
+    ap.add_argument("--name", help="car project name (default pk_<car>)")
+    ap.add_argument("--donor", help="donor profile (default: by the car's class)")
     a = ap.parse_args()
     if a.cmd == "index":
         index(a.pack)
@@ -264,6 +369,12 @@ def main():
         if not a.car:
             sys.exit("export needs a car (pack_cars.py list)")
         export(a.pack, a.car, a.lod)
+    elif a.cmd == "prepare":
+        if not a.car:
+            sys.exit("prepare needs a car (pack_cars.py list)")
+        prepare(a.pack, a.car, a.name, a.donor)
+    elif a.cmd == "status":
+        print(json.dumps(status(a.pack), indent=1))
     else:
         _, cars = load(a.pack)
         for c in cars.values():

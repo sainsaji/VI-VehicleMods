@@ -118,7 +118,10 @@ def part_of(pc):
     one_side = lo[0] * hi[0] >= 0 or min(abs(lo[0]), abs(hi[0])) < 0.02
     ax0, ax1 = sorted((abs(lo[0]), abs(hi[0])))
     side = "d" if c[0] < 0 else "p"
-    # objects named as the bonnet go to it whole (a bonnet cut into strips, with its vents)
+    # objects named as a part go to it whole (parts.by_object; model_map.part_of has the same rules)
+    for prefix, part in (P.get("by_object") or {}).items():
+        if pc["obj"].startswith(prefix):
+            return part
     if any(pc["obj"] == o or pc["obj"].startswith(o + ".") for o in P["bonnet"].get("objects", [])):
         return "bonnet"
     m = P["mirror"]

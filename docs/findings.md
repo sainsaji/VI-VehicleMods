@@ -2654,3 +2654,40 @@ Next:
 - `tools/import/pack_cars.py`: `index` (rows, marks, bases, names -> `index.json`, `cars.json` with title, class,
   source link from VEHICLES.md, donor by class: super/sports/sports classics -> Coquette, muscle -> Tulip,
   sedans -> Bogan, SUVs/off-road/bikes none yet), `list`, `export <car> [--lod]` -> `<pack>/cars/<car>/<car>_hi.gltf`.
+
+### Corvette C7 (pack `coquette`) built on the Coquette and installed (2026-12-22, 16:xx)
+
+- **GTA VI materials:** the export names materials `shader_N` with the GTA VI shader hash in extras. On the C7:
+  `4AA38282` (the shared vehicle shader, 57k triangles) holds paint (material index 0 in COLOR_0.w) and the cabin
+  (185, 46, 195, 192, 173), `5A693BBE` (141k, carried textures) the black trim, carbon roof, underside and much of
+  the cabin, `FA9CC069` glass, `03B27476` lamps, `389206D1` lenses, `29648098` the tail-lamp housings. Rendered
+  coloured by shader (scratchpad renders) to check.
+- **`tools/blender/pack_car_glb.py`** (7 s): bakes the skin, keeps the GTA frame (front +Y, +X right), ground =
+  hubs - 0.34 m, empties `wheel_lf/rf/lr/rr` at the wheel bones, materials named by role (`paint`, `interior`,
+  `glass`, `lamp`, `lens`, else `trim_<hash>` / `trim_4aa_<index>` for Guess roles to place). Prepare model is not
+  used: it finds hubs from tyres, and GTA VI fragments have none (wheels are separate models).
+- Our scan takes **one material per object** (each object's first slot): the first try gave Guess roles 3
+  materials. The converter now splits by material, and by **part from the bones**: each face's vertices' bones
+  and their ancestors (`door_dside_f` / `door_pside_f` / `bonnet` / `boot` / `mirror_l` / `mirror_r`; windows and
+  door cards hang under the doors) -> objects `<part>__<material>`. On the C7: doors 12,937 / 12,394 faces,
+  bonnet 8,365, boot 5,962; the mirrors are skinned to the doors (door-mounted, they open with them).
+- New map key **`parts.by_object`** {object prefix: part}, read first in `model_map.part_of` and
+  `model_car_groups.part_of` (same rules; checked in `check_map`). `pack_cars.py prepare <car>` writes it and turns
+  off the box for each part the bones found (the boxes would add body pieces). Without by_object nothing changes.
+  (`project.py validate sample` fails on a missing `bonnet.objects` with or without this change: older map.)
+- `pack_cars.py prepare coquette` -> car `pk_coquette`: export, convert, project, scan, map, Guess roles in 21 s;
+  validate: no errors (only the i8 interior-colour note). Guess roles: paint, interior, glass, lens, lamp by name,
+  engine-bay trim by place, rest black.
+- **The car on the console is `c7pack`**, the same model with a hand-tuned box map made before by_object (bonnet
+  box y_min 0.6 / z_min 0.55 / centre 0.4, boot y -2.15..-0.85 above 0.9 m so the tail lamps stay, mirror centre
+  y -0.1..0.5, `trim_29648098` -> lamp). Build on `coquette_hatch`, 5 min: **checks PASS, triangle check PASS**,
+  bonnet, boot and both doors cut; lattice WARN (bonnet 287 / boot 219 vertices past 2 cm of the donor's cells).
+- **Console set back to no-sigoff** (the align_fix tables need the signature check off): sport = c7pack
+  370,294,544 (stock size), muscle = `custom/i8tulip/out/tulip` 825,162,848 (stock tables), index =
+  `game/ampr_emu.index.console-before` + sport entry - the sedan entry (no sedan file on the console any more; a
+  listed missing file crashes the game) = 185 files, `game/custom/c7pack/console/ampr_emu.index`. The metadata,
+  label and BVH backports stay on disk but are no longer indexed. All three uploaded with
+  **`tools/console/put_verify.py`** (new: upload, size, 1 MiB ranges start / spread / end compared): read-back PASS.
+  Undo: `game/research/exp/sigoff/align_fix/` (sport, muscle, index).
+- Menu sent 16:2x: it attached at once ("menu active"), so the game was running on the old set. Waiting for the
+  user: restart, spawn a Coquette.

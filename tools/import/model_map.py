@@ -31,6 +31,9 @@ ROLES = {
     "drop": "left out of the build",
 }
 
+# parts.by_object: {"<object name prefix>": part}, objects that go to a part whole, before any box
+BY_OBJECT_PARTS = ("door_d", "door_p", "mirror_d", "mirror_p", "bonnet", "boot", "body")
+
 # (key path, kind, help) - kind: range (two numbers, low to high), num, list (of strings)
 FIELDS = [
     ("door.abs_x", "range", "how far from the centre line a door piece lies (|x|, m)"),
@@ -167,6 +170,9 @@ def check_map(d):
                         "Swap the two numbers."))
         elif kind == "list" and not isinstance(v, list):
             out.append(("error", f"parts.{path} must be a list.", ""))
+    bo = parts.get("by_object", {})
+    if not isinstance(bo, dict) or any(not isinstance(k, str) or not k or v not in BY_OBJECT_PARTS for k, v in bo.items()):
+        out.append(("error", "parts.by_object must map object name prefixes to a part: " + ", ".join(BY_OBJECT_PARTS) + ".", ""))
     if isinstance(get(parts, "lamp_y"), list) and len(parts["lamp_y"]) == 2 and all(map(_num, parts["lamp_y"])) \
             and parts["lamp_y"][0] < parts["lamp_y"][1]:
         out.append(("warn", "parts.lamp_y: the headlight line is behind the tail light line.", "The first number is the front one."))
@@ -210,7 +216,11 @@ def part_of(lo, hi, role, obj, P):
     one_side = lo[0] * hi[0] >= 0 or min(abs(lo[0]), abs(hi[0])) < 0.02
     ax0, ax1 = sorted((abs(lo[0]), abs(hi[0])))
     side = "d" if c[0] < 0 else "p"
-    # objects named as the bonnet go to it whole (a bonnet cut into strips, with its vents)
+    # objects named as a part go to it whole: parts.by_object {"<object name prefix>": part} (a rigged
+    # model's pieces by bone, tools/blender/pack_car_glb.py), then bonnet.objects (a bonnet in strips)
+    for prefix, part in (P.get("by_object") or {}).items():
+        if obj.startswith(prefix):
+            return part
     if any(obj == o or obj.startswith(o + ".") for o in P["bonnet"].get("objects", [])):
         return "bonnet"
     m = P["mirror"]
