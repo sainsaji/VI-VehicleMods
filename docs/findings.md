@@ -2734,3 +2734,26 @@ Next:
   archive on the console from the user's own game files plus a **car patch** (only the bytes our build changes),
   writes the backport and the index entry; then the menu ELF as now. No PC tools for the end user, and no
   Rockstar data shared. To start in a new session.
+
+## Car installer: car patch and VehicleMods_Cars.elf (2026-12-22, evening)
+
+Branch `car-installer`. Goal: two ELFs for the end user, no PC tools: `VehicleMods_Cars.elf` rebuilds each car
+archive on the console from the user's own game files plus a car patch, then the menu ELF as now.
+
+- **Step 0, C7 door gap in game:** the user has not looked yet (asked 2026-12-22 evening).
+- **Step 1, car patch (`tools/import/make_patch.py`, format `VIMODPT1` v1):** header (magic, version, stock and
+  result size, stock and result sha256, the stock archive's offset in its container, app0_path, container, car,
+  donor), then the changed byte ranges (at most 1 MiB each, zlib when smaller). `make <car> [--donor]` reads
+  `game/custom/<car>/out/<donor>/<archive>` and the stock `game/donor/...`, checks the stock size and sha256
+  against the profile and refuses builds of another size; `apply` (PC test) checks the stock sha256 and the
+  result sha256 (temp file, then rename); `info` prints the header.
+- **C7 (`c7pack` on `coquette_hatch`): 4,298 ranges, 24,562,893 changed bytes (6.6% of the archive) ->
+  `c7pack.vmpatch` 3,993,334 bytes.** `apply` on the stock archive gives the build byte for byte (`cmp`, result
+  sha256 `456517fa...`). Make + apply: a few seconds each.
+- Merge gap: with 256 bytes, 1,260 ranges and 3,959,698 bytes, but 10% of the range bytes equal the stock
+  (gap fills and chance matches). Now 16 bytes (about one range header): almost the same size, fewer stock bytes
+  along. Tried storing build XOR stock instead: 14,987,780 bytes, and worse, every byte we set to 0 (blanked
+  parts) is then the stock byte itself. Dropped.
+- What a patch still carries: the bytes of every resource our build rewrote, which can include donor data we
+  write back re-laid (kept slots, vertex data moved by the transplant). It holds no whole stock archive and no
+  unchanged resource. `game/` is git-ignored, so patches stay out of git; pack-car patches are local only.
