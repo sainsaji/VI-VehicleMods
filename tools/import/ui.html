@@ -409,6 +409,12 @@
         <div class="row"><button class="primary" id="b-install">Install on the console</button><button class="danger" id="b-restore">Back to the stock car</button></div>
         <p class="note">Uploading while the game runs is fine; the game picks the new car up after a restart. Install replaces whatever car is on this donor now.</p>
       </section>
+      <section class="card">
+        <h3>Or as a car patch (for players, no PC tools)</h3>
+        <p>A car patch holds only what your build changed (a few MB). On the console, <b>VehicleMods_Cars.elf</b> rebuilds the car from the game's own files: send it, open <code>http://&lt;console&gt;:9050</code>, upload the patch and press Install (it restarts the game itself when needed). See <code>docs/INSTALL_CARS.md</code>.</p>
+        <div class="row"><button id="b-mkpatch">Make car patch</button><button id="b-putpatch">Copy patch to the console</button><button id="b-cars">Send car installer</button></div>
+        <p class="note">Share only patches of models you may share: never of pack cars or other authors' models without permission.</p>
+      </section>
     </div>
 
     <!-- 6 PLAY -->
@@ -941,6 +947,7 @@ async function refreshFlow() {
   $("reuse-wrap").hidden = !p || p.kind !== "model";
   $("b-build").disabled = S.running || !p; $("b-validate").disabled = !p;
   $("b-install").disabled = S.running || !f.build || f.steps.install[0] === "blocked";
+  $("b-mkpatch").disabled = $("b-putpatch").disabled = S.running || !f.build;
   $("b-restore").textContent = "Back to the stock " + donorName(p ? p.donor : S.defaultDonor);
   renderBuildInfo(f); renderInstall(f); renderPlay(f);
 }
@@ -1009,7 +1016,7 @@ $("b-setup").onclick = () => run({ action: "setup", donor: (project() || {}).don
 function setRunning(r) {
   S.running = r;
   if (S.page === "packs" && PK.cars.length) drawPacks();
-  document.querySelectorAll("#b-fetch,#b-setup,#b-build,#b-install,#b-restore,#b-menu,#b-scan,#b-prepare,#b-closefix,#b-firstperson,#b-sigoff,#b-sigoff2").forEach((b) => {
+  document.querySelectorAll("#b-fetch,#b-setup,#b-build,#b-install,#b-restore,#b-menu,#b-scan,#b-prepare,#b-closefix,#b-firstperson,#b-sigoff,#b-sigoff2,#b-mkpatch,#b-putpatch,#b-cars").forEach((b) => {
     if (r) { if (b.dataset.was === undefined) b.dataset.was = b.disabled ? "1" : ""; b.disabled = true; }
     else if (b.dataset.was !== undefined) { b.disabled = b.dataset.was === "1"; delete b.dataset.was; }
   });
@@ -1141,6 +1148,9 @@ $("b-install").onclick = () => run({ action: "install", name: S.proj });
 $("b-restore").onclick = () => { const d = donorName((project() || {}).donor || S.defaultDonor);
   if (confirm(`Remove the patched archive from the console? The game shows the stock ${d} after a restart.`)) run({ action: "restore" }); };
 $("b-menu").onclick = () => run({ action: "payload", payload: "carlab" });
+$("b-mkpatch").onclick = () => run({ action: "make_patch", name: S.proj });
+$("b-putpatch").onclick = () => run({ action: "put_patch", name: S.proj });
+$("b-cars").onclick = () => { if (confirm("Send the car installer? It stays running with its page on port 9050 and installs any patch in /data/vimod/cars/ that isn't on the console yet.")) run({ action: "payload", payload: "cars" }); };
 $("b-closefix").onclick = () => run({ action: "payload", payload: "closefix" });
 $("b-firstperson").onclick = () => run({ action: "payload", payload: "firstperson" });
 const sendSigoff = () => { if (confirm("For new cars only. Send it with the game CLOSED and AFTER the menu (the menu ends other payloads), then start the game within 10 minutes. Send?")) run({ action: "payload", payload: "sigoff" }); };

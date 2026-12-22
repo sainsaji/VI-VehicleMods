@@ -2734,3 +2734,269 @@ Next:
   archive on the console from the user's own game files plus a **car patch** (only the bytes our build changes),
   writes the backport and the index entry; then the menu ELF as now. No PC tools for the end user, and no
   Rockstar data shared. To start in a new session.
+
+## Car installer: car patch and VehicleMods_Cars.elf (2026-12-22, evening)
+
+Branch `car-installer`. Goal: two ELFs for the end user, no PC tools: `VehicleMods_Cars.elf` rebuilds each car
+archive on the console from the user's own game files plus a car patch, then the menu ELF as now.
+
+- **Step 0, C7 door gap in game:** the user has not looked yet (asked 2026-12-22 evening).
+- **Step 1, car patch (`tools/import/make_patch.py`, format `VIMODPT1` v1):** header (magic, version, stock and
+  result size, stock and result sha256, the stock archive's offset in its container, app0_path, container, car,
+  donor), then the changed byte ranges (at most 1 MiB each, zlib when smaller). `make <car> [--donor]` reads
+  `game/custom/<car>/out/<donor>/<archive>` and the stock `game/donor/...`, checks the stock size and sha256
+  against the profile and refuses builds of another size; `apply` (PC test) checks the stock sha256 and the
+  result sha256 (temp file, then rename); `info` prints the header.
+- **C7 (`c7pack` on `coquette_hatch`): 4,298 ranges, 24,562,893 changed bytes (6.6% of the archive) ->
+  `c7pack.vmpatch` 3,993,334 bytes.** `apply` on the stock archive gives the build byte for byte (`cmp`, result
+  sha256 `456517fa...`). Make + apply: a few seconds each.
+- Merge gap: with 256 bytes, 1,260 ranges and 3,959,698 bytes, but 10% of the range bytes equal the stock
+  (gap fills and chance matches). Now 16 bytes (about one range header): almost the same size, fewer stock bytes
+  along. Tried storing build XOR stock instead: 14,987,780 bytes, and worse, every byte we set to 0 (blanked
+  parts) is then the stock byte itself. Dropped.
+- What a patch still carries: the bytes of every resource our build rewrote, which can include donor data we
+  write back re-laid (kept slots, vertex data moved by the transplant). It holds no whole stock archive and no
+  unchanged resource. `game/` is git-ignored, so patches stay out of git; pack-car patches are local only.
+- Header now also holds the title id and game version (six strings, header 120 bytes): C7 patch 3,993,357 bytes.
+- **Step 2, `VehicleMods_Cars.elf` (`payload/carinstall`, 793,288 bytes with the emulator inside):**
+  `core.h` is plain C + POSIX (SHA-256, a zlib inflate of our own, as the SDK has neither zlib nor libmd;
+  patch load and streamed apply; AMPRIDX3 read / edit / write, same sort and hash table as
+  `build_ampr_index.py`), so `test_pc.c` runs it on the PC. `main.c`: refuses while `eboot.bin` runs; reads every
+  `*.vmpatch` in `/data/vimod/cars/` (any bad patch, or two patches for one archive: nothing done); per car: skip
+  if the backport already has the result sha256; free-space check; reads `levels_concat.rpf` at the patch's
+  offset from the first of `/mnt/sandbox/<tid>_000/app0`, `/mnt/sandbox/pfsmnt/<tid>-app0-patch0-union`,
+  `.../<tid>-app0` that is big enough (a stock sha256 mismatch tries the next); writes `<backport>.vmtmp`, fsync,
+  rename; then the index entry with the result size (index built from a walk of the game folder if the console
+  has none); emulator written to `/data/shadowmount/fakelib/` only when missing. Removing: a file `uninstall`
+  in the folder puts the stock car back for every patch there, `<car>.remove` for one car (index entry first,
+  then the file); stateless, so the flag stays until the user deletes it. Log: `/data/vimod/cars/install_log.txt`,
+  klog lines `[vimod carinstall]`, a notification per step.
+- PC checks (gcc in Docker): apply of `c7pack.vmpatch` on the stock archive = the build (`cmp`, 7 s); index
+  unchanged round trip, remove entry, and add + replace entries all byte for byte the same as
+  `add_ampr_index_entry.py`; a changed stock byte -> "not the one the patch was made for", a changed patch byte ->
+  "does not unpack", a cut patch -> "bad range". Imports (`pread`, `statfs`, `sceKernelDebugOutText`,
+  `sceKernelSendNotificationRequest`) are all in the SDK's libkernel_sys.
+- Build: `MSYS_NO_PATHCONV=1 docker run --rm -e OUT=VehicleMods_Cars -v "$PWD:/work" -v vi-ps5sdk:/opt/sdk
+  debian:trixie sh /work/payload/build.sh carinstall`, copied to `payload/VehicleMods_Cars.elf`.
+- Open question for the test: the game files are mounted under `/mnt/sandbox` while the game runs (seen now:
+  `PPSA38500_000`, `pfsmnt/PPSA38500-app0`, `-app0-nest`, `-app0-patch0-union`); whether any stays after the game
+  is closed is not known yet.
+- **Step 3, console test (2026-12-22, about 11:20-11:30 console clock):**
+  - With the game closed, `/mnt/sandbox/pfsmnt` is empty and `/mnt/sandbox/PPSA38500_000` is gone: **the game's
+    files are readable only while it runs.** So (one change, rebuilt 793,328 bytes): installing needs the game
+    running (GTA VI has no main menu; at the loading screen is fine), removing needs it closed (it reads no game
+    files, and a listed file that disappears in play would crash). The end of an install says: close the game,
+    send the menu, start again (the emulator reads the index at launch).
+  - `import_car.py restore --donor coquette_hatch` (game closed): index 185 -> 184, sport backport deleted.
+  - `c7pack.vmpatch` uploaded to `/data/vimod/cars/` (put_verify PASS). Installer sent with the game closed:
+    parsed the patch on the console and refused ("start GTA VI ... then send again"). Menu sent, game started.
+  - **Installer sent at the loading screen: installed in under 15 s.** Read `levels_concat.rpf` from
+    `/mnt/sandbox/PPSA38500_000/app0` at 196,090,934,608, stock sha256 ok, wrote the backport (result sha256
+    `456517fa...` matches), index entry added (185 files), emulator already present.
+  - From the PC: `put_verify.py --check-only` against the local build: **read-back PASS** (6 ranges). The index
+    the installer wrote is **byte for byte** `game/custom/c7pack/console/ampr_emu.index` (the one made by hand
+    with the Python tools).
+  - Game closed, menu sent, game started: **the C7 spawns as the Coquette, and the door gap is gone** (user,
+    2026-12-22). This answers step 0 too: the weld fixed the slit in game. The whole chain works: patch ->
+    installer on the console -> game.
+  - User feedback on the flow: the restart after installing is confusing ("should everything be done first
+    itself?"). It stays for now (the game's files are mounted only while it runs; the emulator reads its index
+    early in loading). Open: a way to get the patch onto the console without an FTP program.
+- **Step 4, user guide: `docs/INSTALL_CARS.md`** (the two ELFs, where patches go, add / play / remove, one car per
+  stock car, messages and what to do, a line for car makers).
+
+## Docker build for everything, and car patches in the web UI (2026-12-22, evening)
+
+- **`docker/ps5sdk.Dockerfile`** -> image `vimod-ps5sdk:0.42` from public pieces: Ubuntu 24.04, clang/lld 18.1.3,
+  ps5-payload-sdk **v0.42** release zip (it now ships libc++). Same compiler and the same SDK `libc.a` /
+  `libc++.a` (sha256) as the private `evo-player/ps5-dev:llvm18-sdk-v0.42` image used so far.
+- **`docker/build.sh [--all]`**: builds the emulator, the menu, the car installer (bundling the emulator it just
+  built, `-DSPRX_PATH`), closefix / firstperson / sigoff, and with `--all` openrage-cli, into `dist/build/`; the
+  player files into `dist/release/` (`VehicleMods_Cars.elf`, `VehicleMods_Menu.elf`, `INSTALL_CARS.md`,
+  `SHA256SUMS`). **34 s from clean** without openrage. It leaves `bin/` and `payload/` alone (the build scripts take
+  `AMPR_OUT` / `MENU_OUT` / `OPENRAGE_OUT`; `payload/build.sh` skips its apt and SDK download when
+  `PS5_PAYLOAD_SDK` is set). `dist/` is git-ignored.
+- Byte checks: **menu** from the public image = menu from the evo image, byte for byte (both from today's
+  source). It differs from `payload/VehicleMods_Menu.elf` (5,594 bytes), which was built a minute before menu
+  patch 0009 was committed. **openrage-cli** = `bin/openrage-cli` byte for byte. The **emulator** differs on every
+  build, even twice on the same image, so it can't be compared by bytes (same size, 636,080). The installer from
+  the image is 792,304 bytes (the debian clang 19 build was 793,328).
+- **Not yet run on the console:** the `dist/` menu, emulator and installer. The tested files stay in `payload/` and
+  `bin/` until then.
+- Pitfall found: `make clean` in the menu's tree deletes `include/natives.hpp`, a committed file (restored with
+  git). The build script now only removes `build/`.
+- `.gitattributes`: `*.Dockerfile` LF as well (`*.sh` already was). A Windows text-mode rewrite had put CRLF in
+  the working copies, and `sh` in the container fails on `set -e\r`.
+- **Web UI, Install page:** new card "Or as a car patch": **Make car patch** (`/api/run` `make_patch`:
+  `make_patch.py make <car> --donor <its donor>`, refuses without a build), **Copy patch to the console**
+  (`put_patch`: `put_verify.py` to `/data/vimod/cars/<car>.vmpatch`, with read-back), **Send car installer**
+  (`payload` `cars` = `payload/VehicleMods_Cars.elf`, confirm: game running, restart after), plus a note to share
+  only patches of models one may share. Checked on port 8777: c7pack patch made (exit 0, 3,993,357 bytes),
+  copied with read-back PASS, unknown car refused, the card drawn (headless Edge).
+
+## Feasibility: the whole car build on the console, no PC for players (2026-12-22, evening)
+
+Question (user): one ELF that serves a web page listing recipe cars; the player picks one, the console builds
+it, the game restarts, with no PC at all. Checked against our code; nothing built yet.
+
+- **Web page from an ELF:** yes. Payloads open TCP sockets (our menu's remote on 9045, ShadowMount+'s web API on
+  10101). The player opens `http://<ps5>:<port>` on a phone (or the PS5's browser where it can be reached).
+- **Restart the game itself:** likely. `payload/killgame` already ends the game; launching it again needs a
+  system-service launch call (homebrew launchers do this; not tried here). That would also hide the restart the
+  user found confusing.
+- **Model download on the console:** HTTPS through the SDK's `libSceHttp` / `libSceSsl` stubs, or a bundled TLS
+  library. Many model pages need a login (Sketchfab gives downloads only to signed-in users or by API token), so
+  the page should also take an **upload from the phone**. glTF only: GTA V add-ons come zipped / rar'd in GTA V
+  RPF7 archives with their own keys, far more to port.
+- **The build itself is the big part.** What Blender does in a build is small: glTF import, triangulate, weld
+  (`remove_doubles`), delete, and **DECIMATE** (collapse) in `model_car_groups.py` / `gta5_car_groups.py` /
+  `prepare_glb.py`. Portable C/C++ replacements exist (cgltf for glTF, meshoptimizer's simplify for the
+  decimation, both MIT). Our own steps (`model_car_groups.py` 634 lines, `transplant_groups.py` 392 with numpy,
+  `fit_parts.py`, mid model, coronas, blank parts: about 2,000 lines of Python) would be ported to C++.
+- **openrage** is the largest unknown: 83,000 lines of Rust (the RPF9 scan alone 3,649, `rpf9 import` 1,461,
+  `export` 1,582, plus geometry encoding). Options: cross-compile the needed part for the PS5 (Rust has a FreeBSD
+  target, and the payload SDK's libc is FreeBSD's; untested), or rewrite only what an in-place import needs.
+  The archive keys come from the eboot, which the console has.
+- Results would differ from PC builds (another decimator), so recipes' `expect` counts and byte checks need a
+  console variant. Memory: a 500k-triangle model in a payload process while the game runs (its files are mounted
+  only then) is not measured.
+- **Verdict:** possible, but large: web page, download / upload and auto-restart in days to a couple of weeks;
+  the console build engine (C++ port of our pipeline plus an openrage subset) months. A path that pays off on the
+  way: first take Blender out of the PC build (cgltf + meshoptimizer in Python bindings or a small C++ tool), which
+  is also the portable core for the console.
+
+## Player experience, step 1: the installer gets a web page (2026-12-22, evening)
+
+- `VehicleMods_Cars.elf` now **stays running with a web page on port 9050** (`http://<console>:9050`, made for a
+  phone): game running or closed, one card per patch in `/data/vimod/cars/` (car, donor, game version, state:
+  in your game / not installed / another car on this donor / checking), **Install** (game running),
+  **Put the stock car back** (game closed), **Delete file**, an **upload** button for a `.vmpatch` from the
+  phone (checked with the full patch check before it is kept), the log, and Stop.
+- State "in your game" = the backport's sha256 equals the patch's result sha256, hashed on a worker thread and
+  cached by size and mtime. Jobs run one at a time on the worker; the page polls `/api/state` every 2 s.
+- Sending the ELF still does what it did before (install patches not on the console when the game runs;
+  `.remove` / `uninstall` with the game closed), now quietly when there is nothing to do. Sent again while one
+  copy runs, it asks that copy to do it (`POST /api/autorun`) and exits ("already running").
+- Files: `payload/carinstall/page.html` -> `page.h` (`make_page.py`, generated, committed), server and worker in
+  `main.c` (826,672 bytes).
+- **First send: the server died at once** (connection refused; the log stopped after the start line). Cause: the
+  worker thread's default stack; it keeps the car list (about 32 KB) on its stack. **Fix (one change): 2 MB stack
+  via `pthread_attr_setstacksize`.** Then on the console (game running): `/api/state` lists `c7pack.vmpatch`
+  state 1 (installed, checksum matches); page served; upload of random bytes -> "not a car patch"; upload of
+  a copy of the C7 patch -> kept and listed (state 1); `delete` with `..%2F` refused; delete of the copy ok;
+  second send -> "already running", the first copy did the autorun. Phone-size screenshot (headless Edge,
+  420 px; the right edge looks cut, likely the headless minimum width: check on a phone).
+
+### Step 2: the page restarts the game, and the menu comes with the installer (2026-12-22, evening)
+
+- **The menu ended the page:** vice-mod-menu ends every process named `payload.elf` when it starts (its
+  previous copy), and payloads run under that name. **Fix: `sceKernelSetProcessName("VehicleModsCars")`** at start
+  (the page shows the name: `comm`). Then the menu sent with the page running: it ended only its own old copy
+  (PID 231, `payload.elf`), the page stayed up.
+- **Restart GTA VI** (button on the page, `POST /api/restart`): `sceSystemServiceGetAppIdOfRunningBigApp` +
+  `sceSystemServiceKillApp` (SIGKILL after 30 s as a fallback), then the **bundled menu** (`MENU_PATH`, default
+  `payload/VehicleMods_Menu.elf`, incbin) is sent to the console's own ELF loader on 127.0.0.1:9021, then
+  `sceLncUtilLaunchApp("PPSA38500", NULL, {size, foreground user, 0, 0, 0})`. Libraries:
+  `LIBS=-lSceSystemService -lSceUserService` (new `LIBS` in `payload/build.sh`). ELF 1,318,792 bytes.
+- **Console test (user watching):** kill rc 0 (app id 0xa018), menu sent (499,440 bytes), launch rc 0xc018, game
+  up again: "GTA VI restarted". **User: the game closed and came back by itself.** The menu attached by itself
+  afterwards (its remote on 9045 answers with the menu tree). Skipped intro logos and the menu in game were
+  not confirmed by the user.
+- So a player sends **one ELF**: the installer brings the menu along and restarts the game with it.
+  `docker/build.sh` now bundles its own emulator and menu into the installer.
+
+### One-tap Install / Remove, and a new car for the phone test (2026-12-22, evening)
+
+- **Install** now does it all: if the game is closed it starts it (bundled menu first), waits up to 2 min for
+  the game's files, installs, and **when it wrote the file, restarts the game**. **Put the stock car back**: closes
+  the game if it runs (a listed file that disappears in play would crash it), removes, starts it again. The
+  page confirms before closing a running game. Sending the ELF (autorun) still never starts or closes the game.
+  Deployed (1,318,864 bytes); the user chose to test adding a new car rather than the removal.
+- New test car: pack `gauntlet4` (Challenger Hellcat) **does not export**: openrage stores its body instead of
+  converting it ("1 native"); the same for `gauntlet5`, `dominator`, `stallion`. `vamos`, `phoenix`,
+  `dominatorclassic`, `buccaneer` export. Not looked into.
+- **`pk_phoenix`** (pack `phoenix`, 1977 Pontiac Firebird Trans Am) prepared on the Tulip and built: checks PASS,
+  triangle check PASS, lattice WARN (doors up to 32 cm and boot 15.7 cm past the donor's cells). Patch:
+  8,793 ranges, 36,882,218 changed bytes (4.5% of 825,162,848) -> **2,183,466 bytes**; `apply` gives the build byte
+  for byte. Sent to the user's devices for the upload from the phone (pack car: local only).
+- **Phone test, new car (user):** uploaded `pk_phoenix.vmpatch` on the page, tapped Install: written, result
+  sha256 matches (`e0fc2c68...`), index already listed the muscle archive with the same size, game restarted by
+  itself. **The Tulip is the Firebird in game.** The i8 that sat on the Tulip is replaced.
+- **Bug:** after an upload the card stayed "Checking…" (no job started the check of the donor's current file).
+  Fix: an upload starts a refresh job. Also new: **Spawn in game** on installed cards (game running):
+  `POST /api/spawn?model=<donor model>` -> our menu's remote on 127.0.0.1:9045 (`spawn tulip` /
+  `spawn coquette`; the page maps donor profile -> model), model names checked (`bad;x` refused).
+  ELF 1,318,928 bytes. **User: Spawn in game gave the Firebird.**
+- `docs/INSTALL_CARS.md` rewritten for the one-ELF web-page flow (start, add, spawn, remove, no-phone fallback, messages).
+
+### Firebird: hood decal and hood, and a checklist on the page (2026-12-22, evening)
+
+- **In game (user, shot `game/screenshots/pk_phoenix/20261222_210833.png`):** dark blocky patches on the hood,
+  and the hood does not open (the prompt says it did; the boot opens).
+- Causes: (1) the pack's decal material `trim_412da645` (shader 412DA645: the hood bird, stripes, badges; 440
+  faces on top of the hood, also on the doors) was mapped to `black`, so the decal's quads drew as dark
+  patches. The donor's slots cannot carry the decal texture. (2) The build said "No bonnet piece": the hood is
+  its own island (2,008 faces, x ±0.73, **y 0.49**..2.14, z 0.75..0.95) and the shaker scoop another (892 faces,
+  0.34 m wide), but the bonnet rule wanted y_min 0.9 and min_width 0.6. The Firebird has no bonnet bone (the C7
+  did), so `parts.by_object` only had the doors.
+- **Map change (`models/pk_phoenix.json`, git-ignored):** `trim_412da645` -> `drop`; bonnet `y_min` 0.45,
+  `min_width` 0.3 (two changes in one build: they touch different things and can be told apart in game).
+  Rebuild: bonnet 2,900 triangles (hood + scoop) on `bonnet_mesh`, hinge moved 0.162 m to y 0.525, checks PASS,
+  triangle check PASS, lattice WARN in 4 parts. Patch 2,179,427 bytes, uploaded to the page (card: "another car
+  on this donor", i.e. the first Firebird build). Waiting for the user to tap Install.
+- **Checklist on the page** (user): ShadowMount+ installed (`/data/shadowmount`) and running (port 10101), GTA
+  VI installed (`/user/app/PPSA38500`), AMPR emulator and game file index (else "made with your first car"),
+  free space >= 1 GB, mod menu (port 9045 with the game running). Folded "Checklist: all set", or opened with
+  "N to fix" and a hint per missing item. On this console: all seven pass (979,364 MB free).
+
+### Test setup: install without restart (2026-12-22, evening)
+
+- Question (user): can a car be patched in without a restart? A first car on a donor needs one (the emulator
+  reads its index at game start). For a donor it already serves, maybe: the game streams models from the file.
+  Unknowns: does the emulator keep the backport open (then a rename leaves it reading the old file), and does the
+  game keep the model in memory.
+- **One change:** `Install without restart (test)` (`/api/install?live=1`, card button when another car is on
+  the donor and the game runs): only if the index already lists the archive with this size and the backport
+  has that size; builds into the temp file and checks the result sha256 as before, then **writes only the
+  1 MiB blocks that differ into the existing file** (pwrite, fsync), checks the file's sha256, no rename, no
+  restart. ELF 1,319,144 bytes.
+- The fixed Firebird was installed by the user with the normal Install (restart) before the test was ready:
+  result sha256 `1ec1623f...`. Test car instead: **`i8tulip.vmpatch`** (the i8 on the Tulip, 2,720,781 bytes,
+  8,877 ranges), uploaded; card "another car on this donor".
+- **Result: it works.** Game running, Firebird on the Tulip, user away from it; Install without restart (test)
+  on `i8tulip.vmpatch`: **18 MiB blocks changed in place**, file sha256 checked; then Spawn in game (`spawn
+  tulip`, twice): **the user sees the i8**, no restart, no crash. So the emulator / game read the backport's
+  current bytes when the model streams in again (the in-place write is what makes it visible; a rename was
+  not tried live). Only a swap on a donor that the emulator already serves; one test, with the old car unloaded.
+- **Now the default (user):** Install writes in place without a restart whenever the emulator already serves the
+  donor (game running, index lists the archive with this size, backport present, emulator present), decided
+  after the game is up (Install still starts a closed game first). Otherwise (first car on a donor, or the
+  emulator just installed) it writes a new file and restarts the game as before. The test button and
+  `live=1` are gone; the confirm text follows the card ("another car on this donor" + game running: no
+  restart). ELF 1,319,104 bytes, deployed.
+
+### Stock car in place: no restart for removing either (2026-12-22, evening)
+
+- Why the video's first install would restart: putting the stock car back dropped the donor from the index,
+  so the next car there was a "first car" again. **Change: Put the stock car back with the game running writes
+  the stock archive (read from the game's files, sha256 checked) into the served copy in place** (only the
+  differing 1 MiB blocks, file sha256 checked after). The index entry stays, so the donor stays served (now
+  stock), and the next install there needs no restart either. With the game closed it drops the copy as
+  before (no game files to read then, and nothing to restart). A card whose donor holds the stock copy shows
+  "Not installed" (state 0: backport sha256 = the patch's stock sha256).
+- **Console test (game running):** Put the stock car back on `i8tulip`: "stock car written in place, 63 MiB
+  blocks changed (no restart)", game stayed up, both Tulip cards (i8, Firebird) now "Not installed".
+- Sending the ELF no longer notifies "both replace ...: keep one": patches that share a donor are skipped
+  quietly on send (the page chooses). ELF 1,319,136 bytes.
+- Spawn button now on every card while the game runs ("Spawn in game" when installed, "Spawn the stock <donor>" when not, "Spawn what's there now" for another car); before, a donor with no installed card had none (user).
+- **User: after the in-place stock write, Spawn the stock Tulip gave the stock Tulip** (no restart).
+
+## Repo tidy-up (2026-12-22, night)
+
+- Committed the read-only research probes `payload/archdiff`, `fragcheck`, `lodcheck` (sources; from the
+  2026-12-20 LOD research, mentioned above but never committed; ELFs stay ignored).
+- README: "Two sides" (players: one ELF and the page; car makers: the PC tools), new rows in What works (car
+  patches, the player installer, no-restart swaps), docs links (Installing cars, Car packs, `docker/build.sh`),
+  car patches in Licences and sharing. ARCHITECTURE: the car patch, installer and Docker pieces, and a section on
+  car patches and restarts. TROUBLESHOOTING: the player installer. PC UI: the car patch card's text follows the
+  page flow.

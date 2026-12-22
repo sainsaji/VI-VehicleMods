@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VI Vehicle Mods: cars</title>
+<style>
+  :root { color-scheme: dark; --bg: #121212; --card: #1d1d1d; --line: #2e2e2e; --text: #eee; --muted: #9a9a9a;
+          --accent: #ff7a1a; --ok: #3ecf6e; --warn: #f0b429; --bad: #ff5a5a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; margin: 4px 0 14px; } h1 span { color: var(--accent); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 12px 0; }
+  .game { display: flex; align-items: center; gap: 10px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--muted); flex: none; }
+  .dot.on { background: var(--ok); }
+  .hint { color: var(--muted); font-size: 14px; margin-top: 6px; }
+  .busy { display: none; border-color: var(--accent); }
+  .busy.show { display: block; }
+  .car .name { font-weight: 600; font-size: 17px; }
+  .chip { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 99px; border: 1px solid; margin-left: 6px; vertical-align: 2px; }
+  .chip.ok { color: var(--ok); } .chip.no { color: var(--muted); } .chip.warn { color: var(--warn); } .chip.bad { color: var(--bad); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  button, .file { font: inherit; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--line); background: #2a2a2a; color: var(--text); cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 600; }
+  button.danger { color: var(--bad); }
+  button:disabled { opacity: .4; cursor: default; }
+  input[type=file] { display: none; }
+  .empty { color: var(--muted); }
+  details { color: var(--muted); font-size: 13px; } pre { white-space: pre-wrap; margin: 8px 0 0; }
+  .chk { display: flex; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+  .chk:first-child { border-top: 0; } .chk b { width: 18px; flex: none; text-align: center; }
+  .chk .ok { color: var(--ok); } .chk .no { color: var(--bad); } .chk .later { color: var(--muted); }
+  summary { cursor: pointer; color: var(--text); font-size: 16px; }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #333; padding: 10px 16px; border-radius: 10px; display: none; max-width: 90%; }
+</style>
+</head>
+<body>
+<main>
+  <h1><span>VI Vehicle Mods</span> · cars</h1>
+
+  <div class="card"><div class="game"><div class="dot" id="dot"></div><div><div id="gametext">…</div><div class="hint" id="gamehint"></div></div></div>
+    <div class="row"><button id="restart">Restart GTA VI</button></div></div>
+  <div class="card busy" id="busy"></div>
+
+  <div class="card"><details id="checkbox"><summary id="checksum">Checklist</summary><div id="checks"></div></details></div>
+
+  <div id="cars"></div>
+
+  <div class="card">
+    <div class="name">Add a car</div>
+    <div class="hint">Pick a car patch file (<b>.vmpatch</b>) on this phone. It is checked, then shown above.</div>
+    <div class="row"><label class="file">Choose file…<input type="file" id="pick" accept=".vmpatch"></label></div>
+  </div>
+
+  <div class="card">
+    <details><summary>Log</summary><pre id="log"></pre></details>
+    <div class="row"><button id="stop">Stop this page</button></div>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+// donor profile -> what the player sees, and the model the menu spawns
+const DONORS = { coquette_hatch: ["Coquette (Sports)", "coquette"], tulip: ["Tulip (Muscle)", "tulip"],
+                 bogan: ["Bogan (Sedans)", "bogan"], asterope2: ["Asterope GZ (Sedans)", "asterope2"] };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let S = null;
+function toast(t) { const e = $("toast"); e.textContent = t; e.style.display = "block"; clearTimeout(e.t); e.t = setTimeout(() => e.style.display = "none", 5000); }
+async function post(url, body) {
+  const r = await fetch(url, { method: "POST", body });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) toast(j.error || "failed");
+  refresh();
+  return r.ok;
+}
+function draw() {
+  const g = S.game > 0;
+  $("dot").className = "dot" + (g ? " on" : "");
+  $("gametext").textContent = g ? "GTA VI is running" : "GTA VI is closed";
+  $("gamehint").textContent = g ? "Adding, swapping and removing cars work without a restart (only the very first car on a donor restarts the game)."
+                                : "Install starts GTA VI by itself (it reads the game's files), then restarts it with the car.";
+  $("restart").textContent = g ? "Restart GTA VI" : "Start GTA VI";
+  $("restart").disabled = !!S.busy;
+  $("busy").className = "card busy" + (S.busy ? " show" : "");
+  $("busy").textContent = S.busy ? S.busy_text + "…" : "";
+  const off = S.busy ? "disabled" : "";
+  $("cars").innerHTML = S.cars.length ? S.cars.map((c) => {
+    if (!c.ok) return `<div class="card car"><div class="name">${esc(c.file)} <span class="chip bad">damaged</span></div>
+      <div class="hint">${esc(c.why)}. Copy it again.</div><div class="row"><button class="danger" data-del="${esc(c.file)}" ${off}>Delete file</button></div></div>`;
+    const chip = { 1: ["ok", "In your game"], 0: ["no", "Not installed"], 2: ["warn", "Another car is on this donor"], "-1": ["no", "Checking…"] }[c.state] || ["no", "?"];
+    const donor = (DONORS[c.donor] || [c.donor])[0], spawn = (DONORS[c.donor] || [])[1];
+    return `<div class="card car"><div class="name">${esc(c.car)} <span class="chip ${chip[0]}">${chip[1]}</span></div>
+      <div class="hint">Replaces the ${esc(donor)} · game ${esc(c.version)}</div>
+      <div class="row">
+        ${c.state !== 1 ? `<button class="primary" data-inst="${esc(c.file)}" ${off}>Install</button>` : ""}
+        ${spawn && g ? `<button class="${c.state === 1 ? "primary" : ""}" data-spawn="${esc(spawn)}" ${off}>${c.state === 1 ? "Spawn in game" : c.state === 0 ? "Spawn the stock " + esc(donor.split(" (")[0]) : "Spawn what's there now"}</button>` : ""}
+        ${c.state !== 0 ? `<button data-rm="${esc(c.file)}" ${off}>Put the stock car back</button>` : ""}
+        <button class="danger" data-del="${esc(c.file)}" ${off}>Delete file</button>
+      </div>
+      ${c.state === 1 ? `<div class="hint">In your game as the ${esc(donor.split(" (")[0])}: tap Spawn in game, or spawn it from the menu.</div>` : ""}</div>`;
+  }).join("") : `<div class="card empty">No car patches yet. Add one below.</div>`;
+  const bad = S.checks.filter((c) => c.ok === 0).length;
+  $("checksum").innerHTML = bad ? `Checklist: <span style="color:var(--bad)">${bad} to fix</span>` : `Checklist: <span style="color:var(--ok)">all set</span>`;
+  if (bad && !$("checkbox").dataset.seen) { $("checkbox").open = true; $("checkbox").dataset.seen = 1; }
+  $("checks").innerHTML = S.checks.map((c) => `<div class="chk"><b class="${["no", "ok", "later"][c.ok]}">${["✗", "✓", "–"][c.ok]}</b>
+    <div>${esc(c.name)}${c.hint ? `<div class="hint">${esc(c.hint)}</div>` : ""}</div></div>`).join("");
+  $("log").textContent = S.log.join("\n");
+}
+async function refresh() {
+  try { S = await (await fetch("/api/state")).json(); draw(); } catch (e) { $("gametext").textContent = "The console does not answer"; }
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.spawn) post("/api/spawn?model=" + encodeURIComponent(b.dataset.spawn)).then((ok) => ok && toast("Spawned: look in front of you"));
+  if (b.dataset.inst && confirm(((S.cars.find((y) => y.file === b.dataset.inst) || {}).state === 2 && S.game)
+      ? "Install this car? It replaces the car on its donor without a restart: stay away from that car until it's done, then tap Spawn in game."
+      : "Install this car? The first car on a donor needs a game restart afterwards (unsaved progress is lost).")) post("/api/install?file=" + encodeURIComponent(b.dataset.inst));
+  if (b.dataset.rm && confirm(S.game ? "Put the stock car back? Stay away from that car until it's done, then spawn it." : "Put the stock car back?")) post("/api/remove?file=" + encodeURIComponent(b.dataset.rm));
+  if (b.dataset.del && confirm("Delete " + b.dataset.del + " from the console? (An installed car stays installed.)")) post("/api/delete?file=" + encodeURIComponent(b.dataset.del));
+  if (b.id === "restart" && (!S.game || confirm("Close GTA VI and start it again? Unsaved progress is lost."))) post("/api/restart");
+  if (b.id === "stop" && confirm("Stop this page? Send VehicleMods_Cars.elf again to get it back.")) post("/api/quit");
+});
+$("pick").onchange = async () => {
+  const f = $("pick").files[0]; if (!f) return;
+  if (!f.name.endsWith(".vmpatch")) { toast("Pick a .vmpatch file"); return; }
+  toast("Uploading " + f.name + "…");
+  if (await post("/api/upload?name=" + encodeURIComponent(f.name.replace(/[^A-Za-z0-9._-]/g, "_")), f)) toast(f.name + " added");
+  $("pick").value = "";
+};
+refresh(); setInterval(refresh, 2000);
+</script>
+</body>
+</html>

@@ -21,5 +21,7 @@ for p in /work/tools/patches/vice-mod-menu/*.patch; do
 done
 # include/natives.hpp is committed upstream; -o keeps make from regenerating it (needs the natives dump)
 make -o include/natives.hpp
-cp Vice_Mod_Menu.elf /work/payload/VehicleMods_Menu.elf
-ls -la /work/payload/VehicleMods_Menu.elf
+DEST="${MENU_OUT:-/work/payload/VehicleMods_Menu.elf}"   # docker/build.sh sets it to dist/
+mkdir -p "$(dirname "$DEST")"
+cp Vice_Mod_Menu.elf "$DEST"
+ls -la "$DEST"

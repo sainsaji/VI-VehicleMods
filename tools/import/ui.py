@@ -49,6 +49,9 @@ SCAN = ROOT / "tools" / "blender" / "map_scan.py"
 PREPARE = HERE / "prepare_model.py"
 RECIPES_PY = HERE / "recipes.py"
 PACK_PY = HERE / "pack_cars.py"
+MAKE_PATCH = HERE / "make_patch.py"
+PUT_VERIFY = ROOT / "tools" / "console" / "put_verify.py"
+CARS_DIR = "/data/vimod/cars"  # where payload/carinstall reads car patches
 PACK_DIR = pack_cars.DEFAULT_PACK
 SAMPLE = ROOT / "examples" / "sample-coupe" / "sample_coupe.glb"
 SMP_PORT = 10101  # ShadowMount+'s web API
@@ -80,6 +83,7 @@ PAYLOADS = {
     "closefix": (ROOT / "payload" / "closefix" / "closefix.elf", "Close game fix", 15),
     "firstperson": (ROOT / "payload" / "firstperson" / "firstperson.elf", "First person (R3 + Right)", 15),
     "sigoff": (ROOT / "payload" / "sigoff" / "sigoff.elf", "Signature check off (new cars)", 5),
+    "cars": (ROOT / "payload" / "VehicleMods_Cars.elf", "Car installer (VehicleMods_Cars)", 15),
 }
 
 
@@ -969,6 +973,26 @@ class Handler(BaseHTTPRequestHandler):
                     args += [car, "--donor", donor]
                     title = f"Prepare {car} for the {dname}"
                 if not JOB.start(title, args, "", script=PACK_PY):
+                    return self._json({"ok": False, "error": "another step is still running"}, 409)
+                return self._json({"ok": True})
+            elif action in ("make_patch", "put_patch"):
+                # car patch (tools/import/make_patch.py): only the bytes the build changed; the console
+                # rebuilds the archive from its own game files (payload/carinstall, docs/INSTALL_CARS.md)
+                p = project.load(name)
+                if not p:
+                    return self._json({"ok": False, "error": "no such car"}, 404)
+                donor = valid_donor(p.get("donor"))
+                patch = ROOT / "game" / "custom" / p["name"] / f"{p['name']}.vmpatch"
+                if action == "make_patch":
+                    if not ic.out_archive(p["name"], donor, ic.load_profile(donor)).exists():
+                        return self._json({"ok": False, "error": "build the car first"}, 400)
+                    args, script, title = ["make", p["name"], "--donor", donor], MAKE_PATCH, f"Car patch of {p['name']}"
+                else:
+                    if not patch.exists():
+                        return self._json({"ok": False, "error": "make the car patch first"}, 400)
+                    args, script = [str(patch), f"{CARS_DIR}/{patch.name}"], PUT_VERIFY
+                    title = f"Copy {patch.name} to {CARS_DIR}"
+                if not JOB.start(title, args, "", script=script):
                     return self._json({"ok": False, "error": "another step is still running"}, 409)
                 return self._json({"ok": True})
             elif action == "recipe":

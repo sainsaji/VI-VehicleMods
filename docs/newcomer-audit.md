@@ -14,7 +14,7 @@ branch; the rest are open.
 | 3 | Missing programs | Blender, Docker or openrage-cli missing showed up only as a failure deep in a build. | **Fixed**: `tools/doctor.py` checks each one and prints the exact fix; the Setup page shows the same list. |
 | 4 | Docker | Docker installed but not running gave openrage errors with no hint. | **Fixed**: the doctor asks the engine (`docker info`); a failed step whose log shows a Docker error says "Start Docker Desktop". |
 | 5 | Blender path | The newest Blender was picked by text order, so "Blender 10.0" lost to "Blender 4.2". | **Fixed** in `doctor.py` and `import_car.py`: sorted by version number. |
-| 6 | Building the tools | The README's build commands contain `<ps5 sdk image>` with no word on where that image comes from. The AMPR emulator and the menu cannot be built without it. | **Documented** in [BUILD.md](BUILD.md) (what the image needs, how to check it). Open: publish a ready image or prebuilt binaries. |
+| 6 | Building the tools | The README's build commands contain `<ps5 sdk image>` with no word on where that image comes from. The AMPR emulator and the menu cannot be built without it. | **Documented** in [BUILD.md](BUILD.md) (what the image needs, how to check it). 2026-12-22: `docker/ps5sdk.Dockerfile` builds the image from public pieces and `docker/build.sh` builds everything. |
 | 7 | vimod.env | Had to be copied by hand from `vimod.env.example`. | **Fixed**: the launcher copies it; the Setup page writes the console address and Blender path. |
 
 ## Connecting the console
