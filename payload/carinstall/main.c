@@ -17,6 +17,7 @@
 #include <ifaddrs.h>
 #include <netinet/in.h>
 #include <pthread.h>
+#include <signal.h>
 #include <stdarg.h>
 #include <sys/select.h>
 #include <sys/socket.h>
@@ -37,6 +38,19 @@
 __asm__(".section .rodata\n.balign 16\n.global ampr_sprx\nampr_sprx:\n"
         ".incbin \"" SPRX_PATH "\"\n.global ampr_sprx_end\nampr_sprx_end:\n.previous\n");
 extern const uint8_t ampr_sprx[], ampr_sprx_end[];
+#ifndef MENU_PATH /* the menu, started before the game on a restart; docker/build.sh passes the one it built */
+#define MENU_PATH "../VehicleMods_Menu.elf"
+#endif
+__asm__(".section .rodata\n.balign 16\n.global menu_elf\nmenu_elf:\n"
+        ".incbin \"" MENU_PATH "\"\n.global menu_elf_end\nmenu_elf_end:\n.previous\n");
+extern const uint8_t menu_elf[], menu_elf_end[];
+
+typedef struct { uint32_t size, user_id, app_opt; uint64_t crash_report; uint32_t check_flag; } lnc_param_t;
+int sceLncUtilLaunchApp(const char *title_id, const char **argv, lnc_param_t *param);
+int sceSystemServiceGetAppIdOfRunningBigApp(void);
+int sceSystemServiceKillApp(int app_id, int how, int reason, int core_dump);
+int sceUserServiceInitialize(void *);
+int sceUserServiceGetForegroundUser(int *);
 
 typedef struct { char unused[45]; char message[3075]; } notify_request_t;
 int sceKernelSendNotificationRequest(int, notify_request_t *, size_t, int);
@@ -398,10 +412,79 @@ static void cache_refresh(void) { /* worker thread: hash backports the cache doe
   }
 }
 
+static char busy_text[160];
+/* ---- restarting the game -------------------------------------------------------------------- */
+static int game_pid(void) {
+  int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0};
+  size_t len = 0;
+  if (sysctl(mib, 4, NULL, &len, NULL, 0) || !len) return -1;
+  len += len / 4;
+  char *kp = malloc(len);
+  if (!kp || sysctl(mib, 4, kp, &len, NULL, 0)) { free(kp); return -1; }
+  size_t step = ((struct kinfo_proc *)kp)->ki_structsize;
+  int pid = 0;
+  for (size_t i = 0; step && i < len / step; i++)
+    if (!strcmp(((struct kinfo_proc *)(kp + i * step))->ki_comm, "eboot.bin")) pid = ((struct kinfo_proc *)(kp + i * step))->ki_pid;
+  free(kp);
+  return pid;
+}
+
+/* hands the bundled menu to the console's ELF loader (port 9021), as sending it from a PC does */
+static int start_menu(void) {
+  int s = socket(AF_INET, SOCK_STREAM, 0);
+  struct sockaddr_in a = {0};
+  a.sin_family = AF_INET;
+  a.sin_port = htons(9021);
+  a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  if (s < 0 || connect(s, (struct sockaddr *)&a, sizeof a)) {
+    if (s >= 0) close(s);
+    say("menu: the ELF loader does not answer on port 9021");
+    return -1;
+  }
+  size_t n = (size_t)(menu_elf_end - menu_elf);
+  for (size_t put = 0; put < n;) {
+    ssize_t k = send(s, menu_elf + put, n - put, 0);
+    if (k <= 0) { close(s); say("menu: send failed"); return -1; }
+    put += (size_t)k;
+  }
+  shutdown(s, SHUT_WR);
+  close(s);
+  say("menu sent to the ELF loader (%zu bytes)", n);
+  return 0;
+}
+
+/* close GTA VI (if it runs), start the menu, start GTA VI */
+static int restart_game(const char *title_id) {
+  snprintf(busy_text, sizeof busy_text, "Restarting GTA VI");
+  int pid = game_pid();
+  if (pid > 0) {
+    int app = sceSystemServiceGetAppIdOfRunningBigApp();
+    int rc = app > 0 ? sceSystemServiceKillApp(app, -1, 0, 0) : -1;
+    say("closing the game: app id 0x%x, kill rc 0x%x", app, rc);
+    for (int i = 0; i < 300 && game_pid() > 0; i++) usleep(100000);
+    if (game_pid() > 0) { say("still running after 30 s: SIGKILL %d", pid); kill(pid, SIGKILL); }
+    for (int i = 0; i < 100 && game_pid() > 0; i++) usleep(100000);
+    if (game_pid() > 0) { notify("Cars: could not close GTA VI"); return -1; }
+    sleep(2);
+  }
+  start_menu();
+  sleep(3);
+  int user = -1;
+  sceUserServiceInitialize(NULL);
+  sceUserServiceGetForegroundUser(&user);
+  lnc_param_t prm = {sizeof prm, (uint32_t)user, 0, 0, 0};
+  int rc = sceLncUtilLaunchApp(title_id, NULL, &prm);
+  say("launching %s for user 0x%x: rc 0x%x", title_id, user, rc);
+  for (int i = 0; i < 300 && game_pid() <= 0; i++) usleep(100000);
+  if (game_pid() <= 0) { notify("Cars: GTA VI did not start (0x%x): start it from the home screen", rc); return -1; }
+  notify("Cars: GTA VI restarted");
+  return 0;
+}
+
 /* ---- jobs (one at a time, on a worker thread) -------------------------------------------------- */
-enum { JOB_NONE, JOB_AUTORUN, JOB_INSTALL, JOB_REMOVE, JOB_REFRESH };
+enum { JOB_NONE, JOB_AUTORUN, JOB_INSTALL, JOB_REMOVE, JOB_REFRESH, JOB_RESTART };
 static volatile int job = JOB_NONE, busy = 0, quitting = 0;
-static char job_file[128], busy_text[160];
+static char job_file[128];
 static pthread_cond_t job_cv = PTHREAD_COND_INITIALIZER;
 
 static char ring[48][200];
@@ -507,6 +590,7 @@ static void *worker(void *arg) {
     if (j == JOB_AUTORUN) autorun();
     else if (j == JOB_INSTALL) install_file(file);
     else if (j == JOB_REMOVE) remove_file(file);
+    else if (j == JOB_RESTART) restart_game("PPSA38500");
     snprintf(busy_text, sizeof busy_text, "Checking the cars on the console");
     cache_refresh();
     pthread_mutex_lock(&mu);
@@ -709,6 +793,9 @@ static void handle(int s) {
     snprintf(p, sizeof p, "%s/%s", CARS_DIR, file);
     if (!good_name(file) || unlink(p)) reply_json(s, 400, "{\"error\":\"cannot delete it\"}");
     else { say("deleted %s", file); reply_json(s, 200, "{\"ok\":1}"); }
+  } else if (post && !strncmp(path, "/api/restart", 12)) {
+    if (!start_job(JOB_RESTART, NULL)) reply_json(s, 409, "{\"error\":\"busy: wait for the running step\"}");
+    else reply_json(s, 200, "{\"ok\":1}");
   } else if (post && !strncmp(path, "/api/autorun", 12)) {
     reply_json(s, start_job(JOB_AUTORUN, NULL) ? 200 : 409, "{}");
   } else if (post && !strncmp(path, "/api/quit", 9)) {

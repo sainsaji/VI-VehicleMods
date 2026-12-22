@@ -17,7 +17,7 @@ if [ -z "$PS5_PAYLOAD_SDK" ]; then   # plain debian: fetch the tools (the vimod-
 fi
 cd "/work/payload/$NAME"
 CC="$PS5_PAYLOAD_SDK/bin/prospero-clang"
-# optional: OUT=<file name without .elf>, EXTRA=<extra compiler flags>
+# optional: OUT=<file name without .elf>, EXTRA=<extra compiler flags>, LIBS=<extra -l libraries>
 OUT="${OUT:-$NAME}"
-"$CC" -Wall -O2 $EXTRA -o "$OUT.elf" main.c -lkernel_sys
+"$CC" -Wall -O2 $EXTRA -o "$OUT.elf" main.c -lkernel_sys $LIBS   # LIBS: extra SDK libraries
 ls -la "$OUT.elf"

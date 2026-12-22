@@ -28,9 +28,9 @@ run -e MENU_OUT=$OUT/VehicleMods_Menu.elf $IMAGE \
   sh -c 'if [ -d /work/third_party/vice-mod-menu-ps5 ]; then rm -rf /work/third_party/vice-mod-menu-ps5/build; fi
          sh /work/tools/build-menu.sh'
 
-echo "== car installer (bundles the emulator built above)"
-run -e OUT=$OUT/VehicleMods_Cars -e "EXTRA=-DSPRX_PATH=\"$OUT/libSceAmpr.sprx\"" $IMAGE \
-  sh /work/payload/build.sh carinstall
+echo "== car installer (bundles the emulator and the menu built above)"
+run -e OUT=$OUT/VehicleMods_Cars -e "EXTRA=-DSPRX_PATH=\"$OUT/libSceAmpr.sprx\" -DMENU_PATH=\"$OUT/VehicleMods_Menu.elf\"" \
+  -e "LIBS=-lSceSystemService -lSceUserService" $IMAGE sh /work/payload/build.sh carinstall
 
 echo "== small payloads"
 for p in closefix firstperson sigoff; do

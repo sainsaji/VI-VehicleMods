@@ -36,7 +36,8 @@
 <main>
   <h1><span>VI Vehicle Mods</span> · cars</h1>
 
-  <div class="card game"><div class="dot" id="dot"></div><div><div id="gametext">…</div><div class="hint" id="gamehint"></div></div></div>
+  <div class="card"><div class="game"><div class="dot" id="dot"></div><div><div id="gametext">…</div><div class="hint" id="gamehint"></div></div></div>
+    <div class="row"><button id="restart">Restart GTA VI</button></div></div>
   <div class="card busy" id="busy"></div>
 
   <div id="cars"></div>
@@ -72,6 +73,8 @@ function draw() {
   $("gametext").textContent = g ? "GTA VI is running" : "GTA VI is closed";
   $("gamehint").textContent = g ? "Install cars now. Removing a car needs the game closed."
                                 : "To install a car, start GTA VI (the loading screen is enough). Removing works now.";
+  $("restart").textContent = g ? "Restart GTA VI" : "Start GTA VI";
+  $("restart").disabled = !!S.busy;
   $("busy").className = "card busy" + (S.busy ? " show" : "");
   $("busy").textContent = S.busy ? S.busy_text + "…" : "";
   const off = S.busy ? "disabled" : "";
@@ -87,7 +90,7 @@ function draw() {
         ${c.state !== 0 ? `<button data-rm="${esc(c.file)}" ${off || (g ? "disabled" : "")}>Put the stock car back</button>` : ""}
         <button class="danger" data-del="${esc(c.file)}" ${off}>Delete file</button>
       </div>
-      ${c.state === 1 ? `<div class="hint">Installed. If you installed it just now: close the game, send VehicleMods_Menu.elf, start the game again.</div>` : ""}</div>`;
+      ${c.state === 1 ? `<div class="hint">Installed. If you installed it just now: tap Restart GTA VI above.</div>` : ""}</div>`;
   }).join("") : `<div class="card empty">No car patches yet. Add one below.</div>`;
   $("log").textContent = S.log.join("\n");
 }
@@ -99,6 +102,7 @@ document.addEventListener("click", (e) => {
   if (b.dataset.inst) post("/api/install?file=" + encodeURIComponent(b.dataset.inst));
   if (b.dataset.rm && confirm("Put the stock car back?")) post("/api/remove?file=" + encodeURIComponent(b.dataset.rm));
   if (b.dataset.del && confirm("Delete " + b.dataset.del + " from the console? (An installed car stays installed.)")) post("/api/delete?file=" + encodeURIComponent(b.dataset.del));
+  if (b.id === "restart" && (!S.game || confirm("Close GTA VI and start it again? Unsaved progress is lost."))) post("/api/restart");
   if (b.id === "stop" && confirm("Stop this page? Send VehicleMods_Cars.elf again to get it back.")) post("/api/quit");
 });
 $("pick").onchange = async () => {

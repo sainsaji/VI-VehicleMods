@@ -2886,3 +2886,21 @@ it, the game restarts, with no PC at all. Checked against our code; nothing buil
   a copy of the C7 patch -> kept and listed (state 1); `delete` with `..%2F` refused; delete of the copy ok;
   second send -> "already running", the first copy did the autorun. Phone-size screenshot (headless Edge,
   420 px; the right edge looks cut, likely the headless minimum width: check on a phone).
+
+### Step 2: the page restarts the game, and the menu comes with the installer (2026-12-22, evening)
+
+- **The menu ended the page:** vice-mod-menu ends every process named `payload.elf` when it starts (its
+  previous copy), and payloads run under that name. **Fix: `sceKernelSetProcessName("VehicleModsCars")`** at start
+  (the page shows the name: `comm`). Then the menu sent with the page running: it ended only its own old copy
+  (PID 231, `payload.elf`), the page stayed up.
+- **Restart GTA VI** (button on the page, `POST /api/restart`): `sceSystemServiceGetAppIdOfRunningBigApp` +
+  `sceSystemServiceKillApp` (SIGKILL after 30 s as a fallback), then the **bundled menu** (`MENU_PATH`, default
+  `payload/VehicleMods_Menu.elf`, incbin) is sent to the console's own ELF loader on 127.0.0.1:9021, then
+  `sceLncUtilLaunchApp("PPSA38500", NULL, {size, foreground user, 0, 0, 0})`. Libraries:
+  `LIBS=-lSceSystemService -lSceUserService` (new `LIBS` in `payload/build.sh`). ELF 1,318,792 bytes.
+- **Console test (user watching):** kill rc 0 (app id 0xa018), menu sent (499,440 bytes), launch rc 0xc018, game
+  up again: "GTA VI restarted". **User: the game closed and came back by itself.** The menu attached by itself
+  afterwards (its remote on 9045 answers with the menu tree). Skipped intro logos and the menu in game were
+  not confirmed by the user.
+- So a player sends **one ELF**: the installer brings the menu along and restarts the game with it.
+  `docker/build.sh` now bundles its own emulator and menu into the installer.
