@@ -453,20 +453,24 @@ static int start_menu(void) {
   return 0;
 }
 
-/* close GTA VI (if it runs), start the menu, start GTA VI */
-static int restart_game(const char *title_id) {
-  snprintf(busy_text, sizeof busy_text, "Restarting GTA VI");
+static int close_game(void) {
   int pid = game_pid();
-  if (pid > 0) {
-    int app = sceSystemServiceGetAppIdOfRunningBigApp();
-    int rc = app > 0 ? sceSystemServiceKillApp(app, -1, 0, 0) : -1;
-    say("closing the game: app id 0x%x, kill rc 0x%x", app, rc);
-    for (int i = 0; i < 300 && game_pid() > 0; i++) usleep(100000);
-    if (game_pid() > 0) { say("still running after 30 s: SIGKILL %d", pid); kill(pid, SIGKILL); }
-    for (int i = 0; i < 100 && game_pid() > 0; i++) usleep(100000);
-    if (game_pid() > 0) { notify("Cars: could not close GTA VI"); return -1; }
-    sleep(2);
-  }
+  if (pid <= 0) return 0;
+  snprintf(busy_text, sizeof busy_text, "Closing GTA VI");
+  int app = sceSystemServiceGetAppIdOfRunningBigApp();
+  int rc = app > 0 ? sceSystemServiceKillApp(app, -1, 0, 0) : -1;
+  say("closing the game: app id 0x%x, kill rc 0x%x", app, rc);
+  for (int i = 0; i < 300 && game_pid() > 0; i++) usleep(100000);
+  if (game_pid() > 0) { say("still running after 30 s: SIGKILL %d", pid); kill(pid, SIGKILL); }
+  for (int i = 0; i < 100 && game_pid() > 0; i++) usleep(100000);
+  if (game_pid() > 0) { notify("Cars: could not close GTA VI"); return -1; }
+  sleep(2);
+  return 0;
+}
+
+/* start the menu, then GTA VI (the menu patches the game as it starts) */
+static int launch_game(const char *title_id) {
+  snprintf(busy_text, sizeof busy_text, "Starting GTA VI");
   start_menu();
   sleep(3);
   int user = -1;
@@ -477,8 +481,30 @@ static int restart_game(const char *title_id) {
   say("launching %s for user 0x%x: rc 0x%x", title_id, user, rc);
   for (int i = 0; i < 300 && game_pid() <= 0; i++) usleep(100000);
   if (game_pid() <= 0) { notify("Cars: GTA VI did not start (0x%x): start it from the home screen", rc); return -1; }
+  return 0;
+}
+
+static int restart_game(const char *title_id) {
+  if (close_game() || launch_game(title_id)) return -1;
   notify("Cars: GTA VI restarted");
   return 0;
+}
+
+/* after a launch: wait until the game's files are mounted (needed to read the stock archive) */
+static int wait_game_files(const patch_t *p) {
+  snprintf(busy_text, sizeof busy_text, "Waiting for the game's files");
+  for (int t = 0; t < 120; t++) {
+    for (size_t i = 0; i < NROOTS; i++) {
+      char root[256], src[600];
+      uint64_t size;
+      snprintf(root, sizeof root, ROOTS[i], p->title_id);
+      snprintf(src, sizeof src, "%s/%s", root, p->container);
+      if (!file_size(src, &size) && size >= p->offset + p->stock_size) return 0;
+    }
+    sleep(1);
+  }
+  notify("Cars: the game's files did not appear within 2 minutes");
+  return -1;
 }
 
 /* ---- jobs (one at a time, on a worker thread) -------------------------------------------------- */
@@ -507,16 +533,16 @@ static int load_full(const char *file, patch_t *p) {
 static int install_file(const char *file) {
   patch_t p;
   if (load_full(file, &p)) return -1;
-  int running = game_running();
-  if (running <= 0) {
-    notify("Cars: start GTA VI first (the loading screen is enough): its files can only be read while it runs");
-    patch_free(&p);
-    return -1;
+  /* the game's files can only be read while it runs: start it if needed */
+  if (game_running() <= 0) {
+    notify("Cars: starting GTA VI to read its files...");
+    if (launch_game(p.title_id) || wait_game_files(&p)) { patch_free(&p); return -1; }
   }
   notify("Cars: installing %s on %s...", p.car, p.donor);
   snprintf(busy_text, sizeof busy_text, "Installing %s", p.car);
   char used[256] = "";
   int rc = install_one(&p, used, sizeof used);
+  int wrote = !rc && used[0]; /* install_one names the game folder only when it wrote the file */
   if (!rc && !used[0]) /* already on the console: a game folder in case the index must be built */
     for (size_t r = 0; r < NROOTS && !used[0]; r++) {
       char c[256];
@@ -529,22 +555,20 @@ static int install_file(const char *file) {
     rc = -1;
   }
   if (!rc && ensure_emulator()) rc = -1;
-  if (!rc) notify("Cars: %s installed. Restart the game to drive it", p.car);
+  if (!rc) notify("Cars: %s installed", p.car);
   patch_free(&p);
-  return rc;
+  return rc ? -1 : wrote; /* 1: written, the game must restart to load it */
 }
 
 static int remove_file(const char *file) {
   patch_t p;
   if (load_full(file, &p)) return -1;
-  if (game_running()) {
-    notify("Cars: close GTA VI first to put the stock car back");
-    patch_free(&p);
-    return -1;
-  }
+  int was_running = game_running() > 0; /* a listed file that disappears in play crashes the game */
+  if (was_running && close_game()) { patch_free(&p); return -1; }
   snprintf(busy_text, sizeof busy_text, "Removing %s", p.car);
   int rc = remove_one(&p);
   if (!rc) notify("Cars: stock car back for %s (%s)", p.car, p.donor);
+  if (was_running) launch_game(p.title_id);
   patch_free(&p);
   return rc;
 }
@@ -588,7 +612,7 @@ static void *worker(void *arg) {
     pthread_mutex_unlock(&mu);
     if (j != JOB_REFRESH) cache_refresh();
     if (j == JOB_AUTORUN) autorun();
-    else if (j == JOB_INSTALL) install_file(file);
+    else if (j == JOB_INSTALL && install_file(file) == 1) { cache_refresh(); restart_game("PPSA38500"); }
     else if (j == JOB_REMOVE) remove_file(file);
     else if (j == JOB_RESTART) restart_game("PPSA38500");
     snprintf(busy_text, sizeof busy_text, "Checking the cars on the console");

@@ -2904,3 +2904,18 @@ it, the game restarts, with no PC at all. Checked against our code; nothing buil
   not confirmed by the user.
 - So a player sends **one ELF**: the installer brings the menu along and restarts the game with it.
   `docker/build.sh` now bundles its own emulator and menu into the installer.
+
+### One-tap Install / Remove, and a new car for the phone test (2026-12-22, evening)
+
+- **Install** now does it all: if the game is closed it starts it (bundled menu first), waits up to 2 min for
+  the game's files, installs, and **when it wrote the file, restarts the game**. **Put the stock car back**: closes
+  the game if it runs (a listed file that disappears in play would crash it), removes, starts it again. The
+  page confirms before closing a running game. Sending the ELF (autorun) still never starts or closes the game.
+  Deployed (1,318,864 bytes); the user chose to test adding a new car rather than the removal.
+- New test car: pack `gauntlet4` (Challenger Hellcat) **does not export**: openrage stores its body instead of
+  converting it ("1 native"); the same for `gauntlet5`, `dominator`, `stallion`. `vamos`, `phoenix`,
+  `dominatorclassic`, `buccaneer` export. Not looked into.
+- **`pk_phoenix`** (pack `phoenix`, 1977 Pontiac Firebird Trans Am) prepared on the Tulip and built: checks PASS,
+  triangle check PASS, lattice WARN (doors up to 32 cm and boot 15.7 cm past the donor's cells). Patch:
+  8,793 ranges, 36,882,218 changed bytes (4.5% of 825,162,848) -> **2,183,466 bytes**; `apply` gives the build byte
+  for byte. Sent to the user's devices for the upload from the phone (pack car: local only).

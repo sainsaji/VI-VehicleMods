@@ -71,8 +71,8 @@ function draw() {
   const g = S.game > 0;
   $("dot").className = "dot" + (g ? " on" : "");
   $("gametext").textContent = g ? "GTA VI is running" : "GTA VI is closed";
-  $("gamehint").textContent = g ? "Install cars now. Removing a car needs the game closed."
-                                : "To install a car, start GTA VI (the loading screen is enough). Removing works now.";
+  $("gamehint").textContent = g ? "Installing or removing a car restarts the game (unsaved progress is lost)."
+                                : "Install starts GTA VI by itself (it reads the game's files), then restarts it with the car.";
   $("restart").textContent = g ? "Restart GTA VI" : "Start GTA VI";
   $("restart").disabled = !!S.busy;
   $("busy").className = "card busy" + (S.busy ? " show" : "");
@@ -86,11 +86,11 @@ function draw() {
     return `<div class="card car"><div class="name">${esc(c.car)} <span class="chip ${chip[0]}">${chip[1]}</span></div>
       <div class="hint">Replaces the ${esc(donor)} · game ${esc(c.version)}</div>
       <div class="row">
-        ${c.state !== 1 ? `<button class="primary" data-inst="${esc(c.file)}" ${off || (g ? "" : "disabled")}>Install</button>` : ""}
-        ${c.state !== 0 ? `<button data-rm="${esc(c.file)}" ${off || (g ? "disabled" : "")}>Put the stock car back</button>` : ""}
+        ${c.state !== 1 ? `<button class="primary" data-inst="${esc(c.file)}" ${off}>Install</button>` : ""}
+        ${c.state !== 0 ? `<button data-rm="${esc(c.file)}" ${off}>Put the stock car back</button>` : ""}
         <button class="danger" data-del="${esc(c.file)}" ${off}>Delete file</button>
       </div>
-      ${c.state === 1 ? `<div class="hint">Installed. If you installed it just now: tap Restart GTA VI above.</div>` : ""}</div>`;
+      ${c.state === 1 ? `<div class="hint">In your game: spawn the ${esc(donor.split(" (")[0])} from the menu.</div>` : ""}</div>`;
   }).join("") : `<div class="card empty">No car patches yet. Add one below.</div>`;
   $("log").textContent = S.log.join("\n");
 }
@@ -99,8 +99,8 @@ async function refresh() {
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
-  if (b.dataset.inst) post("/api/install?file=" + encodeURIComponent(b.dataset.inst));
-  if (b.dataset.rm && confirm("Put the stock car back?")) post("/api/remove?file=" + encodeURIComponent(b.dataset.rm));
+  if (b.dataset.inst && (!S.game || confirm("Install this car? GTA VI restarts afterwards (unsaved progress is lost)."))) post("/api/install?file=" + encodeURIComponent(b.dataset.inst));
+  if (b.dataset.rm && confirm(S.game ? "Put the stock car back? GTA VI closes and starts again." : "Put the stock car back?")) post("/api/remove?file=" + encodeURIComponent(b.dataset.rm));
   if (b.dataset.del && confirm("Delete " + b.dataset.del + " from the console? (An installed car stays installed.)")) post("/api/delete?file=" + encodeURIComponent(b.dataset.del));
   if (b.id === "restart" && (!S.game || confirm("Close GTA VI and start it again? Unsaved progress is lost."))) post("/api/restart");
   if (b.id === "stop" && confirm("Stop this page? Send VehicleMods_Cars.elf again to get it back.")) post("/api/quit");
