@@ -1,0 +1,52 @@
+diff -ruN a/crates/io/or-io/src/container/rpf/gta6_container_write.rs b/crates/io/or-io/src/container/rpf/gta6_container_write.rs
+--- a/crates/io/or-io/src/container/rpf/gta6_container_write.rs
++++ b/crates/io/or-io/src/container/rpf/gta6_container_write.rs
+@@ -82,6 +82,15 @@ fn round16(x: u64) -> u64 {
+     (x + 15) & !15
+ }
+ 
++fn round_up(x: u64, align: u64) -> u64 {
++    (x + align - 1) & !(align - 1)
++}
++
++/// VI-VehicleMods: stock RPF9 archives place every large body (> 156 KiB) on a 256 KiB boundary.
++fn body_align(len: u64) -> u64 {
++    if len > 160_000 { 0x40000 } else { 16 }
++}
++
+ /// One run of an output archive, in order.
+ #[derive(Debug, Clone, PartialEq, Eq)]
+ pub enum Rpf9Piece {
+@@ -464,7 +473,7 @@ fn plan_archive<R: Read + Seek>(
+                 at: if at == 0 { u64::MAX } else { at },
+                 len: fresh.len,
+                 keep: fresh
+                     .old
+-                    .filter(|&(_, ext)| fresh.len <= ext)
++                    .filter(|&(s, ext)| fresh.len <= ext && s % body_align(fresh.len) == 0)
+                     .map(|(s, _)| s),
+                 copy: false,
+                 new: 0,
+@@ -502,8 +511,9 @@ fn plan_archive<R: Read + Seek>(
+         places.sort_by_key(|p| (p.at, p.c, p.r));
+         let mut cursor = round16(toc_len).max(first.unwrap_or(0));
+         for p in &mut places {
+-            p.new = cursor;
+-            cursor = round16(cursor + p.len);
++            let at = round_up(cursor, body_align(p.len));
++            p.new = at;
++            cursor = round16(at + p.len);
+         }
+         cursor
+     } else {
+@@ -517,8 +527,9 @@ fn plan_archive<R: Read + Seek>(
+             p.new = match p.keep {
+                 Some(at) => at,
+                 None => {
+-                    let at = cursor;
+-                    cursor = round16(at + p.len);
++                    let at = round_up(cursor, body_align(p.len));
++                    cursor = round16(at + p.len);
+                     at
+                 }
+             };

@@ -2543,3 +2543,13 @@ Next:
   back the known-good set: sport = `newcar2/lodtest`, muscle = `custom/i8tulip/out/tulip`, index =
   `sigoff/ampr_emu.index` (186 files, no `american_final.rpf`), metadata = `newcar3/pack`. Whether chash was ever
   seen in game is not recorded.
+- **User (2026-12-22): none of chash / agy's builds ran in game; the lodtest i8 vimod590 did not work either in
+  agy's session (cause not known).** Test now: **align_fix** uploaded 2026-12-22 09:36 console clock, game not
+  running: sport 370,412,912 (= chash with every body moved by `rpf9 defrag` + patch 0008: same 1,694 entries,
+  every table cell but the 20-byte row offsets equal to chash's, all 1,693 row bodies start identical; vimod590
+  rows at 0x15980000 / _hi 0x14800000 / _mid 0x15140000 with the stock hashes), muscle 784,315,072 (BVH rows
+  vimod590 / _hi / _mid, type 273, 256 KiB-aligned, hashes 0x3DDAF934BFFF96E5 / 0x2DDDF21FCC24FCDA /
+  0x60A2031BCC1EBB53, no zero hash left), index `align_fix/ampr_emu.index` (191 files, includes
+  `american_final.rpf`, which is on the console). Read back at 4 ranges each and the index whole. Two changes
+  against the Dec 19 Mustang set (content hashes and 256 KiB layout), the user's call. Menu and sigoff were sent
+  before the upload, waiting for the game.
