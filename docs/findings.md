@@ -2927,3 +2927,4 @@ it, the game restarts, with no PC at all. Checked against our code; nothing buil
   `POST /api/spawn?model=<donor model>` -> our menu's remote on 127.0.0.1:9045 (`spawn tulip` /
   `spawn coquette`; the page maps donor profile -> model), model names checked (`bad;x` refused).
   ELF 1,318,928 bytes. **User: Spawn in game gave the Firebird.**
+- `docs/INSTALL_CARS.md` rewritten for the one-ELF web-page flow (start, add, spawn, remove, no-phone fallback, messages).

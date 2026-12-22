@@ -1,74 +1,70 @@
 # Putting modded cars in GTA VI (PS5)
 
-Two files do everything. You need no PC tools besides a way to copy a file to the console.
+One file does everything: **`VehicleMods_Cars.elf`**. It brings the in-game menu with it, and you add, remove
+and spawn cars from a web page on your phone (or any browser on the same Wi-Fi).
 
-| File | What it does |
-|---|---|
-| `VehicleMods_Cars.elf` | Puts the cars on the console. Run it once per new car. |
-| `VehicleMods_Menu.elf` | The in-game menu (spawn cars). Send it before every game start. |
-
-A car comes as a **car patch**, a file such as `c7pack.vmpatch` (a few MB). It holds only what the mod
-changes. The installer rebuilds the car on your console from your own copy of the game, so no game files are
-shared.
+A car comes as a **car patch**, a file such as `firebird.vmpatch` (a few MB). It holds only what the mod
+changes. The console rebuilds the car from your own copy of the game, so no game files are shared.
 
 ## What you need
 
 - A PS5 that runs payloads (an ELF loader on port 9021) with **ShadowMount+** installed
-- GTA VI **01.002.001** (PPSA38500). A patch only fits the game version it was made for. On another version
-  the installer refuses and changes nothing.
-- About 400 MB of free space per car
+- GTA VI **01.002.001** (PPSA38500). A patch only fits the game version it was made for; on another version
+  nothing is changed.
+- About 1 GB of free space per car
+- A phone, tablet or PC on the same Wi-Fi as the PS5
+
+## Start
+
+1. Send **`VehicleMods_Cars.elf`** to the console's ELF loader (as you send other payloads).
+2. A notification shows an address such as **`http://192.168.0.12:9050`**. Open it on your phone.
+
+The page stays available until the console is turned off. Send the ELF again after a restart of the console.
 
 ## Add a car
 
-1. Copy the car patch into the console folder **`/data/vimod/cars/`** (with an FTP program, for now). You can
-   put several patches there.
-2. Start GTA VI and leave it at the loading screen.
-3. Send **`VehicleMods_Cars.elf`**. Within about 15 seconds a notification says **"<car> installed"**, then
-   "Close the game, send VehicleMods_Menu.elf, then start the game again".
-4. Close the game.
-5. Send **`VehicleMods_Menu.elf`**.
-6. Start GTA VI and spawn the car from the menu. Each car replaces one stock car, named in the patch's notes
-   (the C7, for example, is spawned as **Sports → Coquette**).
+1. On the page: **Add a car → Choose file…** and pick the `.vmpatch` file. It is checked, then shown as a card.
+2. Tap **Install**. If GTA VI is closed, it starts by itself (it needs the game's files). The car is built
+   (under a minute), then **GTA VI restarts by itself** with the car in it. Unsaved progress is lost, so save
+   first if the game is running.
+3. Once the game has loaded, tap **Spawn in game**, or spawn the car from the menu. Each car replaces one
+   stock car, named on its card (for example "Replaces the Tulip": spawn the Tulip).
 
-Why the restart: the game's files can only be read while the game runs, and the game takes in the new car only
-when it starts.
+## Remove a car
 
-## Play after that
-
-The car stays installed. Each time: send `VehicleMods_Menu.elf`, then start the game.
-
-## Remove cars
-
-The game must be **closed** for this.
-
-- **All cars:** put an empty file named **`uninstall`** in `/data/vimod/cars/` and send `VehicleMods_Cars.elf`.
-  The stock cars are back. Delete `uninstall` when you want cars again; until then, the installer only removes.
-- **One car:** rename its patch from `<car>.vmpatch` to `<car>.remove` and send `VehicleMods_Cars.elf`. Delete
-  the `.remove` file afterwards.
+Tap **Put the stock car back** on its card. If the game runs, it closes, the stock car comes back, and the game
+starts again. **Delete file** only removes the patch file from the console; an installed car stays installed.
 
 ## One car per stock car
 
-Each patch replaces one stock car. Two patches for the same stock car can't both be installed: the installer
-then says "<car1> and <car2> both replace ...: keep one" and does nothing. To swap, take the old patch out of
-the folder and put the new one in.
+Each patch replaces one stock car. Installing a second car for the same stock car replaces the first one (its
+card then says "Another car is on this donor").
+
+## Without a phone
+
+Copy patches into the console folder **`/data/vimod/cars/`** (for example with an FTP program) and send
+`VehicleMods_Cars.elf` with the game running: it installs every patch that isn't on the console yet. Then
+restart the game. To remove: with the game closed, put an empty file named `uninstall` in that folder (all cars)
+or rename a patch to `<car>.remove` (one car), and send the ELF again.
 
 ## When something goes wrong
 
-The installer checks everything before it writes: your game's car file, the patch, and the rebuilt car (each by
-its checksum). On any mismatch it stops and leaves the game as it was. Each run writes a log to
-**`/data/vimod/cars/install_log.txt`**.
+Everything is checked before it's written: your game's car file, the patch, and the rebuilt car (each by its
+checksum). On any mismatch nothing changes. The page's **Log** (and `/data/vimod/cars/install_log.txt`) says
+what happened.
 
 | Message | What to do |
 |---|---|
-| start GTA VI and wait ..., then send again | Start the game first (for adding cars). |
-| close GTA VI first to remove cars | Close the game first (for removing). |
 | not the one the patch was made for | Your game version doesn't match the patch. |
-| game files not found | Is GTA VI installed? Did it get as far as the loading screen? |
+| game files not found / did not appear | Is GTA VI installed? Start it once by hand, then try again. |
 | not enough free space | Free up space on the console. |
-| `<file>`: not a car patch / bad range / ... | The patch file is damaged: copy it again. |
+| not a car patch / bad range / ... | The patch file is damaged: download it again. |
+| the menu does not answer yet | The menu starts about a minute after the game: wait, then tap Spawn again. |
+| The page doesn't open | Same Wi-Fi? Send `VehicleMods_Cars.elf` again (after a console restart it's gone). |
+
+Car patches are for your own console. Don't pass on patches of models whose authors don't allow it.
 
 ## For car makers
 
-Make a patch from a finished build with
+Make a patch from a finished build: web UI → Install → **Make car patch**, or
 `python tools/import/make_patch.py make <car> --donor <profile>` (written as `game/custom/<car>/<car>.vmpatch`).
-`make_patch.py apply` checks it on the PC. Share only patches of models you may share.
