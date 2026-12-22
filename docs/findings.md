@@ -2804,3 +2804,32 @@ archive on the console from the user's own game files plus a car patch, then the
     early in loading). Open: a way to get the patch onto the console without an FTP program.
 - **Step 4, user guide: `docs/INSTALL_CARS.md`** (the two ELFs, where patches go, add / play / remove, one car per
   stock car, messages and what to do, a line for car makers).
+
+## Docker build for everything, and car patches in the web UI (2026-12-22, evening)
+
+- **`docker/ps5sdk.Dockerfile`** -> image `vimod-ps5sdk:0.42` from public pieces: Ubuntu 24.04, clang/lld 18.1.3,
+  ps5-payload-sdk **v0.42** release zip (it now ships libc++). Same compiler and the same SDK `libc.a` /
+  `libc++.a` (sha256) as the private `evo-player/ps5-dev:llvm18-sdk-v0.42` image used so far.
+- **`docker/build.sh [--all]`**: builds the emulator, the menu, the car installer (bundling the emulator it just
+  built, `-DSPRX_PATH`), closefix / firstperson / sigoff, and with `--all` openrage-cli, into `dist/build/`; the
+  player files into `dist/release/` (`VehicleMods_Cars.elf`, `VehicleMods_Menu.elf`, `INSTALL_CARS.md`,
+  `SHA256SUMS`). **34 s from clean** without openrage. It leaves `bin/` and `payload/` alone (the build scripts take
+  `AMPR_OUT` / `MENU_OUT` / `OPENRAGE_OUT`; `payload/build.sh` skips its apt and SDK download when
+  `PS5_PAYLOAD_SDK` is set). `dist/` is git-ignored.
+- Byte checks: **menu** from the public image = menu from the evo image, byte for byte (both from today's
+  source). It differs from `payload/VehicleMods_Menu.elf` (5,594 bytes), which was built a minute before menu
+  patch 0009 was committed. **openrage-cli** = `bin/openrage-cli` byte for byte. The **emulator** differs on every
+  build, even twice on the same image, so it can't be compared by bytes (same size, 636,080). The installer from
+  the image is 792,304 bytes (the debian clang 19 build was 793,328).
+- **Not yet run on the console:** the `dist/` menu, emulator and installer. The tested files stay in `payload/` and
+  `bin/` until then.
+- Pitfall found: `make clean` in the menu's tree deletes `include/natives.hpp`, a committed file (restored with
+  git). The build script now only removes `build/`.
+- `.gitattributes`: `*.Dockerfile` LF as well (`*.sh` already was). A Windows text-mode rewrite had put CRLF in
+  the working copies, and `sh` in the container fails on `set -e\r`.
+- **Web UI, Install page:** new card "Or as a car patch": **Make car patch** (`/api/run` `make_patch`:
+  `make_patch.py make <car> --donor <its donor>`, refuses without a build), **Copy patch to the console**
+  (`put_patch`: `put_verify.py` to `/data/vimod/cars/<car>.vmpatch`, with read-back), **Send car installer**
+  (`payload` `cars` = `payload/VehicleMods_Cars.elf`, confirm: game running, restart after), plus a note to share
+  only patches of models one may share. Checked on port 8777: c7pack patch made (exit 0, 3,993,357 bytes),
+  copied with read-back PASS, unknown car refused, the card drawn (headless Edge).

@@ -21,6 +21,7 @@ apt-get update -qq >/dev/null && apt-get install -y -qq pkg-config libssl-dev cm
 rustup show active-toolchain || rustup toolchain install
 export CARGO_TARGET_DIR=/target
 cargo build --release --bin openrage-cli 2>&1 | grep -E "^error|Finished|could not compile" | head -40
-mkdir -p /work/bin
-cp /target/release/openrage-cli /work/bin/openrage-cli
-ls -la /work/bin/openrage-cli
+DEST="${OPENRAGE_OUT:-/work/bin/openrage-cli}"   # docker/build.sh sets it to dist/
+mkdir -p "$(dirname "$DEST")"
+cp /target/release/openrage-cli "$DEST"
+ls -la "$DEST"

@@ -23,8 +23,11 @@
 #define FAKELIB "/data/shadowmount/fakelib/libSceAmpr.sprx"
 #define MAX_PATCHES 32
 
+#ifndef SPRX_PATH /* the emulator to bundle; docker/build.sh passes the one it built */
+#define SPRX_PATH "../../bin/libSceAmpr.sprx"
+#endif
 __asm__(".section .rodata\n.balign 16\n.global ampr_sprx\nampr_sprx:\n"
-        ".incbin \"../../bin/libSceAmpr.sprx\"\n.global ampr_sprx_end\nampr_sprx_end:\n.previous\n");
+        ".incbin \"" SPRX_PATH "\"\n.global ampr_sprx_end\nampr_sprx_end:\n.previous\n");
 extern const uint8_t ampr_sprx[], ampr_sprx_end[];
 
 typedef struct { char unused[45]; char message[3075]; } notify_request_t;

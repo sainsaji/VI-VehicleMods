@@ -18,6 +18,7 @@ done
 # and a critical line that waits for its flush slows the game to a crawl.
 make -B AMPR_DEBUG_LOG=1 \
   'LOG_DEFINES=-DAMPR_EMU_DEBUG_LOG=1 -DAMPR_EMU_COMMAND_LOG=0 -DAMPR_EMU_DEBUG_LOG_CRITICAL_SYNC_FSYNC=0'
-mkdir -p /work/bin
-cp out/payload-sdk/libSceAmpr.sprx /work/bin/libSceAmpr.sprx
-ls -la /work/bin/libSceAmpr.sprx
+DEST="${AMPR_OUT:-/work/bin/libSceAmpr.sprx}"   # docker/build.sh sets it to dist/
+mkdir -p "$(dirname "$DEST")"
+cp out/payload-sdk/libSceAmpr.sprx "$DEST"
+ls -la "$DEST"

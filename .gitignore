@@ -17,3 +17,4 @@ vimod.env
 # Car-pack maps (tools/import/pack_cars.py prepare): local tests of other authors' models
 tools/import/models/pk_*.json
 tools/import/models/c7pack.json
+dist/
