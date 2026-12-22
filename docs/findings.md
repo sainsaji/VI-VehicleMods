@@ -2597,3 +2597,22 @@ Next:
   its own fragment, its row 871 is loaded but not drawn). Ideas: the definition's 25 joaat("coquette") values
   (split them: name record back to coquette, but which field links seats vs models), or the instance's
   model refs (read a spawned vimod590 entity, not the archetype).
+
+## Real Vehicles Pack (Politohh/gta6-real-vehicles-pack): licence check fails, stopped (2026-12-22)
+
+- Goal was to bring the pack's cars to the PS5 through our import pipeline (branch `pack-cars`). Step 1 is the
+  licence check. It was read through the GitHub API only: nothing was downloaded and nothing from it was run.
+- **What the repo holds:** a README, VEHICLES.md, 16 screenshots, and install/toggle/uninstall scripts. **No model
+  files** (.glb/.fbx/.yft/.ydd). The release `v1.0.0-wip` holds `levels.o6tail.part1/2` (2 x 1.79 GB),
+  `pack-extras.zip` (129 MB) and `SHA256SUMS.txt`: an OpenSix Lite overlay for the **Xbox Series 1.0.2.1**
+  `levels.rpf` / `packs.rpf` under Vodka (PC loader chain), with an `xinput1_4.dll` loader and a Kerosene spawn list.
+  Each car is a replacement over a stock car (e.g. Corvette C7 on `coquette`, Viper on `banshee`).
+- **Licence:** no LICENSE file, no licence on the repo (`license: null`), and none in the release notes or
+  VEHICLES.md. The README says all 157 models were made by **other authors on GTA5-Mods.com and GTAinside.com**
+  ("if you are an original author and would like your model ... removed, please open an issue"). So the
+  packager has no rights of their own to grant. Each car comes under its original author's terms, and most
+  GTA5-Mods cars do not allow reuploads or conversions without permission.
+- The overlay is also a patched copy of Rockstar's archives, which our README rule already rules out sharing.
+- **Result: stopped at step 1.** Nothing was fetched, and no recipes or UI were made. A legal path would go car by
+  car: take a model from its original author's page whose terms allow use and conversion, and make a recipe for it
+  (a recipe holds only a link and a hash, never the model).
