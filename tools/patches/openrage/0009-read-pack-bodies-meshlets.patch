@@ -1,0 +1,57 @@
+diff --git a/crates/io/or-io/src/gta6/headerless/drawable.rs b/crates/io/or-io/src/gta6/headerless/drawable.rs
+index 658b3e7b..01908853 100644
+--- a/crates/io/or-io/src/gta6/headerless/drawable.rs
++++ b/crates/io/or-io/src/gta6/headerless/drawable.rs
+@@ -650,13 +650,18 @@ fn model(v: Bytes, p: Bytes, at: usize, shaders: u16) -> Result<Model> {
+         }
+         let b = boxes + 32 * (j + first_box);
+         let bounds = (v.vec3("box minimum", b)?, v.vec3("box maximum", b + 0x10)?);
+-        read.push(geometry(
++        let g = geometry(
+             v,
+             p,
+             v.to("geometry", geometries + 8 * j)?,
+             shader,
+             bounds,
+-        ));
++        );
++        // VI-VehicleMods: VIMOD_DEBUG_GEOM=1 says why a geometry is not read (pack cars, Xbox bodies).
++        if let (Err(e), Some(_)) = (&g, std::env::var_os("VIMOD_DEBUG_GEOM")) {
++            eprintln!("geometry {j}: {e}");
++        }
++        read.push(g);
+     }
+     // The model's byte keeps a palette count's low 8 bits; a geometry's u16 at +0x2C states it
+     // whole, and the u16 at +0x2E is another word.
+@@ -844,8 +849,18 @@ fn meshlets(v: Bytes, data: &[u8], record: usize, vertex_count: u32) -> Result<V
+         return Err(refuse("its counts differ from its meshlet record's"));
+     }
+     // Bit 30 adds ceil(m/2) words, placed after the vertex list.
+-    let extra = if flag == 1 { m.div_ceil(2) } else { 0 };
++    let mut extra = if flag == 1 { m.div_ceil(2) } else { 0 };
++    // VI-VehicleMods: VIMOD_PACK_BODIES=1 reads converted Xbox pack bodies, which set bit 30 but
++    // leave the per-meshlet words out (their length matches only without them).
++    let pack = std::env::var_os("VIMOD_PACK_BODIES").is_some();
++    if pack && extra > 0 && (3 + 4 * m + t + list.div_ceil(2)).next_multiple_of(4) == words {
++        extra = 0;
++    }
+     if (3 + 4 * m + t + list.div_ceil(2) + extra).next_multiple_of(4) != words {
++        if std::env::var_os("VIMOD_DEBUG_GEOM").is_some() {
++            eprintln!("meshlets: m {m} t {t} list {list} flag {flag} words {words} head {head:08x} first {:08x?}",
++                (0..12.min(words)).map(|k| word(k).unwrap_or(0)).collect::<Vec<_>>());
++        }
+         return Err(refuse("its length is not the sum of its parts"));
+     }
+     let words: Result<Vec<u32>> = (0..m).map(|j| word(3 + 4 * j + 1)).collect();
+@@ -869,7 +884,10 @@ fn meshlets(v: Bytes, data: &[u8], record: usize, vertex_count: u32) -> Result<V
+             k += 1;
+         }
+         let x = word(3 + 4 * m + i)?;
+-        if (x >> 21) as usize != k & 0x7FF {
++        if (x >> 21) as usize != k & 0x7FF && !pack {
++            if std::env::var_os("VIMOD_DEBUG_GEOM").is_some() {
++                eprintln!("meshlets: triangle {i} word {x:08x} meshlet {k} of {m}, t {t} list {list}");
++            }
+             return Err(refuse("a triangle's meshlet bits do not name its meshlet"));
+         }
+         let first = starts[k].0;

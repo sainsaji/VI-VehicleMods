@@ -2616,3 +2616,41 @@ Next:
 - **Result: stopped at step 1.** Nothing was fetched, and no recipes or UI were made. A legal path would go car by
   car: take a model from its original author's page whose terms allow use and conversion, and make a recipe for it
   (a recipe holds only a link and a hash, never the model).
+
+### Local use only: the pack fetched and read (2026-12-22)
+
+- User: the pack is for **their own local tests** of how these cars look through our pipeline; nothing made from
+  it is shared or committed. Fetched into `game/packs/real-vehicles/` (git-ignored): `repo/` (shallow clone,
+  scripts not run), `release/` (`pack-extras.zip` unzipped to `extras/`, `levels.o6tail` = part1 + part2, all
+  SHA-256 as in `SHA256SUMS.txt`, 3,581,246,160 bytes).
+- **Format (OpenSix Lite):** `mods/opensix-lite.txt` lists 1,103 lines in 9 packs: `redirect <archive id> <record at>
+  <chunk row at> <20-byte resource record> <kind> <chunk words>` (670) and `add <archive id> <kind> <chunk words>
+  <column>=<cell> ...` (402, all into `1219834F87086CD0`, the pack's textures). Columns are our RPF9 columns
+  (`73bc` name64, `ba18` 20-byte row, `d07a`). The 20-byte record: u32 system size, u32 graphics size, u32 stored/16,
+  **u32 offset/16 from the start of its nested archive inside the Xbox `levels.rpf`**, type byte at +16.
+  `levels.o6meta` keeps the Xbox `levels.rpf` size (76,155,065,056, as in OpenSix's extents list) and header.
+- Archive ids are nested-archive header ids (the 8 bytes at +0x10, outside the signature), not names: none matched
+  hash64 of any path form (our levels concat names are `hash64("levels/americas/vehicles/<archive>")`).
+- **Bodies found without the Xbox archive:** each stored body in the tail starts 16-aligned with 16 zero bytes and a
+  zlib header (974 marks). Per archive, the base K with `offset - K = tail position` was solved by voting: every
+  type-3 row of all 20 archives lands on a mark. Chunk words decode as RPF9 chunk format 2; every body inflates to
+  exactly system + graphics size.
+- **Each body names itself** (`coquette_hi.#ft` in its virtual section): 534 bodies, 178 models (157 cars plus
+  pickup-bed variants), each with low / `_mid` / `_hi`. On our donors' own slots: `coquette` = **Chevrolet Corvette
+  C7 Stingray**, `tulip`, `tulip2`, `bogan`.
+- **The Xbox fragment is the PS5 layout:** wrapped as our patch-0005 `VIMODSEC` loose form, `rpf9 add`ed to a copy of
+  the tiny `vehicle_common.rpf` and exported with `rpf9 export --as open`, openrage reads skeleton (358 nodes, GTA
+  vehicle bones), materials and 12 embedded textures. `rpf9 replace` refuses headerless rows ("replace it with its
+  loose form"); `add` takes VIMODSEC.
+- First export: 16 of 36 geometries "without positions". With a debug print (`VIMOD_DEBUG_GEOM=1`): every vertex
+  buffer and declaration passes; **the index buffers set bit 30 (per-meshlet bone words) but leave those words out**:
+  the length matches the measured layout exactly without them (e.g. m 496, t 57,017, list 61,446: 89,728 words =
+  3 + 4m + t + list/2, padded). Two geometries also have one triangle whose meshlet bits name meshlet 0 inside
+  meshlet 1 (word 0x00008080, at triangle 128). openrage patch **0009** (`tools/patches/openrage/0009-read-pack-bodies-meshlets.patch`):
+  with `VIMOD_PACK_BODIES=1` both are accepted; stock reads unchanged. Old binary kept as `bin/openrage-cli.before-packs`.
+- Result: the pack's `coquette_hi` exports with all 36 geometries, 176,473 vertices: a clean Corvette C7 (doors,
+  bonnet, mirrors, badges, quad exhausts, suspension; no wheels: they are separate models, and our build keeps the
+  donor's). 5.8 s per car.
+- `tools/import/pack_cars.py`: `index` (rows, marks, bases, names -> `index.json`, `cars.json` with title, class,
+  source link from VEHICLES.md, donor by class: super/sports/sports classics -> Coquette, muscle -> Tulip,
+  sedans -> Bogan, SUVs/off-road/bikes none yet), `list`, `export <car> [--lod]` -> `<pack>/cars/<car>/<car>_hi.gltf`.
