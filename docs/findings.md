@@ -2989,3 +2989,4 @@ it, the game restarts, with no PC at all. Checked against our code; nothing buil
 - Sending the ELF no longer notifies "both replace ...: keep one": patches that share a donor are skipped
   quietly on send (the page chooses). ELF 1,319,136 bytes.
 - Spawn button now on every card while the game runs ("Spawn in game" when installed, "Spawn the stock <donor>" when not, "Spawn what's there now" for another car); before, a donor with no installed card had none (user).
+- **User: after the in-place stock write, Spawn the stock Tulip gave the stock Tulip** (no restart).
