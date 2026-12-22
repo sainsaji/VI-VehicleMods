@@ -18,8 +18,8 @@ Format, version 1 (little-endian):
   32 32  stock sha256            64 32  result sha256
   96  8  offset of the stock archive in its container (levels_concat.rpf)
   104 4  range count
-  108 2  length of app0_path     110 2  length of container   112 2  length of car   114 2  length of donor
-  116    app0_path, container, car, donor (UTF-8, no terminator)
+  108 2 x 6  lengths of app0_path, container, car, donor, title id, game version
+  120    those six strings (UTF-8, no terminator)
   then per range: u64 offset, u32 length, u32 stored, `stored` bytes (zlib stream if stored < length,
   else the raw bytes): the build's bytes. Changed runs closer than 16 bytes (about a range header)
   are merged, so few stock bytes ride along. A range is at most 1 MiB; ranges are sorted and do not
@@ -38,7 +38,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 MAGIC = b"VIMODPT1"
 VERSION = 1
-HEAD = struct.Struct("<8sIIQQ32s32sQIHHHH")
+HEAD = struct.Struct("<8sIIQQ32s32sQIHHHHHH")
 RANGE = struct.Struct("<QII")
 MAX_RANGE = 1 << 20
 GAP = 16           # changed runs closer than this become one range
@@ -95,7 +95,8 @@ def make(build, stock, prof, car, donor, out):
         sys.exit(f"stock archive sha256 {stock_sha.hex()} is not the profile's {a['sha256']}")
     result_sha = sha256(build)
     runs = changed_runs(stock, build)
-    strings = [s.encode() for s in (a["app0_path"], a["container"], car, donor)]
+    strings = [s.encode() for s in (a["app0_path"], a["container"], car, donor,
+                                    prof["game"]["title_id"], prof["game"]["version"])]
     body = bytearray()
     raw = 0
     with open(build, "rb") as f:
@@ -134,7 +135,8 @@ def read(patch):
     if pos != len(data):
         sys.exit(f"car patch has {len(data) - pos} bytes past its last range")
     meta = dict(stock_size=ssize, result_size=rsize, stock_sha256=ssha.hex(), result_sha256=rsha.hex(),
-                offset=offset, app0_path=strings[0], container=strings[1], car=strings[2], donor=strings[3])
+                offset=offset, app0_path=strings[0], container=strings[1], car=strings[2], donor=strings[3],
+                title_id=strings[4], game_version=strings[5])
     return meta, ranges
 
 

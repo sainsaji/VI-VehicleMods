@@ -2757,3 +2757,27 @@ archive on the console from the user's own game files plus a car patch, then the
 - What a patch still carries: the bytes of every resource our build rewrote, which can include donor data we
   write back re-laid (kept slots, vertex data moved by the transplant). It holds no whole stock archive and no
   unchanged resource. `game/` is git-ignored, so patches stay out of git; pack-car patches are local only.
+- Header now also holds the title id and game version (six strings, header 120 bytes): C7 patch 3,993,357 bytes.
+- **Step 2, `VehicleMods_Cars.elf` (`payload/carinstall`, 793,288 bytes with the emulator inside):**
+  `core.h` is plain C + POSIX (SHA-256, a zlib inflate of our own, as the SDK has neither zlib nor libmd;
+  patch load and streamed apply; AMPRIDX3 read / edit / write, same sort and hash table as
+  `build_ampr_index.py`), so `test_pc.c` runs it on the PC. `main.c`: refuses while `eboot.bin` runs; reads every
+  `*.vmpatch` in `/data/vimod/cars/` (any bad patch, or two patches for one archive: nothing done); per car: skip
+  if the backport already has the result sha256; free-space check; reads `levels_concat.rpf` at the patch's
+  offset from the first of `/mnt/sandbox/<tid>_000/app0`, `/mnt/sandbox/pfsmnt/<tid>-app0-patch0-union`,
+  `.../<tid>-app0` that is big enough (a stock sha256 mismatch tries the next); writes `<backport>.vmtmp`, fsync,
+  rename; then the index entry with the result size (index built from a walk of the game folder if the console
+  has none); emulator written to `/data/shadowmount/fakelib/` only when missing. Removing: a file `uninstall`
+  in the folder puts the stock car back for every patch there, `<car>.remove` for one car (index entry first,
+  then the file); stateless, so the flag stays until the user deletes it. Log: `/data/vimod/cars/install_log.txt`,
+  klog lines `[vimod carinstall]`, a notification per step.
+- PC checks (gcc in Docker): apply of `c7pack.vmpatch` on the stock archive = the build (`cmp`, 7 s); index
+  unchanged round trip, remove entry, and add + replace entries all byte for byte the same as
+  `add_ampr_index_entry.py`; a changed stock byte -> "not the one the patch was made for", a changed patch byte ->
+  "does not unpack", a cut patch -> "bad range". Imports (`pread`, `statfs`, `sceKernelDebugOutText`,
+  `sceKernelSendNotificationRequest`) are all in the SDK's libkernel_sys.
+- Build: `MSYS_NO_PATHCONV=1 docker run --rm -e OUT=VehicleMods_Cars -v "$PWD:/work" -v vi-ps5sdk:/opt/sdk
+  debian:trixie sh /work/payload/build.sh carinstall`, copied to `payload/VehicleMods_Cars.elf`.
+- Open question for the test: the game files are mounted under `/mnt/sandbox` while the game runs (seen now:
+  `PPSA38500_000`, `pfsmnt/PPSA38500-app0`, `-app0-nest`, `-app0-patch0-union`); whether any stays after the game
+  is closed is not known yet.
