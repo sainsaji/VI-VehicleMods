@@ -2534,3 +2534,12 @@ Next:
 - Next start: menu, sigoff, start, `spawn vimod590` after "menu active". Detailed and enterable -> hash 0 was
   the cause (fix openrage's replace/add to keep or make a nonzero hash). Still blocky -> step 1(a)/(b).
   Undo: `game/research/exp/sigoff/mustang/vehicles_cars_sport.rpf`.
+- **State found 2026-12-22:** another agent (agy, used by the user on 2026-12-20 11:5x-12:3x local) built on the
+  chash test without logging results: `sigoff/align_fix/` (chash sport `rpf9 defrag`ed with openrage patch
+  `0008-align-large-bodies-256k.patch`, bodies > 156 KiB on 256 KiB boundaries, 370,412,912; muscle with the
+  three BVH rows re-added and given nonzero hashes, 784,315,072), `sigoff/iso_lodtest/`, `sigoff/mustang_lowrow/`
+  (low row = real low fragment `newcar2/bodies/sec_low` + coquette's deps + hash), probes `payload/archdiff`,
+  `archswap`, `dump2c0`, `fragcheck`, `lodcheck`, `sportloaded` (uncommitted). At 07:04-07:05 console clock it put
+  back the known-good set: sport = `newcar2/lodtest`, muscle = `custom/i8tulip/out/tulip`, index =
+  `sigoff/ampr_emu.index` (186 files, no `american_final.rpf`), metadata = `newcar3/pack`. Whether chash was ever
+  seen in game is not recorded.
