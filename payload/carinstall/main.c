@@ -310,6 +310,50 @@ static int install_one(const patch_t *p, char *used_root, size_t rootlen) {
   return -1;
 }
 
+/* Put the stock car back without a restart: copy the stock archive out of the game's files (game running)
+ * into the backport in place, so the donor stays in the emulator's list and keeps being served (now stock).
+ * 0 = done, 1 = cannot here (game files not mounted, or no backport), -1 = failed. */
+static int stock_inplace(const patch_t *p) {
+  char dst[1024], tmp[1100];
+  uint64_t have;
+  backport_path(p, dst, sizeof dst);
+  if (file_size(dst, &have) || have != p->stock_size) return 1;
+  snprintf(tmp, sizeof tmp, "%s.vmtmp", dst);
+  for (size_t i = 0; i < NROOTS; i++) {
+    char root[256], src[600];
+    uint64_t csize;
+    snprintf(root, sizeof root, ROOTS[i], p->title_id);
+    snprintf(src, sizeof src, "%s/%s", root, p->container);
+    if (file_size(src, &csize) || csize < p->offset + p->stock_size) continue;
+    int in = open(src, O_RDONLY), out = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    uint8_t *buf = malloc(4u << 20);
+    sha256_t sh;
+    sha256_init(&sh);
+    int bad = in < 0 || out < 0 || !buf;
+    for (uint64_t pos = 0; !bad && pos < p->stock_size;) {
+      size_t take = p->stock_size - pos < (4u << 20) ? (size_t)(p->stock_size - pos) : (4u << 20);
+      bad = read_full(in, buf, take, p->offset + pos) || write_full(out, buf, take);
+      sha256_update(&sh, buf, take);
+      pos += take;
+    }
+    free(buf);
+    if (in >= 0) close(in);
+    if (out >= 0) close(out);
+    uint8_t d[32];
+    sha256_final(&sh, d);
+    if (bad || memcmp(d, p->stock_sha, 32)) { unlink(tmp); say("  %s: not the stock archive here", src); continue; }
+    long blocks = inplace_copy(tmp, dst, p->stock_size);
+    unlink(tmp);
+    int fd = open(dst, O_RDONLY);
+    int good = blocks >= 0 && fd >= 0 && !sha256_fd(fd, 0, p->stock_size, d) && !memcmp(d, p->stock_sha, 32);
+    if (fd >= 0) close(fd);
+    if (!good) { notify("Cars: writing the stock car failed: restart the game"); return -1; }
+    say("%s: stock car written in place, %ld MiB blocks changed (no restart)", p->car, blocks);
+    return 0;
+  }
+  return 1;
+}
+
 static int remove_one(const patch_t *p) {
   char dst[1024];
   backport_path(p, dst, sizeof dst);
@@ -414,7 +458,7 @@ static int car_state(const patch_t *p) {
   for (int i = 0; i < MAX_PATCHES; i++)
     if (cache[i].valid && !strcmp(cache[i].path, dst) && cache[i].size == (uint64_t)st.st_size &&
         cache[i].mtime == (int64_t)st.st_mtime)
-      r = !memcmp(cache[i].sha, p->result_sha, 32) ? 1 : 2;
+      r = !memcmp(cache[i].sha, p->result_sha, 32) ? 1 : !memcmp(cache[i].sha, p->stock_sha, 32) ? 0 : 2;
   pthread_mutex_unlock(&mu);
   return r;
 }
@@ -621,9 +665,19 @@ static int install_file(const char *file) {
 static int remove_file(const char *file) {
   patch_t p;
   if (load_full(file, &p)) return -1;
-  int was_running = game_running() > 0; /* a listed file that disappears in play crashes the game */
-  if (was_running && close_game()) { patch_free(&p); return -1; }
   snprintf(busy_text, sizeof busy_text, "Removing %s", p.car);
+  int was_running = game_running() > 0;
+  if (was_running && served_now(&p)) { /* write the stock car into the served copy: no restart */
+    int r = stock_inplace(&p);
+    if (r == 0) {
+      notify("Cars: stock car back for %s (%s), no restart. Get away from that car, then spawn it", p.car, p.donor);
+      patch_free(&p);
+      return 0;
+    }
+    if (r < 0) { patch_free(&p); return -1; }
+  }
+  /* else drop the copy: a listed file that disappears in play crashes the game, so close it first */
+  if (was_running && close_game()) { patch_free(&p); return -1; }
   int rc = remove_one(&p);
   if (!rc) notify("Cars: stock car back for %s (%s)", p.car, p.donor);
   if (was_running) launch_game(p.title_id);
@@ -638,13 +692,14 @@ static void autorun(void) {
   int n = list_cars(es, MAX_PATCHES), running = game_running();
   struct stat st;
   int uninstall = !stat(CARS_DIR "/uninstall", &st) || !stat(CARS_DIR "/uninstall.txt", &st);
+  /* two patches for one donor: sending the ELF can't choose, so it leaves both alone (pick one on the page) */
+  int clash[MAX_PATCHES] = {0};
   for (int i = 0; i < n; i++)
     for (int j = i + 1; j < n; j++)
-      if (es[i].ok && es[j].ok && !es[i].remove && !es[j].remove && !strcmp(es[i].h.app0_path, es[j].h.app0_path)) {
-        notify("Cars: %s and %s both replace %s: keep one", es[i].h.car, es[j].h.car, es[i].h.app0_path);
-        return;
-      }
+      if (es[i].ok && es[j].ok && !es[i].remove && !es[j].remove && !strcmp(es[i].h.app0_path, es[j].h.app0_path))
+        clash[i] = clash[j] = 1;
   for (int i = 0; i < n; i++) {
+    if (clash[i]) continue;
     if (!es[i].ok) { notify("Cars: %s: %s", es[i].file, es[i].why); continue; }
     int st_ = car_state(&es[i].h);
     if (uninstall || es[i].remove) {

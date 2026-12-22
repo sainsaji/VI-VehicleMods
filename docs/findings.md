@@ -2974,3 +2974,17 @@ it, the game restarts, with no PC at all. Checked against our code; nothing buil
   emulator just installed) it writes a new file and restarts the game as before. The test button and
   `live=1` are gone; the confirm text follows the card ("another car on this donor" + game running: no
   restart). ELF 1,319,104 bytes, deployed.
+
+### Stock car in place: no restart for removing either (2026-12-22, evening)
+
+- Why the video's first install would restart: putting the stock car back dropped the donor from the index,
+  so the next car there was a "first car" again. **Change: Put the stock car back with the game running writes
+  the stock archive (read from the game's files, sha256 checked) into the served copy in place** (only the
+  differing 1 MiB blocks, file sha256 checked after). The index entry stays, so the donor stays served (now
+  stock), and the next install there needs no restart either. With the game closed it drops the copy as
+  before (no game files to read then, and nothing to restart). A card whose donor holds the stock copy shows
+  "Not installed" (state 0: backport sha256 = the patch's stock sha256).
+- **Console test (game running):** Put the stock car back on `i8tulip`: "stock car written in place, 63 MiB
+  blocks changed (no restart)", game stayed up, both Tulip cards (i8, Firebird) now "Not installed".
+- Sending the ELF no longer notifies "both replace ...: keep one": patches that share a donor are skipped
+  quietly on send (the page chooses). ELF 1,319,136 bytes.
