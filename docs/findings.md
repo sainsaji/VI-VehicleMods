@@ -2833,3 +2833,34 @@ archive on the console from the user's own game files plus a car patch, then the
   (`payload` `cars` = `payload/VehicleMods_Cars.elf`, confirm: game running, restart after), plus a note to share
   only patches of models one may share. Checked on port 8777: c7pack patch made (exit 0, 3,993,357 bytes),
   copied with read-back PASS, unknown car refused, the card drawn (headless Edge).
+
+## Feasibility: the whole car build on the console, no PC for players (2026-12-22, evening)
+
+Question (user): one ELF that serves a web page listing recipe cars; the player picks one, the console builds
+it, the game restarts, with no PC at all. Checked against our code; nothing built yet.
+
+- **Web page from an ELF:** yes. Payloads open TCP sockets (our menu's remote on 9045, ShadowMount+'s web API on
+  10101). The player opens `http://<ps5>:<port>` on a phone (or the PS5's browser where it can be reached).
+- **Restart the game itself:** likely. `payload/killgame` already ends the game; launching it again needs a
+  system-service launch call (homebrew launchers do this; not tried here). That would also hide the restart the
+  user found confusing.
+- **Model download on the console:** HTTPS through the SDK's `libSceHttp` / `libSceSsl` stubs, or a bundled TLS
+  library. Many model pages need a login (Sketchfab gives downloads only to signed-in users or by API token), so
+  the page should also take an **upload from the phone**. glTF only: GTA V add-ons come zipped / rar'd in GTA V
+  RPF7 archives with their own keys, far more to port.
+- **The build itself is the big part.** What Blender does in a build is small: glTF import, triangulate, weld
+  (`remove_doubles`), delete, and **DECIMATE** (collapse) in `model_car_groups.py` / `gta5_car_groups.py` /
+  `prepare_glb.py`. Portable C/C++ replacements exist (cgltf for glTF, meshoptimizer's simplify for the
+  decimation, both MIT). Our own steps (`model_car_groups.py` 634 lines, `transplant_groups.py` 392 with numpy,
+  `fit_parts.py`, mid model, coronas, blank parts: about 2,000 lines of Python) would be ported to C++.
+- **openrage** is the largest unknown: 83,000 lines of Rust (the RPF9 scan alone 3,649, `rpf9 import` 1,461,
+  `export` 1,582, plus geometry encoding). Options: cross-compile the needed part for the PS5 (Rust has a FreeBSD
+  target, and the payload SDK's libc is FreeBSD's; untested), or rewrite only what an in-place import needs.
+  The archive keys come from the eboot, which the console has.
+- Results would differ from PC builds (another decimator), so recipes' `expect` counts and byte checks need a
+  console variant. Memory: a 500k-triangle model in a payload process while the game runs (its files are mounted
+  only then) is not measured.
+- **Verdict:** possible, but large: web page, download / upload and auto-restart in days to a couple of weeks;
+  the console build engine (C++ port of our pipeline plus an openrage subset) months. A path that pays off on the
+  way: first take Blender out of the PC build (cgltf + meshoptimizer in Python bindings or a small C++ tool), which
+  is also the portable core for the console.
