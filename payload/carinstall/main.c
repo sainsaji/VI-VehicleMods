@@ -1,17 +1,25 @@
 /* VehicleMods_Cars.elf (vimod carinstall): puts modded cars on the console from car patches.
  *
- * Send it with the game at its main menu (its files are mounted only while it runs). For every <car>.vmpatch in /data/vimod/cars/ it reads
- * the stock car archive from the user's own game files (levels_concat.rpf at the patch's offset), checks
- * its sha256, applies the patch into the ShadowMount+ backport path (temp file, then rename), checks the
- * result's sha256 and lists the file in ampr_emu.index with its size. Installs the AMPR emulator
- * (bundled bin/libSceAmpr.sprx) when /data/shadowmount/fakelib has none. Refuses everything on any
- * mismatch. Then close the game, send the menu and start the game again. Removing (game closed):
- * a file named "uninstall" in the folder puts the stock car back for every patch
- * there; <car>.remove (a patch renamed) does it for that car's archive. Index entry first, then the file.
- * Log: /data/vimod/cars/install_log.txt, klog and notifications.
+ * Send it once; it stays running with a web page on port 9050 (open http://<console>:9050 on a phone):
+ * the car patches in /data/vimod/cars/, Install / Remove / Delete per car, and an upload button.
+ * Install (game running: its files are mounted only then) reads the stock car archive from the user's own
+ * game files (levels_concat.rpf at the patch's offset), checks its sha256, applies the patch into the
+ * ShadowMount+ backport path (temp file, then rename), checks the result's sha256 and lists the file in
+ * ampr_emu.index with its size; installs the AMPR emulator (bundled bin/libSceAmpr.sprx) when missing.
+ * Remove (game closed): index entry first, then the file. Refuses on any mismatch.
+ * Sending it also does what it did before the page: installs every patch not on the console (game
+ * running), and handles <car>.remove files and an "uninstall" flag file (game closed). Sent again while
+ * running, it asks the running copy to do that and exits.
+ * Log: /data/vimod/cars/install_log.txt, klog, notifications, the page.
  * Patch format: tools/import/make_patch.py. Build: OUT=VehicleMods_Cars sh payload/build.sh carinstall */
+#include <arpa/inet.h>
 #include <dirent.h>
+#include <ifaddrs.h>
+#include <netinet/in.h>
+#include <pthread.h>
 #include <stdarg.h>
+#include <sys/select.h>
+#include <sys/socket.h>
 #include <sys/mount.h>
 #include <sys/param.h>
 #include <sys/sysctl.h>
@@ -35,6 +43,7 @@ int sceKernelSendNotificationRequest(int, notify_request_t *, size_t, int);
 int sceKernelDebugOutText(int, const char *);
 
 static FILE *logf;
+static void ring_add(const char *msg);
 static void say(const char *fmt, ...) {
   char msg[1024];
   va_list ap;
@@ -46,6 +55,7 @@ static void say(const char *fmt, ...) {
   snprintf(k, sizeof k, "[vimod carinstall] %s\n", msg);
   sceKernelDebugOutText(0, k);
   if (logf) { fprintf(logf, "%s\n", msg); fflush(logf); }
+  ring_add(msg);
 }
 static void notify(const char *fmt, ...) {
   notify_request_t req;
@@ -271,98 +281,511 @@ static int ensure_emulator(void) {
   return 0;
 }
 
-int main(void) {
-  mkdir("/data/vimod", 0777);
-  mkdir(CARS_DIR, 0777);
-  logf = fopen(LOG_FILE, "w");
-  say("VehicleMods_Cars (car patch v1)");
-  static patch_t patches[MAX_PATCHES];
-  static int removing[MAX_PATCHES];
-  int n = 0, uninstall = 0;
+/* ---- the car list ----------------------------------------------------------------------------- */
+typedef struct {
+  char file[128];   /* name in CARS_DIR */
+  int ok;           /* header readable */
+  char why[96];
+  patch_t h;        /* header fields only (raw/ranges unused) */
+  int remove;       /* a .remove file */
+} entry_t;
+
+/* reads only the header of a patch (cheap enough to do on every page refresh) */
+static int head_load(const char *path, patch_t *p, const char **why) {
+  memset(p, 0, sizeof(*p));
+  uint8_t r[2048];
+  int fd = open(path, O_RDONLY);
+  if (fd < 0) { *why = "cannot open"; return -1; }
+  ssize_t n = read(fd, r, sizeof r);
+  close(fd);
+  if (n < PATCH_HEAD || memcmp(r, "VIMODPT1", 8)) { *why = "not a car patch"; return -1; }
+  if (le32(r + 8) != 1) { *why = "patch format version is not 1"; return -1; }
+  p->stock_size = le64(r + 16);
+  p->result_size = le64(r + 24);
+  memcpy(p->stock_sha, r + 32, 32);
+  memcpy(p->result_sha, r + 64, 32);
+  p->offset = le64(r + 96);
+  p->count = le32(r + 104);
+  char *dst[6] = {p->app0_path, p->container, p->car, p->donor, p->title_id, p->version};
+  size_t cap[6] = {sizeof p->app0_path, sizeof p->container, sizeof p->car, sizeof p->donor,
+                   sizeof p->title_id, sizeof p->version};
+  size_t pos = PATCH_HEAD;
+  for (int i = 0; i < 6; i++) {
+    unsigned k = le16(r + 108 + 2 * i);
+    if (k >= cap[i] || pos + k > (size_t)n) { *why = "bad header"; return -1; }
+    memcpy(dst[i], r + pos, k);
+    dst[i][k] = 0;
+    pos += k;
+  }
+  return 0;
+}
+
+static int list_cars(entry_t *out, int max) {
+  int n = 0;
   DIR *d = opendir(CARS_DIR);
   struct dirent *e;
-  while (d && (e = readdir(d))) {
-    if (!strcasecmp(e->d_name, "uninstall") || !strcasecmp(e->d_name, "uninstall.txt")) uninstall = 1;
+  while (d && (e = readdir(d)) && n < max) {
     int rm = ends_with(e->d_name, ".remove");
     if (!rm && !ends_with(e->d_name, ".vmpatch")) continue;
-    if (n == MAX_PATCHES) { notify("Cars: more than %d patches: nothing done", MAX_PATCHES); return 1; }
+    entry_t *x = &out[n++];
+    memset(x, 0, sizeof *x);
+    snprintf(x->file, sizeof x->file, "%s", e->d_name);
+    x->remove = rm;
     char path[512];
     snprintf(path, sizeof path, "%s/%s", CARS_DIR, e->d_name);
     const char *why = "";
-    if (patch_load(path, &patches[n], &why)) {
-      notify("Cars: %s: %s. Nothing done", e->d_name, why);
-      return 1;
-    }
-    removing[n] = rm;
-    say("%s: %s on %s (%s), %u ranges", e->d_name, patches[n].car, patches[n].donor, patches[n].app0_path,
-        patches[n].count);
-    n++;
+    x->ok = !head_load(path, &x->h, &why);
+    if (!x->ok) snprintf(x->why, sizeof x->why, "%s", why);
   }
   if (d) closedir(d);
-  if (!n) {
-    notify("Cars: no car patches in %s", CARS_DIR);
-    return 1;
+  return n;
+}
+
+/* What is on the console for an archive: sha256 of the backport, cached by its size and mtime. */
+typedef struct { char path[512]; uint64_t size; int64_t mtime; uint8_t sha[32]; int valid; } shacache_t;
+static shacache_t cache[MAX_PATCHES];
+static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
+
+/* 1 = this car is on the console, 0 = the stock car, 2 = another car, -1 = not checked yet */
+static int car_state(const patch_t *p) {
+  char dst[1024];
+  backport_path(p, dst, sizeof dst);
+  struct stat st;
+  if (stat(dst, &st)) return 0;
+  int r = -1;
+  pthread_mutex_lock(&mu);
+  for (int i = 0; i < MAX_PATCHES; i++)
+    if (cache[i].valid && !strcmp(cache[i].path, dst) && cache[i].size == (uint64_t)st.st_size &&
+        cache[i].mtime == (int64_t)st.st_mtime)
+      r = !memcmp(cache[i].sha, p->result_sha, 32) ? 1 : 2;
+  pthread_mutex_unlock(&mu);
+  return r;
+}
+static void cache_refresh(void) { /* worker thread: hash backports the cache does not know */
+  entry_t es[MAX_PATCHES];
+  int n = list_cars(es, MAX_PATCHES);
+  for (int i = 0; i < n; i++) {
+    if (!es[i].ok || car_state(&es[i].h) != -1) continue;
+    char dst[1024];
+    backport_path(&es[i].h, dst, sizeof dst);
+    struct stat st;
+    if (stat(dst, &st)) continue;
+    uint8_t d[32];
+    int fd = open(dst, O_RDONLY);
+    if (fd < 0) continue;
+    int bad = sha256_fd(fd, 0, (uint64_t)st.st_size, d);
+    close(fd);
+    if (bad) continue;
+    pthread_mutex_lock(&mu);
+    int slot = 0;
+    for (int k = 0; k < MAX_PATCHES; k++)
+      if (!cache[k].valid || !strcmp(cache[k].path, dst)) { slot = k; break; }
+    snprintf(cache[slot].path, sizeof cache[slot].path, "%s", dst);
+    cache[slot].size = (uint64_t)st.st_size;
+    cache[slot].mtime = (int64_t)st.st_mtime;
+    memcpy(cache[slot].sha, d, 32);
+    cache[slot].valid = 1;
+    pthread_mutex_unlock(&mu);
   }
+}
+
+/* ---- jobs (one at a time, on a worker thread) -------------------------------------------------- */
+enum { JOB_NONE, JOB_AUTORUN, JOB_INSTALL, JOB_REMOVE, JOB_REFRESH };
+static volatile int job = JOB_NONE, busy = 0, quitting = 0;
+static char job_file[128], busy_text[160];
+static pthread_cond_t job_cv = PTHREAD_COND_INITIALIZER;
+
+static char ring[48][200];
+static int ring_n = 0;
+static void ring_add(const char *msg) {
+  pthread_mutex_lock(&mu);
+  snprintf(ring[ring_n % 48], sizeof ring[0], "%s", msg);
+  ring_n++;
+  pthread_mutex_unlock(&mu);
+}
+
+static int load_full(const char *file, patch_t *p) {
+  char path[512];
+  snprintf(path, sizeof path, "%s/%s", CARS_DIR, file);
+  const char *why = "";
+  if (patch_load(path, p, &why)) { notify("Cars: %s: %s", file, why); patch_free(p); return -1; }
+  return 0;
+}
+
+static int install_file(const char *file) {
+  patch_t p;
+  if (load_full(file, &p)) return -1;
+  int running = game_running();
+  if (running <= 0) {
+    notify("Cars: start GTA VI first (the loading screen is enough): its files can only be read while it runs");
+    patch_free(&p);
+    return -1;
+  }
+  notify("Cars: installing %s on %s...", p.car, p.donor);
+  snprintf(busy_text, sizeof busy_text, "Installing %s", p.car);
+  char used[256] = "";
+  int rc = install_one(&p, used, sizeof used);
+  if (!rc && !used[0]) /* already on the console: a game folder in case the index must be built */
+    for (size_t r = 0; r < NROOTS && !used[0]; r++) {
+      char c[256];
+      struct stat st;
+      snprintf(c, sizeof c, ROOTS[r], p.title_id);
+      if (!stat(c, &st)) snprintf(used, sizeof used, "%s", c);
+    }
+  if (!rc && index_set(&p, used[0] ? used : NULL, 1)) {
+    notify("Cars: %s written but the index was not updated", p.car);
+    rc = -1;
+  }
+  if (!rc && ensure_emulator()) rc = -1;
+  if (!rc) notify("Cars: %s installed. Restart the game to drive it", p.car);
+  patch_free(&p);
+  return rc;
+}
+
+static int remove_file(const char *file) {
+  patch_t p;
+  if (load_full(file, &p)) return -1;
+  if (game_running()) {
+    notify("Cars: close GTA VI first to put the stock car back");
+    patch_free(&p);
+    return -1;
+  }
+  snprintf(busy_text, sizeof busy_text, "Removing %s", p.car);
+  int rc = remove_one(&p);
+  if (!rc) notify("Cars: stock car back for %s (%s)", p.car, p.donor);
+  patch_free(&p);
+  return rc;
+}
+
+/* What sending the ELF did before the web page: install every patch that is not on the console (game
+ * running), and handle .remove files and the "uninstall" flag (game closed). Quiet when nothing to do. */
+static void autorun(void) {
+  entry_t es[MAX_PATCHES];
+  int n = list_cars(es, MAX_PATCHES), running = game_running();
+  struct stat st;
+  int uninstall = !stat(CARS_DIR "/uninstall", &st) || !stat(CARS_DIR "/uninstall.txt", &st);
   for (int i = 0; i < n; i++)
     for (int j = i + 1; j < n; j++)
-      if (!strcmp(patches[i].title_id, patches[j].title_id) && !strcmp(patches[i].app0_path, patches[j].app0_path)) {
-        notify("Cars: %s and %s both replace %s: keep one. Nothing done", patches[i].car, patches[j].car,
-               patches[i].app0_path);
-        return 1;
+      if (es[i].ok && es[j].ok && !es[i].remove && !es[j].remove && !strcmp(es[i].h.app0_path, es[j].h.app0_path)) {
+        notify("Cars: %s and %s both replace %s: keep one", es[i].h.car, es[j].h.car, es[i].h.app0_path);
+        return;
       }
-  /* The game's files are mounted (/mnt/sandbox) only while it runs, so installing needs it running
-   * (at the main menu); removing needs no game files and is done with the game closed. */
-  int any_install = 0, any_remove = 0;
   for (int i = 0; i < n; i++) {
-    if (uninstall || removing[i]) any_remove = 1;
-    else any_install = 1;
+    if (!es[i].ok) { notify("Cars: %s: %s", es[i].file, es[i].why); continue; }
+    int st_ = car_state(&es[i].h);
+    if (uninstall || es[i].remove) {
+      if (st_ != 0 && !running) remove_file(es[i].file);
+      else if (st_ != 0) notify("Cars: close GTA VI first to put the stock car back");
+    } else if (st_ != 1 && running) {
+      install_file(es[i].file);
+    }
   }
+}
+
+static void *worker(void *arg) {
+  (void)arg;
+  for (;;) {
+    pthread_mutex_lock(&mu);
+    while (job == JOB_NONE && !quitting) pthread_cond_wait(&job_cv, &mu);
+    if (quitting) { pthread_mutex_unlock(&mu); return NULL; }
+    int j = job;
+    char file[128];
+    snprintf(file, sizeof file, "%s", job_file);
+    busy = 1;
+    snprintf(busy_text, sizeof busy_text, "Checking the cars on the console");
+    pthread_mutex_unlock(&mu);
+    if (j != JOB_REFRESH) cache_refresh();
+    if (j == JOB_AUTORUN) autorun();
+    else if (j == JOB_INSTALL) install_file(file);
+    else if (j == JOB_REMOVE) remove_file(file);
+    snprintf(busy_text, sizeof busy_text, "Checking the cars on the console");
+    cache_refresh();
+    pthread_mutex_lock(&mu);
+    job = JOB_NONE;
+    busy = 0;
+    pthread_mutex_unlock(&mu);
+  }
+}
+static int start_job(int j, const char *file) {
+  pthread_mutex_lock(&mu);
+  int ok = !busy && job == JOB_NONE;
+  if (ok) {
+    job = j;
+    snprintf(job_file, sizeof job_file, "%s", file ? file : "");
+    pthread_cond_signal(&job_cv);
+  }
+  pthread_mutex_unlock(&mu);
+  return ok;
+}
+
+/* ---- HTTP ------------------------------------------------------------------------------------- */
+#define PORT 9050
+#define MAX_UPLOAD (64u << 20)
+
+static const char PAGE[] =
+#include "page.h"
+    ;
+
+static void send_all(int s, const char *b, size_t n) {
+  while (n) {
+    ssize_t k = send(s, b, n, 0);
+    if (k <= 0) return;
+    b += k;
+    n -= (size_t)k;
+  }
+}
+static void reply(int s, int code, const char *type, const char *body, size_t n) {
+  char h[256];
+  int k = snprintf(h, sizeof h,
+                   "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\nCache-Control: no-store\r\n"
+                   "Connection: close\r\n\r\n",
+                   code, code == 200 ? "OK" : code == 409 ? "Conflict" : code == 404 ? "Not Found" : "Bad Request",
+                   type, n);
+  send_all(s, h, (size_t)k);
+  send_all(s, body, n);
+}
+static void reply_json(int s, int code, const char *json) { reply(s, code, "application/json", json, strlen(json)); }
+
+static void jesc(char *out, size_t cap, const char *in) { /* JSON string body */
+  size_t o = 0;
+  for (; *in && o + 7 < cap; in++) {
+    unsigned char c = (unsigned char)*in;
+    if (c == '"' || c == '\\') { out[o++] = '\\'; out[o++] = (char)c; }
+    else if (c < 0x20) o += (size_t)snprintf(out + o, cap - o, "\\u%04x", c);
+    else out[o++] = (char)c;
+  }
+  out[o] = 0;
+}
+
+static int good_name(const char *f) { /* a file name in CARS_DIR: letters, digits, . _ - */
+  if (!*f || *f == '.' || strlen(f) > 100) return 0;
+  for (const char *c = f; *c; c++)
+    if (!((*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || *c == '.' ||
+          *c == '_' || *c == '-'))
+      return 0;
+  return ends_with(f, ".vmpatch") || ends_with(f, ".remove");
+}
+
+static void state_json(int s) {
+  static char out[65536];
+  entry_t es[MAX_PATCHES];
+  int n = list_cars(es, MAX_PATCHES);
   int running = game_running();
-  if (running < 0) { notify("Cars: cannot tell whether the game runs: nothing done"); return 1; }
-  if (any_remove && running) {
-    notify("Cars: close GTA VI first to remove cars, then send VehicleMods_Cars.elf again");
-    return 1;
+  uint64_t emu = 0;
+  int has_emu = !file_size(FAKELIB, &emu) && emu;
+  char bt[400];
+  jesc(bt, sizeof bt, busy_text);
+  size_t o = (size_t)snprintf(out, sizeof out, "{\"game\":%d,\"busy\":%d,\"busy_text\":\"%s\",\"emulator\":%d,\"cars\":[",
+                              running, busy, busy ? bt : "", has_emu);
+  for (int i = 0; i < n && o < sizeof out - 2048; i++) {
+    char f[300], car[200], donor[200], why[200], arc[600], ver[64];
+    jesc(f, sizeof f, es[i].file);
+    jesc(car, sizeof car, es[i].h.car);
+    jesc(donor, sizeof donor, es[i].h.donor);
+    jesc(why, sizeof why, es[i].why);
+    jesc(arc, sizeof arc, es[i].h.app0_path);
+    jesc(ver, sizeof ver, es[i].h.version);
+    o += (size_t)snprintf(out + o, sizeof out - o,
+                          "%s{\"file\":\"%s\",\"ok\":%d,\"why\":\"%s\",\"car\":\"%s\",\"donor\":\"%s\",\"archive\":\"%s\","
+                          "\"version\":\"%s\",\"remove\":%d,\"state\":%d}",
+                          i ? "," : "", f, es[i].ok, why, car, donor, arc, ver, es[i].remove,
+                          es[i].ok ? car_state(&es[i].h) : -1);
   }
-  if (any_install && !running) {
-    notify("Cars: start GTA VI and wait at the main menu, then send VehicleMods_Cars.elf again "
-           "(the game's files can only be read while it runs)");
-    return 1;
+  o += (size_t)snprintf(out + o, sizeof out - o, "],\"log\":[");
+  pthread_mutex_lock(&mu);
+  int first = ring_n > 48 ? ring_n - 48 : 0;
+  for (int i = first; i < ring_n && o < sizeof out - 512; i++) {
+    char l[420];
+    jesc(l, sizeof l, ring[i % 48]);
+    o += (size_t)snprintf(out + o, sizeof out - o, "%s\"%s\"", i > first ? "," : "", l);
   }
-  int failed = 0, done = 0;
-  char root[256] = "";
-  for (int i = 0; i < n; i++) {
-    patch_t *p = &patches[i];
-    if (uninstall || removing[i]) {
-      notify("Cars: putting the stock car back for %s (%s)", p->car, p->donor);
-      if (remove_one(p)) failed++;
-      else done++;
-      continue;
-    }
-    notify("Cars: installing %s on %s...", p->car, p->donor);
-    char used[256] = "";
-    if (install_one(p, used, sizeof used)) { failed++; continue; }
-    if (used[0]) snprintf(root, sizeof root, "%s", used);
-    if (!root[0]) /* already installed: a root for building an index, if one is needed */
-      for (size_t r = 0; r < NROOTS && !root[0]; r++) {
-        char c[256];
-        struct stat st;
-        snprintf(c, sizeof c, ROOTS[r], p->title_id);
-        if (!stat(c, &st)) snprintf(root, sizeof root, "%s", c);
+  pthread_mutex_unlock(&mu);
+  snprintf(out + o, sizeof out - o, "]}");
+  reply_json(s, 200, out);
+}
+
+/* body already partly in buf (have bytes); streams the rest into CARS_DIR/<name>, checking the patch */
+static void upload(int s, const char *name, size_t len, const char *buf, size_t have) {
+  if (!good_name(name) || !ends_with(name, ".vmpatch")) { reply_json(s, 400, "{\"error\":\"the file must be a .vmpatch\"}"); return; }
+  if (!len || len > MAX_UPLOAD) { reply_json(s, 400, "{\"error\":\"empty or too big for a car patch\"}"); return; }
+  char tmp[512], dst[512];
+  snprintf(tmp, sizeof tmp, "%s/.upload.vmtmp", CARS_DIR);
+  snprintf(dst, sizeof dst, "%s/%s", CARS_DIR, name);
+  int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+  if (fd < 0) { reply_json(s, 400, "{\"error\":\"cannot write on the console\"}"); return; }
+  size_t got = 0;
+  int bad = 0;
+  if (have) { size_t k = have > len ? len : have; bad |= write_full(fd, (const uint8_t *)buf, k); got += k; }
+  char b[65536];
+  while (!bad && got < len) {
+    ssize_t k = recv(s, b, sizeof b < len - got ? sizeof b : len - got, 0);
+    if (k <= 0) { bad = 1; break; }
+    bad |= write_full(fd, (const uint8_t *)b, (size_t)k);
+    got += (size_t)k;
+  }
+  close(fd);
+  patch_t p;
+  const char *why = "upload cut off";
+  if (bad || patch_load(tmp, &p, &why)) {
+    unlink(tmp);
+    char j[200];
+    snprintf(j, sizeof j, "{\"error\":\"%s\"}", why);
+    reply_json(s, 400, j);
+    return;
+  }
+  say("uploaded %s: %s on %s (%zu bytes)", name, p.car, p.donor, len);
+  patch_free(&p);
+  if (rename(tmp, dst)) { unlink(tmp); reply_json(s, 400, "{\"error\":\"cannot save it\"}"); return; }
+  reply_json(s, 200, "{\"ok\":1}");
+}
+
+static const char *query(const char *path, const char *key, char *out, size_t cap) {
+  const char *q = strchr(path, '?');
+  out[0] = 0;
+  size_t kl = strlen(key);
+  for (q = q ? q + 1 : NULL; q && *q;) {
+    if (!strncmp(q, key, kl) && q[kl] == '=') {
+      size_t o = 0;
+      for (const char *v = q + kl + 1; *v && *v != '&' && o + 1 < cap; v++) {
+        if (*v == '%' && v[1] && v[2]) { char h[3] = {v[1], v[2], 0}; out[o++] = (char)strtol(h, NULL, 16); v += 2; }
+        else out[o++] = *v == '+' ? ' ' : *v;
       }
-    if (index_set(p, root[0] ? root : NULL, 1)) {
-      /* the file is there but not served: harmless (the emulator serves only listed files) */
-      notify("Cars: %s written but the index was not updated", p->car);
-      failed++;
-      continue;
+      out[o] = 0;
+      return out;
     }
-    notify("Cars: %s installed", p->car);
-    done++;
+    q = strchr(q, '&');
+    if (q) q++;
   }
-  if (!uninstall && done && ensure_emulator()) failed++;
-  if (failed) notify("Cars: %d done, %d FAILED (see %s)", done, failed, LOG_FILE);
-  else if (uninstall) notify("Cars: %d stock car(s) back. Delete %s/uninstall to install again", done, CARS_DIR);
-  else notify("Cars: %d done. Close the game, send VehicleMods_Menu.elf, then start the game again", done);
-  for (int i = 0; i < n; i++) patch_free(&patches[i]);
+  return out;
+}
+
+static void handle(int s) {
+  char buf[8192];
+  size_t n = 0;
+  char *end = NULL;
+  while (n < sizeof buf - 1) {
+    ssize_t k = recv(s, buf + n, sizeof buf - 1 - n, 0);
+    if (k <= 0) return;
+    n += (size_t)k;
+    buf[n] = 0;
+    if ((end = strstr(buf, "\r\n\r\n"))) break;
+  }
+  if (!end) return;
+  char method[8] = "", path[512] = "";
+  sscanf(buf, "%7s %511s", method, path);
+  size_t len = 0;
+  for (char *h = strstr(buf, "\r\n"); h && h < end; h = strstr(h + 2, "\r\n"))
+    if (!strncasecmp(h + 2, "Content-Length:", 15)) len = strtoull(h + 17, NULL, 10);
+  char *body = end + 4;
+  size_t have = n - (size_t)(body - buf);
+  char file[128];
+  int post = !strcmp(method, "POST");
+  if (!strcmp(method, "GET") && (!strcmp(path, "/") || !strncmp(path, "/?", 2))) {
+    reply(s, 200, "text/html; charset=utf-8", PAGE, sizeof PAGE - 1);
+  } else if (!strncmp(path, "/api/state", 10)) {
+    state_json(s);
+  } else if (post && !strncmp(path, "/api/upload", 11)) {
+    upload(s, query(path, "name", file, sizeof file), len, body, have);
+  } else if (post && (!strncmp(path, "/api/install", 12) || !strncmp(path, "/api/remove", 11))) {
+    query(path, "file", file, sizeof file);
+    if (!good_name(file)) { reply_json(s, 400, "{\"error\":\"no such car patch\"}"); return; }
+    int j = path[5] == 'i' ? JOB_INSTALL : JOB_REMOVE;
+    if (!start_job(j, file)) reply_json(s, 409, "{\"error\":\"busy: wait for the running step\"}");
+    else reply_json(s, 200, "{\"ok\":1}");
+  } else if (post && !strncmp(path, "/api/delete", 11)) {
+    query(path, "file", file, sizeof file);
+    char p[512];
+    snprintf(p, sizeof p, "%s/%s", CARS_DIR, file);
+    if (!good_name(file) || unlink(p)) reply_json(s, 400, "{\"error\":\"cannot delete it\"}");
+    else { say("deleted %s", file); reply_json(s, 200, "{\"ok\":1}"); }
+  } else if (post && !strncmp(path, "/api/autorun", 12)) {
+    reply_json(s, start_job(JOB_AUTORUN, NULL) ? 200 : 409, "{}");
+  } else if (post && !strncmp(path, "/api/quit", 9)) {
+    reply_json(s, 200, "{\"ok\":1}");
+    quitting = 1;
+  } else {
+    reply_json(s, 404, "{\"error\":\"not found\"}");
+  }
+}
+
+static void my_ip(char *out, size_t cap) {
+  snprintf(out, cap, "<console IP>");
+  struct ifaddrs *ifa = NULL;
+  if (getifaddrs(&ifa)) return;
+  for (struct ifaddrs *i = ifa; i; i = i->ifa_next) {
+    if (!i->ifa_addr || i->ifa_addr->sa_family != AF_INET) continue;
+    struct sockaddr_in *a = (struct sockaddr_in *)i->ifa_addr;
+    if ((ntohl(a->sin_addr.s_addr) >> 24) == 127) continue;
+    inet_ntop(AF_INET, &a->sin_addr, out, (socklen_t)cap);
+    break;
+  }
+  freeifaddrs(ifa);
+}
+
+/* Another copy is serving already: ask it to do the send-time install, then leave. */
+static int poke_running(void) {
+  int s = socket(AF_INET, SOCK_STREAM, 0);
+  struct sockaddr_in a = {0};
+  a.sin_family = AF_INET;
+  a.sin_port = htons(PORT);
+  a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  if (s < 0 || connect(s, (struct sockaddr *)&a, sizeof a)) { if (s >= 0) close(s); return -1; }
+  const char *req = "POST /api/autorun HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n\r\n";
+  send_all(s, req, strlen(req));
+  char b[256];
+  recv(s, b, sizeof b, 0);
+  close(s);
+  return 0;
+}
+
+int main(void) {
+  mkdir("/data/vimod", 0777);
+  mkdir(CARS_DIR, 0777);
+  logf = fopen(LOG_FILE, "a");
+  say("VehicleMods_Cars (car patch v1, web page on port %d)", PORT);
+  int ls = socket(AF_INET, SOCK_STREAM, 0);
+  int one = 1;
+  setsockopt(ls, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+  struct sockaddr_in a = {0};
+  a.sin_family = AF_INET;
+  a.sin_port = htons(PORT);
+  a.sin_addr.s_addr = htonl(INADDR_ANY);
+  char ip[64];
+  my_ip(ip, sizeof ip);
+  if (ls < 0 || bind(ls, (struct sockaddr *)&a, sizeof a) || listen(ls, 8)) {
+    if (!poke_running()) {
+      notify("Cars: already running. Open http://%s:%d on your phone", ip, PORT);
+      return 0;
+    }
+    notify("Cars: cannot open port %d (%d)", PORT, errno);
+    return 1;
+  }
+  pthread_t th;
+  pthread_attr_t at; /* the default thread stack is too small for the car list (about 32 KB) */
+  pthread_attr_init(&at);
+  pthread_attr_setstacksize(&at, 2u << 20);
+  if (pthread_create(&th, &at, worker, NULL)) { notify("Cars: cannot start the worker thread"); return 1; }
+  start_job(JOB_AUTORUN, NULL);
+  notify("Cars: open http://%s:%d on your phone to add or remove cars", ip, PORT);
+  while (!quitting) {
+    fd_set rf;
+    FD_ZERO(&rf);
+    FD_SET(ls, &rf);
+    struct timeval tv = {1, 0};
+    if (select(ls + 1, &rf, NULL, NULL, &tv) <= 0) continue;
+    int c = accept(ls, NULL, NULL);
+    if (c < 0) continue;
+    struct timeval to = {20, 0};
+    setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, &to, sizeof to);
+    handle(c);
+    close(c);
+  }
+  close(ls);
+  pthread_mutex_lock(&mu);
+  pthread_cond_signal(&job_cv);
+  pthread_mutex_unlock(&mu);
+  pthread_join(th, NULL);
+  notify("Cars: web page stopped");
   if (logf) fclose(logf);
-  return failed ? 1 : 0;
+  return 0;
 }

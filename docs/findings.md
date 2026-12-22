@@ -2864,3 +2864,25 @@ it, the game restarts, with no PC at all. Checked against our code; nothing buil
   the console build engine (C++ port of our pipeline plus an openrage subset) months. A path that pays off on the
   way: first take Blender out of the PC build (cgltf + meshoptimizer in Python bindings or a small C++ tool), which
   is also the portable core for the console.
+
+## Player experience, step 1: the installer gets a web page (2026-12-22, evening)
+
+- `VehicleMods_Cars.elf` now **stays running with a web page on port 9050** (`http://<console>:9050`, made for a
+  phone): game running or closed, one card per patch in `/data/vimod/cars/` (car, donor, game version, state:
+  in your game / not installed / another car on this donor / checking), **Install** (game running),
+  **Put the stock car back** (game closed), **Delete file**, an **upload** button for a `.vmpatch` from the
+  phone (checked with the full patch check before it is kept), the log, and Stop.
+- State "in your game" = the backport's sha256 equals the patch's result sha256, hashed on a worker thread and
+  cached by size and mtime. Jobs run one at a time on the worker; the page polls `/api/state` every 2 s.
+- Sending the ELF still does what it did before (install patches not on the console when the game runs;
+  `.remove` / `uninstall` with the game closed), now quietly when there is nothing to do. Sent again while one
+  copy runs, it asks that copy to do it (`POST /api/autorun`) and exits ("already running").
+- Files: `payload/carinstall/page.html` -> `page.h` (`make_page.py`, generated, committed), server and worker in
+  `main.c` (826,672 bytes).
+- **First send: the server died at once** (connection refused; the log stopped after the start line). Cause: the
+  worker thread's default stack; it keeps the car list (about 32 KB) on its stack. **Fix (one change): 2 MB stack
+  via `pthread_attr_setstacksize`.** Then on the console (game running): `/api/state` lists `c7pack.vmpatch`
+  state 1 (installed, checksum matches); page served; upload of random bytes -> "not a car patch"; upload of
+  a copy of the C7 patch -> kept and listed (state 1); `delete` with `..%2F` refused; delete of the copy ok;
+  second send -> "already running", the first copy did the autorun. Phone-size screenshot (headless Edge,
+  420 px; the right edge looks cut, likely the headless minimum width: check on a phone).
