@@ -1,11 +1,12 @@
 /* VehicleMods_Cars.elf (vimod carinstall): puts modded cars on the console from car patches.
  *
- * Send it before starting the game (game closed). For every <car>.vmpatch in /data/vimod/cars/ it reads
+ * Send it with the game at its main menu (its files are mounted only while it runs). For every <car>.vmpatch in /data/vimod/cars/ it reads
  * the stock car archive from the user's own game files (levels_concat.rpf at the patch's offset), checks
  * its sha256, applies the patch into the ShadowMount+ backport path (temp file, then rename), checks the
  * result's sha256 and lists the file in ampr_emu.index with its size. Installs the AMPR emulator
  * (bundled bin/libSceAmpr.sprx) when /data/shadowmount/fakelib has none. Refuses everything on any
- * mismatch. Removing: a file named "uninstall" in the folder puts the stock car back for every patch
+ * mismatch. Then close the game, send the menu and start the game again. Removing (game closed):
+ * a file named "uninstall" in the folder puts the stock car back for every patch
  * there; <car>.remove (a patch renamed) does it for that car's archive. Index entry first, then the file.
  * Log: /data/vimod/cars/install_log.txt, klog and notifications.
  * Patch format: tools/import/make_patch.py. Build: OUT=VehicleMods_Cars sh payload/build.sh carinstall */
@@ -272,12 +273,6 @@ int main(void) {
   mkdir(CARS_DIR, 0777);
   logf = fopen(LOG_FILE, "w");
   say("VehicleMods_Cars (car patch v1)");
-  int running = game_running();
-  if (running) {
-    notify(running > 0 ? "Cars: close GTA VI first, then send VehicleMods_Cars.elf again"
-                       : "Cars: cannot tell whether the game runs: nothing done");
-    return 1;
-  }
   static patch_t patches[MAX_PATCHES];
   static int removing[MAX_PATCHES];
   int n = 0, uninstall = 0;
@@ -312,6 +307,24 @@ int main(void) {
                patches[i].app0_path);
         return 1;
       }
+  /* The game's files are mounted (/mnt/sandbox) only while it runs, so installing needs it running
+   * (at the main menu); removing needs no game files and is done with the game closed. */
+  int any_install = 0, any_remove = 0;
+  for (int i = 0; i < n; i++) {
+    if (uninstall || removing[i]) any_remove = 1;
+    else any_install = 1;
+  }
+  int running = game_running();
+  if (running < 0) { notify("Cars: cannot tell whether the game runs: nothing done"); return 1; }
+  if (any_remove && running) {
+    notify("Cars: close GTA VI first to remove cars, then send VehicleMods_Cars.elf again");
+    return 1;
+  }
+  if (any_install && !running) {
+    notify("Cars: start GTA VI and wait at the main menu, then send VehicleMods_Cars.elf again "
+           "(the game's files can only be read while it runs)");
+    return 1;
+  }
   int failed = 0, done = 0;
   char root[256] = "";
   for (int i = 0; i < n; i++) {
@@ -345,7 +358,7 @@ int main(void) {
   if (!uninstall && done && ensure_emulator()) failed++;
   if (failed) notify("Cars: %d done, %d FAILED (see %s)", done, failed, LOG_FILE);
   else if (uninstall) notify("Cars: %d stock car(s) back. Delete %s/uninstall to install again", done, CARS_DIR);
-  else notify("Cars: %d done. Now send VehicleMods_Menu.elf, then start the game", done);
+  else notify("Cars: %d done. Close the game, send VehicleMods_Menu.elf, then start the game again", done);
   for (int i = 0; i < n; i++) patch_free(&patches[i]);
   if (logf) fclose(logf);
   return failed ? 1 : 0;

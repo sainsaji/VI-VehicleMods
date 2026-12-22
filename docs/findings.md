@@ -2781,3 +2781,18 @@ archive on the console from the user's own game files plus a car patch, then the
 - Open question for the test: the game files are mounted under `/mnt/sandbox` while the game runs (seen now:
   `PPSA38500_000`, `pfsmnt/PPSA38500-app0`, `-app0-nest`, `-app0-patch0-union`); whether any stays after the game
   is closed is not known yet.
+- **Step 3, console test (2026-12-22, about 11:20-11:30 console clock):**
+  - With the game closed, `/mnt/sandbox/pfsmnt` is empty and `/mnt/sandbox/PPSA38500_000` is gone: **the game's
+    files are readable only while it runs.** So (one change, rebuilt 793,328 bytes): installing needs the game
+    running (GTA VI has no main menu; at the loading screen is fine), removing needs it closed (it reads no game
+    files, and a listed file that disappears in play would crash). The end of an install says: close the game,
+    send the menu, start again (the emulator reads the index at launch).
+  - `import_car.py restore --donor coquette_hatch` (game closed): index 185 -> 184, sport backport deleted.
+  - `c7pack.vmpatch` uploaded to `/data/vimod/cars/` (put_verify PASS). Installer sent with the game closed:
+    parsed the patch on the console and refused ("start GTA VI ... then send again"). Menu sent, game started.
+  - **Installer sent at the loading screen: installed in under 15 s.** Read `levels_concat.rpf` from
+    `/mnt/sandbox/PPSA38500_000/app0` at 196,090,934,608, stock sha256 ok, wrote the backport (result sha256
+    `456517fa...` matches), index entry added (185 files), emulator already present.
+  - From the PC: `put_verify.py --check-only` against the local build: **read-back PASS** (6 ranges). The index
+    the installer wrote is **byte for byte** `game/custom/c7pack/console/ampr_emu.index` (the one made by hand
+    with the Python tools).
