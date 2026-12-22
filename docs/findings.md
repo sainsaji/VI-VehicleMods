@@ -2577,3 +2577,13 @@ Next:
   byte-identical to align_fix), 8 bytes differ (file 0x15924578..7F). `game/research/exp/sigoff/lod1a/`,
   370,412,912 (index unchanged), read back at 4 ranges. Detailed near (the i8 from coquette_hi) -> the car does
   use its registry entry and the `vimod590_hi` row is refused; blocky -> the registry entry is not used at all.
+- **User: one vimod590 spawn showed the i8, later ones the blocky Coquette** (same game run, pid 110, so lod1a's
+  registry was not active; vimod590's registry entry still named `vimod590_hi`). The i8 is `coquette_hi` in
+  this build. So vimod590 uses **the Coquette's model set** (low `coquette` = the blocky car, `coquette_hi` when
+  it happens to stream in), never its own registry entry; the 2026-12-19 "detailed vimod590" was the same. lod1a
+  is useless (its hi = coquette_hi too) and was replaced before any start.
+- **Test now (one change against align_fix): the name record** (`game/research/exp/label/meta/
+  vehicle_metadata.rpf`, 10 bytes from `newcar3/pack` at file 0x9A7D97D..87: joaat vimod590 x2 + VIMOD590_MAKE),
+  the link most likely tying vimod590 to the Coquette's set. Uploaded during play with align_fix sport back,
+  both read back at 4 ranges. Mustang (detailed) -> the record was the link; blocky/crash -> look at the
+  definition's joaat 25x (kept as coquette's) next.
