@@ -95,6 +95,7 @@ function draw() {
       <div class="hint">Replaces the ${esc(donor)} · game ${esc(c.version)}</div>
       <div class="row">
         ${c.state !== 1 ? `<button class="primary" data-inst="${esc(c.file)}" ${off}>Install</button>` : ""}
+        ${c.state === 2 && g ? `<button data-live="${esc(c.file)}" ${off}>Install without restart (test)</button>` : ""}
         ${c.state === 1 && spawn ? `<button class="primary" data-spawn="${esc(spawn)}" ${off || (g ? "" : "disabled")}>Spawn in game</button>` : ""}
         ${c.state !== 0 ? `<button data-rm="${esc(c.file)}" ${off}>Put the stock car back</button>` : ""}
         <button class="danger" data-del="${esc(c.file)}" ${off}>Delete file</button>
@@ -114,6 +115,7 @@ async function refresh() {
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.spawn) post("/api/spawn?model=" + encodeURIComponent(b.dataset.spawn)).then((ok) => ok && toast("Spawned: look in front of you"));
+  if (b.dataset.live && confirm("Test: install without restarting. Keep away from that car; afterwards spawn it again. If the game glitches or crashes, restart it. Go?")) post("/api/install?live=1&file=" + encodeURIComponent(b.dataset.live));
   if (b.dataset.inst && (!S.game || confirm("Install this car? GTA VI restarts afterwards (unsaved progress is lost)."))) post("/api/install?file=" + encodeURIComponent(b.dataset.inst));
   if (b.dataset.rm && confirm(S.game ? "Put the stock car back? GTA VI closes and starts again." : "Put the stock car back?")) post("/api/remove?file=" + encodeURIComponent(b.dataset.rm));
   if (b.dataset.del && confirm("Delete " + b.dataset.del + " from the console? (An installed car stays installed.)")) post("/api/delete?file=" + encodeURIComponent(b.dataset.del));

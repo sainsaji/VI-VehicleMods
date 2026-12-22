@@ -2948,3 +2948,18 @@ it, the game restarts, with no PC at all. Checked against our code; nothing buil
   VI installed (`/user/app/PPSA38500`), AMPR emulator and game file index (else "made with your first car"),
   free space >= 1 GB, mod menu (port 9045 with the game running). Folded "Checklist: all set", or opened with
   "N to fix" and a hint per missing item. On this console: all seven pass (979,364 MB free).
+
+### Test setup: install without restart (2026-12-22, evening)
+
+- Question (user): can a car be patched in without a restart? A first car on a donor needs one (the emulator
+  reads its index at game start). For a donor it already serves, maybe: the game streams models from the file.
+  Unknowns: does the emulator keep the backport open (then a rename leaves it reading the old file), and does the
+  game keep the model in memory.
+- **One change:** `Install without restart (test)` (`/api/install?live=1`, card button when another car is on
+  the donor and the game runs): only if the index already lists the archive with this size and the backport
+  has that size; builds into the temp file and checks the result sha256 as before, then **writes only the
+  1 MiB blocks that differ into the existing file** (pwrite, fsync), checks the file's sha256, no rename, no
+  restart. ELF 1,319,144 bytes.
+- The fixed Firebird was installed by the user with the normal Install (restart) before the test was ready:
+  result sha256 `1ec1623f...`. Test car instead: **`i8tulip.vmpatch`** (the i8 on the Tulip, 2,720,781 bytes,
+  8,877 ranges), uploaded; card "another car on this donor".
