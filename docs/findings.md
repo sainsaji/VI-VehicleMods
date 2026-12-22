@@ -2587,3 +2587,13 @@ Next:
   the link most likely tying vimod590 to the Coquette's set. Uploaded during play with align_fix sport back,
   both read back at 4 ranges. Mustang (detailed) -> the record was the link; blocky/crash -> look at the
   definition's joaat 25x (kept as coquette's) next.
+- **Name-record test result (2026-12-22): every vimod590 spawn low poly, and the user cannot get in** (same as
+  2026-12-20 17:2x, now without the zero-hash confound). So the record's joaat("vimod590") breaks the car's
+  completion (the record links joaat-keyed data: seats/layout/handling are the Coquette's under
+  joaat("coquette")), and is not what ties the model set to the Coquette. Reverted during play:
+  `newcar3/pack/vehicle_metadata.rpf` back, read back at 4 ranges. Console now: align_fix sport + muscle,
+  191-file index, `newcar3/pack` metadata, Ford/Mustang text.
+- Open for a later session: where the draw picks the Coquette's model set for vimod590 (the archetype's +0x58 is
+  its own fragment, its row 871 is loaded but not drawn). Ideas: the definition's 25 joaat("coquette") values
+  (split them: name record back to coquette, but which field links seats vs models), or the instance's
+  model refs (read a spawned vimod590 entity, not the archetype).
