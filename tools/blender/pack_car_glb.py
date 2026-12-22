@@ -209,6 +209,18 @@ for o in [o for o in scene.objects if o.type == "MESH" and not len(o.data.polygo
     bpy.data.objects.remove(o, do_unlink=True)
 say(f"{len(meshes)} objects, one material and one part each")
 
+# Weld each object's vertices closer than WELD: GTA meshes repeat a vertex along every UV and normal seam,
+# which spends the donor's vertex budgets and lets thinning pull the two sides of a seam apart (cracks).
+WELD = float(opts.get("weld", 0.0001))
+before = sum(len(o.data.vertices) for o in meshes)
+for o in meshes:
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=WELD)
+    bm.to_mesh(o.data)
+    bm.free()
+say(f"welded at {WELD * 1000:.1f} mm: {before} -> {sum(len(o.data.vertices) for o in meshes)} vertices")
+
 # Drop the skeleton and any other empties; add the hub empties.
 for o in list(scene.objects):
     if o.type != "MESH":

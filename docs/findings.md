@@ -2691,3 +2691,46 @@ Next:
   Undo: `game/research/exp/sigoff/align_fix/` (sport, muscle, index).
 - Menu sent 16:2x: it attached at once ("menu active"), so the game was running on the old set. Waiting for the
   user: restart, spawn a Coquette.
+
+### C7 in game (2026-12-22, 16:19-16:20 console photos)
+
+- **The pack's Corvette C7 drives in game on the Coquette, signature check on:** whole C7 body, the Coquette's
+  wheels, silver paint, doors open, headlights work (the user's first look said no; on a later spawn they did).
+  Screenshots `game/screenshots/c7pack/20261222_161948_*.png`, `_162005_*.png` (from .jxr).
+- Spawns from the PC (`/api/menu` `spawn coquette`): the first answered busy (spawning); two later ones answered
+  not busy; the user saw new cars at least once. Not looked into yet.
+- **Gap in the door:** a see-through slit in the upper rear of each door, under the window. The built `coquette_hi`
+  (exported from our archive, rendered with backface culling like the game) has it; the converted source does
+  not. Cause read from the build log: `paintdoor` was **vertex-bound** (2,623 of 2,712 vertices for 2,417
+  triangles; source 7,976 vertices for 10,732 triangles). GTA meshes repeat vertices along every UV / normal seam,
+  so the budget is spent early, and the collapse thins each side of a seam on its own, which can pull a seam open
+  (the slit runs along the door's crease).
+- **Test (one change): weld 0.1 mm per object in `pack_car_glb.py`** (176,918 -> 132,512 vertices; door_d paint
+  2,161 vertices for 4,040 triangles). Side effect: the converter now also splits objects by part (the c7pack box
+  map does not read object names). Previous build kept as `game/custom/c7pack/vehicles_cars_sport.v1.rpf`.
+- **Weld result:** build 2 (welded source, same map): `paintdoor` 8,245 -> 2,675 triangles (still vertex-bound,
+  2,613 / 2,712), checks PASS, triangle check PASS, lattice WARN as before. The built `coquette_hi`, rendered
+  one-sided: **the door slit is gone**. Installed 16:4x with `import_car.py install` (now reads back): PASS. Not yet
+  seen in game.
+- `import_car.py install` now: reads the upload back (`tools/console/put_verify.py`, 6 ranges) and stops on a
+  mismatch; `ensure_index` rewrites our entry when its size differs (a grown test archive's size stayed listed);
+  `.installed.json` keeps the car each install replaced (`previous`), for "put the previous car back".
+
+### Car packs page and user guide (2026-12-22, evening)
+
+- Web UI **Car packs** (left column; `?page=packs` also opens it, any page works that way now): the pack (read it,
+  make the missing pictures), **On the console now** (per donor archive: our car, the one before it, Put the stock
+  car back / Put <car> back), and a card per car: picture, stage (not prepared / prepared / built / build failed /
+  on the console), donor picker, original mod page, **Prepare** (`pack_cars.py prepare`), **Build** (the existing
+  `build_project`), **Upload** (the existing `install`, with read-back), **Map**. `GET /api/packs`,
+  `GET /api/pack/thumb`, `/api/run` actions `pack_index`, `pack_thumbs`, `pack_prepare`. Checked on port 8777
+  with headless Edge; the user's 8765 restarted on request.
+- Donors: only the Coquette and the Tulip have model budgets, so sedans, coupes, SUVs and off-road cars go on the
+  Tulip ("rough fit" on the card); motorcycles have no donor.
+- `pack_cars.py thumb` / `thumbs`: `render_model.py` front34 shows these cars from behind (the export keeps GTA's
+  frame), so the thumb is now its rear34 view; the first batch (started earlier) is rear views.
+- User guide: `docs/CAR_PACKS.md` (what to click, times, undo, what carries over).
+- **Next (user, 2026-12-22): a simpler end-user path: two ELFs.** A car installer ELF, sent first, rebuilds the car
+  archive on the console from the user's own game files plus a **car patch** (only the bytes our build changes),
+  writes the backport and the index entry; then the menu ELF as now. No PC tools for the end user, and no
+  Rockstar data shared. To start in a new session.

@@ -32,6 +32,7 @@ import model_map  # noqa: E402
 import model_report  # noqa: E402
 import project  # noqa: E402
 import recipes  # noqa: E402
+import pack_cars  # noqa: E402
 sys.path.insert(0, str(HERE.parent))
 import doctor  # noqa: E402
 
@@ -47,6 +48,8 @@ PS5 = ROOT / "tools" / "console" / "ps5.py"
 SCAN = ROOT / "tools" / "blender" / "map_scan.py"
 PREPARE = HERE / "prepare_model.py"
 RECIPES_PY = HERE / "recipes.py"
+PACK_PY = HERE / "pack_cars.py"
+PACK_DIR = pack_cars.DEFAULT_PACK
 SAMPLE = ROOT / "examples" / "sample-coupe" / "sample_coupe.glb"
 SMP_PORT = 10101  # ShadowMount+'s web API
 MENU_PORT = 9045  # our menu's remote control (payload/VehicleMods_Menu.elf, third_party/.../src/remote.cpp)
@@ -90,6 +93,33 @@ def donors():
             continue
         out.append({"id": f.stem, "name": d.get("name", f.stem), "archive": d["archive"]["name"]})
     return out
+
+
+def packs_state():
+    """The Car packs page: the pack's cars with title, class, donor, picture and stage (pack_cars.py)."""
+    try:
+        pack_cars.pack_files(PACK_DIR)
+        has_files = True
+    except SystemExit:
+        has_files = False
+    if not (PACK_DIR / "cars.json").exists():
+        return {"ok": True, "pack": str(PACK_DIR), "has_files": has_files, "indexed": False, "cars": []}
+    _, cars = pack_cars.load(PACK_DIR)
+    st = pack_cars.status(PACK_DIR)
+    inst = ic.installed()
+    order = ["Super", "Sports", "Sports Classics", "Muscle", "Sedans", "Coupes & Sedans", "SUVs & Pickups", "Off-Road",
+             "Motorcycles"]
+    out = []
+    for car, c in cars.items():
+        s = st.get(car, {})
+        out.append({"car": car, "name": s.get("name"), "stage": s.get("stage", "new"), "title": c.get("title") or car,
+                    "make": c.get("make", ""), "category": c.get("category") or "Other", "real": c.get("real"),
+                    "stock": c.get("stock"), "source": c.get("source"), "donor": c.get("donor"),
+                    "thumb": pack_cars.thumb_path(PACK_DIR, car).exists(), "pickup": car.endswith("_pickup"),
+                    "rough_fit": c.get("rough_fit", False)})
+    out.sort(key=lambda x: (order.index(x["category"]) if x["category"] in order else 99, x["title"]))
+    return {"ok": True, "pack": str(PACK_DIR), "has_files": has_files, "indexed": True, "cars": out,
+            "installed": inst, "donors": [d for d in donors() if ic.load_profile(d["id"]).get("model_budgets")]}
 
 
 def valid_donor(d):
@@ -649,6 +679,20 @@ class Handler(BaseHTTPRequestHandler):
             for r in recipes.list_all():
                 out.append({**recipes.summary(r), "found": recipes.find_download(r), "free_name": recipes.free_name(r["id"])})
             self._json({"ok": True, "recipes": out})
+        elif u.path == "/api/packs":
+            self._json(packs_state())
+        elif u.path == "/api/pack/thumb":
+            car = q.get("car", [""])[0]
+            f = pack_cars.thumb_path(PACK_DIR, car) if re.fullmatch(r"[\w]{1,40}", car) else None
+            if not f or not f.is_file():
+                return self.send_error(404)
+            body = f.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "max-age=60")
+            self.end_headers()
+            self.wfile.write(body)
         elif u.path == "/api/maps":
             self._json({"maps": model_map.list_maps(), "roles": model_map.ROLES, "fields": model_map.FIELDS})
         elif u.path == "/api/map":
@@ -910,6 +954,21 @@ class Handler(BaseHTTPRequestHandler):
                         return self._json({"ok": False, "error": "a car is 2 to 8 m long"}, 400)
                     args += ["--length", str(length)]
                 if not JOB.start(f"Prepare {Path(p['source']).name}", args, "", script=PREPARE):
+                    return self._json({"ok": False, "error": "another step is still running"}, 409)
+                return self._json({"ok": True})
+            elif action in ("pack_index", "pack_thumbs", "pack_prepare"):
+                # Car packs (tools/import/pack_cars.py): read the pack, pictures, a car project with its map
+                if action != "pack_index" and not blender_path():
+                    return self._json({"ok": False, "error": "Blender was not found: see Setup"}, 400)
+                args, title = [action[5:], "--pack", str(PACK_DIR)], {"pack_index": "Read the car pack",
+                                                                      "pack_thumbs": "Pictures of the pack's cars"}.get(action, "")
+                if action == "pack_prepare":
+                    car = str(data.get("car", ""))
+                    if not re.fullmatch(r"\w{1,40}", car):
+                        return self._json({"ok": False, "error": "no such car"}, 400)
+                    args += [car, "--donor", donor]
+                    title = f"Prepare {car} for the {dname}"
+                if not JOB.start(title, args, "", script=PACK_PY):
                     return self._json({"ok": False, "error": "another step is still running"}, 409)
                 return self._json({"ok": True})
             elif action == "recipe":

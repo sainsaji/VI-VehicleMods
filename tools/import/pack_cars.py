@@ -21,6 +21,7 @@ fragment in the same layout as the PS5's, and names itself (`coquette_hi.#ft`).
       part bone), car project game/custom/pk_<car>, scan, map (parts.by_object from the bones, roles from
       Guess roles): then build it like any car (import_car.py build ... --map tools/import/models/pk_<car>.json)
   python tools/import/pack_cars.py status
+  python tools/import/pack_cars.py thumb <car> | thumbs      a picture of one car / of every car without one
 
 Nothing from the pack is run; its files are only read. Built for one person's local tests: the cars
 are other authors' models, so nothing made from them is shared or committed (game/ is git-ignored).
@@ -43,12 +44,15 @@ DEFAULT_PACK = ROOT / "game" / "packs" / "real-vehicles"
 CARRIER = ROOT / "game" / "donor" / "textures" / "vehicle_common.rpf"
 LODS = {"low": "", "mid": "_mid", "hi": "_hi"}
 
-# Donor per pack category (our donors: profiles/*.json). Class decides; size is checked by Prepare.
+# Donor per pack category, among the donors with model budgets (profiles/*.json "model_budgets": the
+# Coquette and the Tulip so far). Class decides; a car much bigger than its donor is scaled to its wheelbase.
 DONOR_BY_CLASS = {
     "super": "coquette_hatch", "sports": "coquette_hatch", "sports classics": "coquette_hatch",
-    "muscle": "tulip", "sedans": "bogan", "coupes & sedans": "bogan",
-    "suvs & pickups": None, "off-road": None, "motorcycles": None,
+    "muscle": "tulip", "sedans": "tulip", "coupes & sedans": "tulip",
+    "suvs & pickups": "tulip", "off-road": "tulip", "motorcycles": None,
 }
+# Classes whose cars fit their donor only roughly (taller, longer or a pickup bed): said on the page
+ROUGH_FIT = {"sedans", "coupes & sedans", "suvs & pickups", "off-road"}
 
 
 # ---- the pack's files ---------------------------------------------------------------------
@@ -193,6 +197,7 @@ def index(pack):
         c.update({k: v for k, v in info.get(car, info.get(base, {})).items()})
         cls = (c.get("category") or "").lower()
         c["donor"] = DONOR_BY_CLASS.get(cls)
+        c["rough_fit"] = cls in ROUGH_FIT
         c["same_slot"] = car in ("coquette", "coquette_hatch", "tulip", "tulip2", "bogan")
     Path(pack, "cars.json").write_text(json.dumps(cars, indent=1), encoding="utf-8")
     print(f"{len(cars)} cars ({sum(1 for e in entries if 'car' in e)} bodies) -> {pack}/cars.json")
@@ -254,6 +259,32 @@ def export(pack, car, lod="hi"):
     print(f"{car}_{lod}: {len(g.get('meshes', []))} meshes, {len(g.get('materials', []))} materials, "
           f"{len(g.get('images', []))} images -> {work / (stem + '.gltf')}")
     return work / f"{stem}.gltf"
+
+
+def thumb_path(pack, car):
+    return Path(pack, "cars", car, "thumb.png")
+
+
+def thumb(pack, car):
+    """A front three-quarter picture of the car (tools/blender/render_model.py), for the Car packs page."""
+    import subprocess
+    import import_car
+    gltf = Path(pack, "cars", car, f"{car}_hi.gltf")
+    if not gltf.exists():
+        export(pack, car, "hi")
+    prefix = Path(pack, "cars", car, "view")
+    r = subprocess.run([import_car.blender_exe(), "-b", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1",
+                        "--python", str(ROOT / "tools" / "blender" / "render_model.py"), "--", str(gltf), str(prefix)],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    # render_model.py's views assume glTF's +Y-up front; the export keeps GTA's frame, so its "rear34" is the front
+    shot = Path(f"{prefix}_rear34.png")
+    if r.returncode or not shot.exists():
+        print(r.stdout[-1500:] + r.stderr[-1500:])
+        sys.exit(f"{car}: no picture")
+    shutil.move(str(shot), thumb_path(pack, car))
+    for v in ("side", "front34"):
+        Path(f"{prefix}_{v}.png").unlink(missing_ok=True)
+    print(f"{car}: {thumb_path(pack, car)}")
 
 
 # ---- prepare: a car project with its map, ready to build ----------------------------------------------
@@ -356,7 +387,7 @@ def status(pack):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["index", "export", "list", "prepare", "status"])
+    ap.add_argument("cmd", choices=["index", "export", "list", "prepare", "status", "thumb", "thumbs"])
     ap.add_argument("car", nargs="?")
     ap.add_argument("--lod", default="hi", choices=list(LODS))
     ap.add_argument("--pack", default=str(DEFAULT_PACK))
@@ -373,6 +404,18 @@ def main():
         if not a.car:
             sys.exit("prepare needs a car (pack_cars.py list)")
         prepare(a.pack, a.car, a.name, a.donor)
+    elif a.cmd == "thumb":
+        thumb(a.pack, a.car)
+    elif a.cmd == "thumbs":
+        # every car without a picture yet (about 15 s each: export, then a render)
+        _, cars = load(a.pack)
+        todo = [c for c in cars if not thumb_path(a.pack, c).exists()]
+        for k, car in enumerate(todo, 1):
+            print(f"[{k}/{len(todo)}] {car}", flush=True)
+            try:
+                thumb(a.pack, car)
+            except SystemExit as e:
+                print(f"  skipped: {e}", flush=True)
     elif a.cmd == "status":
         print(json.dumps(status(a.pack), indent=1))
     else:

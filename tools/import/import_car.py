@@ -30,6 +30,7 @@ import os
 import platform
 import re
 import shutil
+import struct
 import subprocess
 
 import numpy as np
@@ -59,7 +60,10 @@ def installed():
 def set_installed(archive, car, donor):
     data = installed()
     if car:
-        data[archive] = {"car": car, "donor": donor}
+        old = data.get(archive) or {}
+        prev = ({"car": old["car"], "donor": old.get("donor")} if old.get("car") and old["car"] != car
+                else old.get("previous"))
+        data[archive] = {"car": car, "donor": donor, **({"previous": prev} if prev else {})}
     else:
         data.pop(archive, None)
     INSTALLED.write_text(json.dumps(data, indent=2))
@@ -681,6 +685,11 @@ def install(prof, name):
     ensure_index(prof)
     step(f"uploading to {backport_path(prof)}")
     ps5.put(str(arc), backport_path(prof))
+    # a stopped upload can leave a full-size file with an unwritten end: read ranges back
+    step("reading the upload back")
+    import put_verify
+    if not put_verify.verify(str(arc), backport_path(prof), 6):
+        sys.exit("the upload does not read back as the file: upload it again (the game may use a broken archive)")
     set_installed(prof["archive"]["name"], name, PROFILE_NAME)
     print(f"\nRestart the game (or drive away until the car is unloaded) and find a {prof.get('name', PROFILE_NAME)}.")
 
@@ -701,6 +710,19 @@ def setup(prof):
     print("\nClose the game and start it again: ShadowMount+ loads the emulator at launch.")
 
 
+def index_sizes(path):
+    """{/app0 path: size} of an AMPRIDX3 ampr_emu.index."""
+    data = Path(path).read_bytes()
+    magic, _, size, count, _ = struct.unpack_from("<8sIIQQ", data, 0)
+    if magic != b"AMPRIDX3" or size != 24:
+        return {}
+    paths, out = 0x30 + count * 24, {}
+    for i in range(count):
+        off, length, fsize, _ = struct.unpack_from("<IIQQ", data, 0x30 + i * 24)
+        out[data[paths + off:paths + off + length].decode()] = fsize
+    return out
+
+
 def ensure_index(prof):
     """ampr_emu answers 'not found' for /app0 paths missing from its index: add ours if needed."""
     remote = f"/data/homebrew/backports/{prof['game']['title_id']}/ampr_emu.index"
@@ -710,10 +732,13 @@ def ensure_index(prof):
     except ftplib.error_perm as e:  # connection problems exit in ps5.connect with their own message
         sys.exit(f"the console has no {remote} ({e}): run `import_car.py setup` first (docs/importing-cars.md)")
     entry = f"/app0/{prof['archive']['app0_path']}"
-    if entry.encode() in local.read_bytes():
+    listed = index_sizes(local).get(entry)
+    if listed == prof["archive"]["size"]:
         print(f"ampr_emu.index already lists {entry}")
         return
-    step(f"adding {entry} to ampr_emu.index")
+    # a size from a test archive (a grown one) would make the emulator read past our file's end
+    step(f"{'setting the size of' if listed else 'adding'} {entry} in ampr_emu.index"
+         + (f" ({listed:,} -> {prof['archive']['size']:,} bytes)" if listed else ""))
     new = local.with_suffix(".new")
     run([sys.executable, TOOLS / "console" / "add_ampr_index_entry.py", local, new,
          f"{entry}={prof['archive']['size']}"])

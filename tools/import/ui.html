@@ -233,6 +233,7 @@
     <div class="sep"></div>
     <button class="minor" data-page="remote">Menu remote: no controller</button>
     <button class="minor" data-page="recipes">Car recipes: no mapping</button>
+    <button class="minor" data-page="packs">Car packs: ready-made cars</button>
     <button class="minor" data-page="library">Car library</button>
     <button class="minor" data-page="extras">Extras: handling, recordings, payloads</button>
   </nav>
@@ -476,6 +477,20 @@
       </section>
     </div>
 
+    <!-- CAR PACKS -->
+    <div class="page" id="p-packs">
+      <div class="pagehead"><div><h2>Car packs</h2><p>Cars someone already converted for GTA VI (an OpenSix Lite pack for the Xbox build), put on a donor car on your PS5. Per car: <b>Prepare</b> (about 20 s), <b>Build</b> (about 5 min), <b>Upload</b> (about 1 min, read back). For your own tests: the models are other authors' work, so don't share what you make from them.</p></div></div>
+      <section class="card"><h3>The pack</h3><div class="list" id="pk-state"><div class="note">Loading…</div></div></section>
+      <section class="card"><h3>On the console now</h3><div class="list" id="pk-console"></div>
+        <p class="note">To undo: put the stock car back (the game's own archive), or the car that was there before. Uploading while the game runs is fine; restart the game (or drive away until the car unloads) to see the change.</p></section>
+      <section class="card">
+        <div class="row" style="margin:0"><input type="search" id="pk-q" placeholder="Search: Corvette, Porsche, coquette…" style="flex:1">
+          <select id="pk-cat"><option value="">Every class</option></select>
+          <label class="f" style="margin:0;color:var(--ink)"><input type="checkbox" id="pk-beds"> pickup beds</label></div>
+        <div class="cars" id="pk-cars"></div>
+      </section>
+    </div>
+
     <!-- LIBRARY -->
     <div class="page" id="p-library">
       <div class="pagehead"><div><h2>Car library</h2><p>Every car on this computer, with its builds, renders, 3D view and credits.</p></div></div>
@@ -557,7 +572,7 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const S = { page: localStorage.getItem("vimod.page") || "setup", proj: localStorage.getItem("vimod.proj") || "", projects: [], donors: [],
+const S = { page: new URLSearchParams(location.search).get("page") || localStorage.getItem("vimod.page") || "setup", proj: localStorage.getItem("vimod.proj") || "", projects: [], donors: [],
             modelDonors: [], defaultDonor: "", flow: null, con: null, doctor: null, running: false, jobId: 0, logCount: 0, cars: [] };
 const MARK = { ok: "✓", error: "✕", bad: "✕", warn: "!", info: "·", unknown: "?" };
 
@@ -583,6 +598,7 @@ function go(page) {
   if (page === "map") mapOpen();
   if (page === "library") loadCars();
   if (page === "recipes") loadRecipes();
+  if (page === "packs") loadPacks();
   if (page === "remote") menuPoll();
   if (page === "extras" && !$("hand").dataset.done) loadHandling();
   if (page === "build") loadChecks();
@@ -763,6 +779,70 @@ $("mr-spawn").onclick = () => { const n = $("mr-model").value.trim(); if (/^\w{1
 $("mr-model").onkeydown = (e) => { if (e.key === "Enter") $("mr-spawn").click(); };
 document.querySelectorAll("[data-mquick]").forEach((b) => b.onclick = () => menuCmd("spawn " + b.dataset.mquick));
 
+// ---- car packs: ready-made GTA VI cars on a donor (tools/import/pack_cars.py) ----
+const PK = { cars: [], state: null, donor: {} };
+const PK_STAGE = { new: ["muted", "not prepared"], prepared: ["warn", "prepared"], built: ["ok", "built"],
+                   "build failed": ["bad", "build failed"], installed: ["ok", "on the console"] };
+async function loadPacks() {
+  let j; try { j = await api("/api/packs"); } catch (e) { $("pk-state").innerHTML = item("error", esc(e.message)); return; }
+  PK.state = j; PK.cars = j.cars;
+  $("pk-state").innerHTML = !j.has_files
+    ? item("error", "No pack found", `Put the pack in <code>${esc(j.pack)}</code>: <code>levels.o6tail</code> (part1 + part2 joined) and <code>pack-extras.zip</code> unzipped (it holds <code>mods/opensix-lite.txt</code>). Nothing from it is run.`)
+    : !j.indexed ? item("warn", "The pack is not read yet", "Reading finds every car's model in it (a minute or two).", "", `<button class="primary small" id="b-pkindex">Read the pack</button>`)
+    : item("ok", `${j.cars.filter((c) => !c.pickup).length} cars in <code>${esc(j.pack)}</code>`,
+           `${j.cars.filter((c) => c.thumb).length} with a picture.`, "",
+           j.cars.some((c) => !c.thumb) ? `<button class="small" id="b-pkthumbs" title="About 15 s a car: export, then a render">Make the missing pictures</button>` : "");
+  const inst = j.installed || {}, names = { "vehicles_cars_sport.rpf": "Coquette (sport archive)", "vehicles_cars_muscle.rpf": "Tulip (muscle archive)" };
+  const donorOf = { "vehicles_cars_sport.rpf": "coquette_hatch", "vehicles_cars_muscle.rpf": "tulip" };
+  $("pk-console").innerHTML = Object.keys(names).map((a) => { const v = inst[a];
+    return item(v ? "ok" : "info", `${names[a]}: ${v ? `<b>${esc(v.car)}</b>` : "the stock car"}`,
+      v && v.previous ? `Before it: ${esc(v.previous.car)}` : "", "",
+      v ? `<button class="small" data-pkundo="stock" data-donor="${donorOf[a]}">Put the stock car back</button>${v.previous ? ` <button class="small" data-pkundo="${esc(v.previous.car)}" data-donor="${esc(v.previous.donor || donorOf[a])}">Put ${esc(v.previous.car)} back</button>` : ""}` : ""); }).join("");
+  const cats = [...new Set(j.cars.map((c) => c.category))];
+  if ($("pk-cat").options.length <= 1) cats.forEach((c) => $("pk-cat").add(new Option(c, c)));
+  drawPacks();
+}
+function drawPacks() {
+  const q = $("pk-q").value.trim().toLowerCase(), cat = $("pk-cat").value, beds = $("pk-beds").checked;
+  const donors = (PK.state && PK.state.donors) || [];
+  const list = PK.cars.filter((c) => (beds || !c.pickup) && (!cat || c.category === cat)
+    && (!q || [c.title, c.make, c.car, c.stock || ""].join(" ").toLowerCase().includes(q)));
+  $("pk-cars").innerHTML = list.slice(0, 120).map((c) => { const [cls, label] = PK_STAGE[c.stage] || ["muted", c.stage];
+    const d = PK.donor[c.car] || c.donor, busy = S.running;
+    const can = { prep: !!d && !busy, build: ["prepared", "built", "build failed", "installed"].includes(c.stage) && !busy,
+                  up: ["built", "installed"].includes(c.stage) && !busy };
+    return `<div class="car"><div class="img">${c.thumb ? `<img loading="lazy" src="/api/pack/thumb?car=${encodeURIComponent(c.car)}&t=${c.stage}" alt="">` : esc((c.make || c.car).slice(0, 2).toUpperCase())}</div>
+      <div class="body"><div class="name">${esc(c.title)} <span class="chip ${cls}">${label}</span></div>
+        <div class="meta">${esc(c.category)} · in the pack as <code>${esc(c.car)}</code>${c.stock ? ` (${esc(c.stock)})` : ""}</div>
+        <div class="meta">On: ${d ? `<select data-pkdonor="${esc(c.car)}">${donors.map((x) => `<option value="${esc(x.id)}" ${x.id === d ? "selected" : ""}>${esc(x.name.split(" (")[0])}</option>`).join("")}</select>` : "no donor for this class yet"}
+          ${c.rough_fit ? ` <span class="note" title="Taller or longer than the donor: scaled to the donor's wheelbase">rough fit</span>` : ""}</div>
+        ${c.source ? `<div class="meta"><a href="${esc(c.source)}" target="_blank" rel="noopener">original mod page</a></div>` : ""}
+        <div class="row"><button class="small ${c.stage === "new" ? "primary" : ""}" data-pk="prep" data-car="${esc(c.car)}" ${can.prep ? "" : "disabled"}>Prepare</button>
+          <button class="small ${["prepared", "build failed"].includes(c.stage) ? "primary" : ""}" data-pk="build" data-car="${esc(c.car)}" ${can.build ? "" : "disabled"}>Build</button>
+          <button class="small ${c.stage === "built" ? "primary" : ""}" data-pk="up" data-car="${esc(c.car)}" ${can.up ? "" : "disabled"}>Upload</button>
+          ${c.name && c.stage !== "new" ? `<button class="small" data-pk="map" data-car="${esc(c.car)}" title="Check or fix its parts in Map parts">Map</button>` : ""}</div></div></div>`; }).join("")
+    + (list.length > 120 ? `<div class="note">…and ${list.length - 120} more: search to narrow it down.</div>` : "")
+    + (!list.length ? `<div class="note">No car matches.</div>` : "");
+}
+document.addEventListener("click", async (e) => {
+  if (e.target.id === "b-pkindex") return run({ action: "pack_index" });
+  if (e.target.id === "b-pkthumbs") return run({ action: "pack_thumbs" });
+  const u = e.target.closest("[data-pkundo]");
+  if (u) { const what = u.dataset.pkundo;
+    if (!confirm(what === "stock" ? "Put the stock car back on the console?" : `Upload ${what} again in its place?`)) return;
+    return what === "stock" ? run({ action: "restore", donor: u.dataset.donor }) : run({ action: "install", name: what, donor: u.dataset.donor }); }
+  const b = e.target.closest("[data-pk]"); if (!b) return;
+  const c = PK.cars.find((x) => x.car === b.dataset.car); if (!c) return;
+  const donor = PK.donor[c.car] || c.donor;
+  if (b.dataset.pk === "prep") return run({ action: "pack_prepare", car: c.car, donor });
+  if (b.dataset.pk === "build") return run({ action: "build_project", name: c.name, donor });
+  if (b.dataset.pk === "up") { if (!confirm(`Upload ${c.title} in place of the ${donorName(donor)}? It replaces the car on that donor now.`)) return;
+    return run({ action: "install", name: c.name, donor }); }
+  if (b.dataset.pk === "map") { await loadProjects(); pick(c.name); go("map"); }
+});
+document.addEventListener("change", (e) => { const s = e.target.closest("[data-pkdonor]"); if (s) PK.donor[s.dataset.pkdonor] = s.value; });
+$("pk-q").oninput = drawPacks; $("pk-cat").onchange = drawPacks; $("pk-beds").onchange = drawPacks;
+
 // ---- car recipes: the beginner pathway (tools/import/recipes.py) ----
 const RC = { list: [], cur: null, path: "", ok: false };
 const noUrl = (t) => (t || "").replace(/\s*\(http[^)]*\)\s*$/, "");
@@ -928,6 +1008,7 @@ $("b-setup").onclick = () => run({ action: "setup", donor: (project() || {}).don
 // ---- jobs and log ----
 function setRunning(r) {
   S.running = r;
+  if (S.page === "packs" && PK.cars.length) drawPacks();
   document.querySelectorAll("#b-fetch,#b-setup,#b-build,#b-install,#b-restore,#b-menu,#b-scan,#b-prepare,#b-closefix,#b-firstperson,#b-sigoff,#b-sigoff2").forEach((b) => {
     if (r) { if (b.dataset.was === undefined) b.dataset.was = b.disabled ? "1" : ""; b.disabled = true; }
     else if (b.dataset.was !== undefined) { b.disabled = b.dataset.was === "1"; delete b.dataset.was; }
@@ -982,6 +1063,7 @@ async function poll() {
       }
     }
     loadProjects().then(refreshFlow); refreshConsole(true); if (S.page === "build") loadChecks();
+    if (S.page === "packs") loadPacks();
   }
 }
 $("b-stop").onclick = $("b-stop2").onclick = () => api("/api/stop", {});
