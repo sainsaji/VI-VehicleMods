@@ -41,6 +41,7 @@ extern const uint8_t ampr_sprx[], ampr_sprx_end[];
 typedef struct { char unused[45]; char message[3075]; } notify_request_t;
 int sceKernelSendNotificationRequest(int, notify_request_t *, size_t, int);
 int sceKernelDebugOutText(int, const char *);
+int sceKernelSetProcessName(const char *);
 
 static FILE *logf;
 static void ring_add(const char *msg);
@@ -66,6 +67,14 @@ static void notify(const char *fmt, ...) {
   va_end(ap);
   say("%s", req.message);
   sceKernelSendNotificationRequest(0, &req, sizeof(req), 0);
+}
+
+static void own_comm(char *out, size_t cap) { /* this process's name, as other payloads see it */
+  int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()};
+  static char buf[8192]; /* the kernel's kinfo_proc can be bigger than the header's */
+  size_t len = sizeof buf;
+  snprintf(out, cap, "?");
+  if (!sysctl(mib, 4, buf, &len, NULL, 0)) snprintf(out, cap, "%s", ((struct kinfo_proc *)buf)->ki_comm);
 }
 
 static int game_running(void) {
@@ -575,8 +584,10 @@ static void state_json(int s) {
   int has_emu = !file_size(FAKELIB, &emu) && emu;
   char bt[400];
   jesc(bt, sizeof bt, busy_text);
-  size_t o = (size_t)snprintf(out, sizeof out, "{\"game\":%d,\"busy\":%d,\"busy_text\":\"%s\",\"emulator\":%d,\"cars\":[",
-                              running, busy, busy ? bt : "", has_emu);
+  char comm[64];
+  own_comm(comm, sizeof comm);
+  size_t o = (size_t)snprintf(out, sizeof out, "{\"comm\":\"%s\",\"game\":%d,\"busy\":%d,\"busy_text\":\"%s\",\"emulator\":%d,\"cars\":[",
+                              comm, running, busy, busy ? bt : "", has_emu);
   for (int i = 0; i < n && o < sizeof out - 2048; i++) {
     char f[300], car[200], donor[200], why[200], arc[600], ver[64];
     jesc(f, sizeof f, es[i].file);
@@ -742,6 +753,9 @@ int main(void) {
   mkdir("/data/vimod", 0777);
   mkdir(CARS_DIR, 0777);
   logf = fopen(LOG_FILE, "a");
+  /* The menu ends processes named payload.elf when it starts (vice-mod-menu injector.cpp): another name
+   * keeps this page alive when the menu is sent after it. */
+  sceKernelSetProcessName("VehicleModsCars");
   say("VehicleMods_Cars (car patch v1, web page on port %d)", PORT);
   int ls = socket(AF_INET, SOCK_STREAM, 0);
   int one = 1;
