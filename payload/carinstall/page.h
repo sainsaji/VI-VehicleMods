@@ -96,7 +96,7 @@
 "      <div class=\"hint\">Replaces the ${esc(donor)} · game ${esc(c.version)}</div>\n"
 "      <div class=\"row\">\n"
 "        ${c.state !== 1 ? `<button class=\"primary\" data-inst=\"${esc(c.file)}\" ${off}>Install</button>` : \"\"}\n"
-"        ${c.state === 1 && spawn ? `<button class=\"primary\" data-spawn=\"${esc(spawn)}\" ${off || (g ? \"\" : \"disabled\")}>Spawn in game</button>` : \"\"}\n"
+"        ${spawn && g ? `<button class=\"${c.state === 1 ? \"primary\" : \"\"}\" data-spawn=\"${esc(spawn)}\" ${off}>${c.state === 1 ? \"Spawn in game\" : c.state === 0 ? \"Spawn the stock \" + esc(donor.split(\" (\")[0]) : \"Spawn what's there now\"}</button>` : \"\"}\n"
 "        ${c.state !== 0 ? `<button data-rm=\"${esc(c.file)}\" ${off}>Put the stock car back</button>` : \"\"}\n"
 "        <button class=\"danger\" data-del=\"${esc(c.file)}\" ${off}>Delete file</button>\n"
 "      </div>\n"

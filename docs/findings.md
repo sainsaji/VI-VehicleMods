@@ -2988,3 +2988,4 @@ it, the game restarts, with no PC at all. Checked against our code; nothing buil
   blocks changed (no restart)", game stayed up, both Tulip cards (i8, Firebird) now "Not installed".
 - Sending the ELF no longer notifies "both replace ...: keep one": patches that share a donor are skipped
   quietly on send (the page chooses). ELF 1,319,136 bytes.
+- Spawn button now on every card while the game runs ("Spawn in game" when installed, "Spawn the stock <donor>" when not, "Spawn what's there now" for another car); before, a donor with no installed card had none (user).
