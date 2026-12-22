@@ -2963,3 +2963,8 @@ it, the game restarts, with no PC at all. Checked against our code; nothing buil
 - The fixed Firebird was installed by the user with the normal Install (restart) before the test was ready:
   result sha256 `1ec1623f...`. Test car instead: **`i8tulip.vmpatch`** (the i8 on the Tulip, 2,720,781 bytes,
   8,877 ranges), uploaded; card "another car on this donor".
+- **Result: it works.** Game running, Firebird on the Tulip, user away from it; Install without restart (test)
+  on `i8tulip.vmpatch`: **18 MiB blocks changed in place**, file sha256 checked; then Spawn in game (`spawn
+  tulip`, twice): **the user sees the i8**, no restart, no crash. So the emulator / game read the backport's
+  current bytes when the model streams in again (the in-place write is what makes it visible; a rename was
+  not tried live). Only a swap on a donor that the emulator already serves; one test, with the old car unloaded.
