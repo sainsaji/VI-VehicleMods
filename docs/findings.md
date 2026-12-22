@@ -2553,3 +2553,17 @@ Next:
   `american_final.rpf`, which is on the console). Read back at 4 ranges each and the index whole. Two changes
   against the Dec 19 Mustang set (content hashes and 256 KiB layout), the user's call. Menu and sigoff were sent
   before the upload, waiting for the game.
+- **align_fix in game (2026-12-22): still blocky, but the user can get in now** (not possible on 2026-12-20 with
+  zero-hash rows). archprobe (`.../scratchpad`, not kept): vimod590 +0x58 own fragment, +0x78 0x04405797 (own
+  `.pbft` from the muscle archive); +0x264/+0x284 pairs: coquette (0x5DD, 0x5FD) / (0xC48E, 0xC8B8), vimod590
+  (0x1352, 0) / (0x28628, 0); the record has no ref to coquette_hi/_mid slots, so the HD model is looked up by
+  name when needed.
+- **+0x2C0 is not the LOD link:** `payload/dump2c0` (agy) shows coquette's +0x2C0 = 3 x {h64 coquette, count,
+  ptr}, +0x2D0 = 33 u16 (colour-like), +0x2E0 = 3 lists of 201/153 items: variation data keyed by the car's
+  h64 (carvariations-style), empty for vimod590.
+- **Loaded models** (`payload/sportloaded`, agy; `payload/bvhloaded`, new, read-only, prints the module array
+  pointer per slot): `vimod590` (row 871, a renamed row) **is loaded**, `vimod590_hi` / `_mid` **are not**;
+  `coquette`, `coquette_hi`, `coquette_mid` are. So renamed rows load; the hi/mid are never requested. Module 17
+  (`.pbft`) shows ptr 0 for every slot, the Coquette's too (other storage), so it says nothing about the BVH.
+- **archswap (agy): vimod590 +0x78 := coquette's 0x04404238, new spawn: no change at all.** The BVH source is not
+  what keeps it blocky.
