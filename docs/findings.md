@@ -2968,3 +2968,9 @@ it, the game restarts, with no PC at all. Checked against our code; nothing buil
   tulip`, twice): **the user sees the i8**, no restart, no crash. So the emulator / game read the backport's
   current bytes when the model streams in again (the in-place write is what makes it visible; a rename was
   not tried live). Only a swap on a donor that the emulator already serves; one test, with the old car unloaded.
+- **Now the default (user):** Install writes in place without a restart whenever the emulator already serves the
+  donor (game running, index lists the archive with this size, backport present, emulator present), decided
+  after the game is up (Install still starts a closed game first). Otherwise (first car on a donor, or the
+  emulator just installed) it writes a new file and restarts the game as before. The test button and
+  `live=1` are gone; the confirm text follows the card ("another car on this donor" + game running: no
+  restart). ELF 1,319,104 bytes, deployed.

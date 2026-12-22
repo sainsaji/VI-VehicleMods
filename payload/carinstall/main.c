@@ -214,7 +214,7 @@ static void progress(uint64_t done, uint64_t total) {
   last_pct = pct;
 }
 
-/* Test (install without restart): write src over dst in place, only the 1 MiB blocks that differ, so a
+/* Install without restart: write src over dst in place, only the 1 MiB blocks that differ, so a
  * reader that keeps dst open sees the new bytes. Same size only. Returns blocks written, or -1. */
 static long inplace_copy(const char *src, const char *dst, uint64_t size) {
   int in = open(src, O_RDONLY), out = open(dst, O_RDWR);
@@ -236,7 +236,7 @@ static long inplace_copy(const char *src, const char *dst, uint64_t size) {
   return n;
 }
 
-static int live_install; /* set by install_file for the no-restart test */
+static int live_install; /* install_file: write in place (donor already served), no restart */
 
 static int install_one(const patch_t *p, char *used_root, size_t rootlen) {
   char dst[1024], tmp[1100];
@@ -295,7 +295,7 @@ static int install_one(const patch_t *p, char *used_root, size_t rootlen) {
       int good = blocks >= 0 && fd >= 0 && !sha256_fd(fd, 0, p->result_size, d) && !memcmp(d, p->result_sha, 32);
       if (fd >= 0) close(fd);
       if (!good) { notify("Cars: writing in place failed: restart the game, then install again"); return -1; }
-      say("%s: written in place, %ld MiB blocks changed (no restart test)", p->car, blocks);
+      say("%s: written in place, %ld MiB blocks changed (no restart)", p->car, blocks);
     } else if (rename(tmp, dst)) { unlink(tmp); notify("Cars: cannot rename to %s (%d)", dst, errno); return -1; }
     snprintf(used_root, rootlen, "%s", root);
     char hx[65];
@@ -542,7 +542,7 @@ static int wait_game_files(const patch_t *p) {
 }
 
 /* ---- jobs (one at a time, on a worker thread) -------------------------------------------------- */
-enum { JOB_NONE, JOB_AUTORUN, JOB_INSTALL, JOB_REMOVE, JOB_REFRESH, JOB_RESTART, JOB_INSTALL_LIVE };
+enum { JOB_NONE, JOB_AUTORUN, JOB_INSTALL, JOB_REMOVE, JOB_REFRESH, JOB_RESTART };
 static volatile int job = JOB_NONE, busy = 0, quitting = 0;
 static char job_file[128];
 static pthread_cond_t job_cv = PTHREAD_COND_INITIALIZER;
@@ -564,31 +564,36 @@ static int load_full(const char *file, patch_t *p) {
   return 0;
 }
 
-static int install_file(const char *file, int live) {
+/* The emulator reads its file list at game start and then streams a donor's file as the game asks: a donor
+ * it already serves takes a new car in place, without a restart (seen 2026-12-22: Firebird -> i8). */
+static int served_now(const patch_t *p) {
+  char idx[512], entry[512], dst[1024];
+  index_t x;
+  uint64_t have;
+  index_path(p, idx, sizeof idx);
+  snprintf(entry, sizeof entry, "/app0/%s", p->app0_path);
+  backport_path(p, dst, sizeof dst);
+  long k = -1;
+  if (!index_load(idx, &x)) {
+    k = index_find(&x, entry);
+    if (k >= 0 && x.rows[k].size != p->result_size) k = -1;
+    index_free(&x);
+  }
+  uint64_t emu;
+  return k >= 0 && !file_size(dst, &have) && have == p->result_size && !file_size(FAKELIB, &emu) && emu;
+}
+
+/* 0: nothing to do (already on), 1: written, the game must restart, 2: written in place, no restart */
+static int install_file(const char *file) {
   patch_t p;
   if (load_full(file, &p)) return -1;
-  live_install = 0;
-  if (live) { /* only a donor the emulator already serves (its list is read at game start), game running */
-    char idx[512], entry[512], dst[1024];
-    index_t x;
-    uint64_t have;
-    index_path(&p, idx, sizeof idx);
-    snprintf(entry, sizeof entry, "/app0/%s", p.app0_path);
-    backport_path(&p, dst, sizeof dst);
-    long k = -1;
-    if (!index_load(idx, &x)) { k = index_find(&x, entry); if (k >= 0 && x.rows[k].size != p.result_size) k = -1; index_free(&x); }
-    if (game_running() <= 0 || k < 0 || file_size(dst, &have) || have != p.result_size) {
-      notify("Cars: install without restart only works with the game running and a car already on this donor");
-      patch_free(&p);
-      return -1;
-    }
-    live_install = 1;
-  }
   /* the game's files can only be read while it runs: start it if needed */
   if (game_running() <= 0) {
     notify("Cars: starting GTA VI to read its files...");
     if (launch_game(p.title_id) || wait_game_files(&p)) { patch_free(&p); return -1; }
   }
+  /* decided with the game running: its emulator has read the list this session */
+  live_install = served_now(&p);
   notify("Cars: installing %s on %s...", p.car, p.donor);
   snprintf(busy_text, sizeof busy_text, "Installing %s", p.car);
   char used[256] = "";
@@ -607,8 +612,10 @@ static int install_file(const char *file, int live) {
   }
   if (!rc && ensure_emulator()) rc = -1;
   if (!rc) notify("Cars: %s installed", p.car);
+  int live = live_install;
+  live_install = 0;
   patch_free(&p);
-  return rc ? -1 : wrote; /* 1: written, the game must restart to load it */
+  return rc ? -1 : !wrote ? 0 : live ? 2 : 1;
 }
 
 static int remove_file(const char *file) {
@@ -644,7 +651,7 @@ static void autorun(void) {
       if (st_ != 0 && !running) remove_file(es[i].file);
       else if (st_ != 0) notify("Cars: close GTA VI first to put the stock car back");
     } else if (st_ != 1 && running) {
-      install_file(es[i].file, 0);
+      install_file(es[i].file);
     }
   }
 }
@@ -663,9 +670,11 @@ static void *worker(void *arg) {
     pthread_mutex_unlock(&mu);
     if (j != JOB_REFRESH) cache_refresh();
     if (j == JOB_AUTORUN) autorun();
-    else if (j == JOB_INSTALL && install_file(file, 0) == 1) { cache_refresh(); restart_game("PPSA38500"); }
-    else if (j == JOB_INSTALL_LIVE && install_file(file, 1) == 1)
-      notify("Cars: installed without restart (test): get far away from that car, then spawn it again");
+    else if (j == JOB_INSTALL) {
+      int r = install_file(file);
+      if (r == 1) { cache_refresh(); restart_game("PPSA38500"); }
+      if (r == 2) notify("Cars: ready without a restart. Get away from that car (so the game unloads it), then spawn it");
+    }
     else if (j == JOB_REMOVE) remove_file(file);
     else if (j == JOB_RESTART) restart_game("PPSA38500");
     snprintf(busy_text, sizeof busy_text, "Checking the cars on the console");
@@ -906,9 +915,7 @@ static void handle(int s) {
   } else if (post && (!strncmp(path, "/api/install", 12) || !strncmp(path, "/api/remove", 11))) {
     query(path, "file", file, sizeof file);
     if (!good_name(file)) { reply_json(s, 400, "{\"error\":\"no such car patch\"}"); return; }
-    char live[8];
-    query(path, "live", live, sizeof live);
-    int j = path[5] == 'i' ? (live[0] == '1' ? JOB_INSTALL_LIVE : JOB_INSTALL) : JOB_REMOVE;
+    int j = path[5] == 'i' ? JOB_INSTALL : JOB_REMOVE;
     if (!start_job(j, file)) reply_json(s, 409, "{\"error\":\"busy: wait for the running step\"}");
     else reply_json(s, 200, "{\"ok\":1}");
   } else if (post && !strncmp(path, "/api/delete", 11)) {
