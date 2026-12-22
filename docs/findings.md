@@ -3000,3 +3000,17 @@ it, the game restarts, with no PC at all. Checked against our code; nothing buil
   car patches in Licences and sharing. ARCHITECTURE: the car patch, installer and Docker pieces, and a section on
   car patches and restarts. TROUBLESHOOTING: the player installer. PC UI: the car patch card's text follows the
   page flow.
+
+## Reset for a from-scratch tutorial (2026-12-22, night)
+
+- `POST /api/close` on the installer page (close the game; `payload/killgame/main.c` does not compile: its
+  source is mixed with closefix's). Game closed with it.
+- **Console reset by renames only** (undo: rename back): `/data/homebrew/backports/PPSA38500` ->
+  `PPSA38500.before-tutorial` (all backports and the index), `/data/shadowmount/fakelib/libSceAmpr.sprx` ->
+  `.before-tutorial`, the three patches in `/data/vimod/cars/` -> `*.vmpatch.before-tutorial`. Page: no cars;
+  checklist: emulator and index "made with your first car".
+- Noticed: the console's emulator was **692,440 bytes**; the installer log earlier today said 636,080 (our
+  `bin/libSceAmpr.sprx`, the one bundled). Something replaced it during the day (not us). The rehearsal installs
+  the bundled 636,080 one.
+- Next: a rehearsal of the first-time path (index built from the game folder, emulator from the bundle: never run
+  on the console yet), then reset again and record.
