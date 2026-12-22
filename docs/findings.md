@@ -2796,3 +2796,11 @@ archive on the console from the user's own game files plus a car patch, then the
   - From the PC: `put_verify.py --check-only` against the local build: **read-back PASS** (6 ranges). The index
     the installer wrote is **byte for byte** `game/custom/c7pack/console/ampr_emu.index` (the one made by hand
     with the Python tools).
+  - Game closed, menu sent, game started: **the C7 spawns as the Coquette, and the door gap is gone** (user,
+    2026-12-22). This answers step 0 too: the weld fixed the slit in game. The whole chain works: patch ->
+    installer on the console -> game.
+  - User feedback on the flow: the restart after installing is confusing ("should everything be done first
+    itself?"). It stays for now (the game's files are mounted only while it runs; the emulator reads its index
+    early in loading). Open: a way to get the patch onto the console without an FTP program.
+- **Step 4, user guide: `docs/INSTALL_CARS.md`** (the two ELFs, where patches go, add / play / remove, one car per
+  stock car, messages and what to do, a line for car makers).
