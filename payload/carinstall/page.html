@@ -55,7 +55,9 @@
 </main>
 <div class="toast" id="toast"></div>
 <script>
-const DONORS = { coquette_hatch: "Coquette (Sports)", tulip: "Tulip (Muscle)", bogan: "Bogan (Sedans)", asterope2: "Asterope GZ (Sedans)" };
+// donor profile -> what the player sees, and the model the menu spawns
+const DONORS = { coquette_hatch: ["Coquette (Sports)", "coquette"], tulip: ["Tulip (Muscle)", "tulip"],
+                 bogan: ["Bogan (Sedans)", "bogan"], asterope2: ["Asterope GZ (Sedans)", "asterope2"] };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let S = null;
@@ -82,15 +84,16 @@ function draw() {
     if (!c.ok) return `<div class="card car"><div class="name">${esc(c.file)} <span class="chip bad">damaged</span></div>
       <div class="hint">${esc(c.why)}. Copy it again.</div><div class="row"><button class="danger" data-del="${esc(c.file)}" ${off}>Delete file</button></div></div>`;
     const chip = { 1: ["ok", "In your game"], 0: ["no", "Not installed"], 2: ["warn", "Another car is on this donor"], "-1": ["no", "Checking…"] }[c.state] || ["no", "?"];
-    const donor = DONORS[c.donor] || c.donor;
+    const donor = (DONORS[c.donor] || [c.donor])[0], spawn = (DONORS[c.donor] || [])[1];
     return `<div class="card car"><div class="name">${esc(c.car)} <span class="chip ${chip[0]}">${chip[1]}</span></div>
       <div class="hint">Replaces the ${esc(donor)} · game ${esc(c.version)}</div>
       <div class="row">
         ${c.state !== 1 ? `<button class="primary" data-inst="${esc(c.file)}" ${off}>Install</button>` : ""}
+        ${c.state === 1 && spawn ? `<button class="primary" data-spawn="${esc(spawn)}" ${off || (g ? "" : "disabled")}>Spawn in game</button>` : ""}
         ${c.state !== 0 ? `<button data-rm="${esc(c.file)}" ${off}>Put the stock car back</button>` : ""}
         <button class="danger" data-del="${esc(c.file)}" ${off}>Delete file</button>
       </div>
-      ${c.state === 1 ? `<div class="hint">In your game: spawn the ${esc(donor.split(" (")[0])} from the menu.</div>` : ""}</div>`;
+      ${c.state === 1 ? `<div class="hint">In your game as the ${esc(donor.split(" (")[0])}: tap Spawn in game, or spawn it from the menu.</div>` : ""}</div>`;
   }).join("") : `<div class="card empty">No car patches yet. Add one below.</div>`;
   $("log").textContent = S.log.join("\n");
 }
@@ -99,6 +102,7 @@ async function refresh() {
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.spawn) post("/api/spawn?model=" + encodeURIComponent(b.dataset.spawn)).then((ok) => ok && toast("Spawned: look in front of you"));
   if (b.dataset.inst && (!S.game || confirm("Install this car? GTA VI restarts afterwards (unsaved progress is lost)."))) post("/api/install?file=" + encodeURIComponent(b.dataset.inst));
   if (b.dataset.rm && confirm(S.game ? "Put the stock car back? GTA VI closes and starts again." : "Put the stock car back?")) post("/api/remove?file=" + encodeURIComponent(b.dataset.rm));
   if (b.dataset.del && confirm("Delete " + b.dataset.del + " from the console? (An installed car stays installed.)")) post("/api/delete?file=" + encodeURIComponent(b.dataset.del));

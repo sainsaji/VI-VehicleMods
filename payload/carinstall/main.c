@@ -755,6 +755,7 @@ static void upload(int s, const char *name, size_t len, const char *buf, size_t 
   say("uploaded %s: %s on %s (%zu bytes)", name, p.car, p.donor, len);
   patch_free(&p);
   if (rename(tmp, dst)) { unlink(tmp); reply_json(s, 400, "{\"error\":\"cannot save it\"}"); return; }
+  start_job(JOB_REFRESH, NULL); /* see what is on the console for its donor (when busy, the job's end does it) */
   reply_json(s, 200, "{\"ok\":1}");
 }
 
@@ -778,6 +779,7 @@ static const char *query(const char *path, const char *key, char *out, size_t ca
   return out;
 }
 
+static int menu_cmd(const char *cmd, char *out, size_t cap);
 static void handle(int s) {
   char buf[8192];
   size_t n = 0;
@@ -817,6 +819,17 @@ static void handle(int s) {
     snprintf(p, sizeof p, "%s/%s", CARS_DIR, file);
     if (!good_name(file) || unlink(p)) reply_json(s, 400, "{\"error\":\"cannot delete it\"}");
     else { say("deleted %s", file); reply_json(s, 200, "{\"ok\":1}"); }
+  } else if (post && !strncmp(path, "/api/spawn", 10)) {
+    char model[64], cmd[96], ans[4096];
+    query(path, "model", model, sizeof model);
+    int okm = model[0] && strlen(model) <= 30;
+    for (char *c = model; *c; c++)
+      if (!((*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || *c == '_')) okm = 0;
+    if (!okm) { reply_json(s, 400, "{\"error\":\"bad model name\"}"); return; }
+    snprintf(cmd, sizeof cmd, "spawn %s", model);
+    if (menu_cmd(cmd, ans, sizeof ans))
+      reply_json(s, 409, "{\"error\":\"the menu does not answer yet: it starts about a minute after the game\"}");
+    else { say("spawn %s: %.120s", model, ans); reply_json(s, 200, "{\"ok\":1}"); }
   } else if (post && !strncmp(path, "/api/restart", 12)) {
     if (!start_job(JOB_RESTART, NULL)) reply_json(s, 409, "{\"error\":\"busy: wait for the running step\"}");
     else reply_json(s, 200, "{\"ok\":1}");
@@ -828,6 +841,32 @@ static void handle(int s) {
   } else {
     reply_json(s, 404, "{\"error\":\"not found\"}");
   }
+}
+
+/* one command to our menu's remote control (port 9045: "spawn <model>", ...); 0 = it answered */
+static int menu_cmd(const char *cmd, char *out, size_t cap) {
+  out[0] = 0;
+  int s = socket(AF_INET, SOCK_STREAM, 0);
+  struct sockaddr_in a = {0};
+  a.sin_family = AF_INET;
+  a.sin_port = htons(9045);
+  a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  if (s < 0 || connect(s, (struct sockaddr *)&a, sizeof a)) { if (s >= 0) close(s); return -1; }
+  struct timeval to = {5, 0};
+  setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &to, sizeof to);
+  char line[96];
+  int n = snprintf(line, sizeof line, "%s\n", cmd);
+  send_all(s, line, (size_t)n);
+  size_t got = 0;
+  while (got + 1 < cap) {
+    ssize_t k = recv(s, out + got, cap - 1 - got, 0);
+    if (k <= 0) break;
+    got += (size_t)k;
+    if (memchr(out, '\n', got)) break;
+  }
+  out[got] = 0;
+  close(s);
+  return got ? 0 : -1;
 }
 
 static void my_ip(char *out, size_t cap) {

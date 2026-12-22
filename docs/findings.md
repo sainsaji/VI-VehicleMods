@@ -2919,3 +2919,11 @@ it, the game restarts, with no PC at all. Checked against our code; nothing buil
   triangle check PASS, lattice WARN (doors up to 32 cm and boot 15.7 cm past the donor's cells). Patch:
   8,793 ranges, 36,882,218 changed bytes (4.5% of 825,162,848) -> **2,183,466 bytes**; `apply` gives the build byte
   for byte. Sent to the user's devices for the upload from the phone (pack car: local only).
+- **Phone test, new car (user):** uploaded `pk_phoenix.vmpatch` on the page, tapped Install: written, result
+  sha256 matches (`e0fc2c68...`), index already listed the muscle archive with the same size, game restarted by
+  itself. **The Tulip is the Firebird in game.** The i8 that sat on the Tulip is replaced.
+- **Bug:** after an upload the card stayed "Checking…" (no job started the check of the donor's current file).
+  Fix: an upload starts a refresh job. Also new: **Spawn in game** on installed cards (game running):
+  `POST /api/spawn?model=<donor model>` -> our menu's remote on 127.0.0.1:9045 (`spawn tulip` /
+  `spawn coquette`; the page maps donor profile -> model), model names checked (`bad;x` refused).
+  ELF 1,318,928 bytes. **User: Spawn in game gave the Firebird.**
