@@ -683,6 +683,47 @@ static int good_name(const char *f) { /* a file name in CARS_DIR: letters, digit
   return ends_with(f, ".vmpatch") || ends_with(f, ".remove");
 }
 
+static int port_open(int port) { /* something listens on 127.0.0.1:port */
+  int s = socket(AF_INET, SOCK_STREAM, 0);
+  struct sockaddr_in a = {0};
+  a.sin_family = AF_INET;
+  a.sin_port = htons((uint16_t)port);
+  a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  int ok = s >= 0 && !connect(s, (struct sockaddr *)&a, sizeof a);
+  if (s >= 0) close(s);
+  return ok;
+}
+
+/* The checklist on the page: what the console needs. 1 ok, 0 missing, 2 fine for now (done later by itself). */
+static size_t checks_json(char *out, size_t cap, int running) {
+  struct stat st;
+  struct statfs sf;
+  uint64_t size = 0;
+  int sm = !stat("/data/shadowmount", &st);
+  int sm_up = port_open(10101);
+  int game = !stat("/user/app/PPSA38500", &st);
+  int emu = !file_size(FAKELIB, &size) && size;
+  int idx = !file_size("/data/homebrew/backports/PPSA38500/ampr_emu.index", &size);
+  uint64_t free_mb = !statfs("/data", &sf) ? (uint64_t)sf.f_bavail * sf.f_bsize >> 20 : 0;
+  int menu = running > 0 && port_open(9045);
+  struct { const char *name; int ok; const char *hint; } c[] = {
+    {"ShadowMount+ installed", sm, "Install ShadowMount+ (it serves the cars to the game)."},
+    {"ShadowMount+ running", sm_up ? 1 : 0, "Start ShadowMount+ (load its payload), then restart the game."},
+    {"GTA VI installed (PPSA38500)", game, "Install GTA VI 01.002.001."},
+    {"AMPR emulator", emu ? 1 : 2, "Installed with your first car; then restart the game once."},
+    {"Game file index", idx ? 1 : 2, "Made with your first car."},
+    {"Free space (1 GB per car)", free_mb >= 1024 ? 1 : 0, "Free up space on the console."},
+    {"Mod menu", menu ? 1 : 2, running > 0 ? "Starts about a minute after the game. If not: tap Restart GTA VI."
+                                           : "Starts with the game (Install and Restart start it for you)."},
+  };
+  size_t o = 0;
+  for (size_t i = 0; i < sizeof c / sizeof c[0] && o < cap - 300; i++)
+    o += (size_t)snprintf(out + o, cap - o, "%s{\"name\":\"%s\",\"ok\":%d,\"hint\":\"%s\"}", i ? "," : "",
+                          c[i].name, c[i].ok, c[i].ok == 1 ? "" : c[i].hint);
+  o += (size_t)snprintf(out + o, cap - o, "],\"free_mb\":%llu", (unsigned long long)free_mb);
+  return o;
+}
+
 static void state_json(int s) {
   static char out[65536];
   entry_t es[MAX_PATCHES];
@@ -710,7 +751,9 @@ static void state_json(int s) {
                           i ? "," : "", f, es[i].ok, why, car, donor, arc, ver, es[i].remove,
                           es[i].ok ? car_state(&es[i].h) : -1);
   }
-  o += (size_t)snprintf(out + o, sizeof out - o, "],\"log\":[");
+  o += (size_t)snprintf(out + o, sizeof out - o, "],\"checks\":[");
+  o += checks_json(out + o, sizeof out - o, running);
+  o += (size_t)snprintf(out + o, sizeof out - o, ",\"log\":[");
   pthread_mutex_lock(&mu);
   int first = ring_n > 48 ? ring_n - 48 : 0;
   for (int i = first; i < ring_n && o < sizeof out - 512; i++) {

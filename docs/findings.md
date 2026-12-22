@@ -2928,3 +2928,23 @@ it, the game restarts, with no PC at all. Checked against our code; nothing buil
   `spawn coquette`; the page maps donor profile -> model), model names checked (`bad;x` refused).
   ELF 1,318,928 bytes. **User: Spawn in game gave the Firebird.**
 - `docs/INSTALL_CARS.md` rewritten for the one-ELF web-page flow (start, add, spawn, remove, no-phone fallback, messages).
+
+### Firebird: hood decal and hood, and a checklist on the page (2026-12-22, evening)
+
+- **In game (user, shot `game/screenshots/pk_phoenix/20261222_210833.png`):** dark blocky patches on the hood,
+  and the hood does not open (the prompt says it did; the boot opens).
+- Causes: (1) the pack's decal material `trim_412da645` (shader 412DA645: the hood bird, stripes, badges; 440
+  faces on top of the hood, also on the doors) was mapped to `black`, so the decal's quads drew as dark
+  patches. The donor's slots cannot carry the decal texture. (2) The build said "No bonnet piece": the hood is
+  its own island (2,008 faces, x ±0.73, **y 0.49**..2.14, z 0.75..0.95) and the shaker scoop another (892 faces,
+  0.34 m wide), but the bonnet rule wanted y_min 0.9 and min_width 0.6. The Firebird has no bonnet bone (the C7
+  did), so `parts.by_object` only had the doors.
+- **Map change (`models/pk_phoenix.json`, git-ignored):** `trim_412da645` -> `drop`; bonnet `y_min` 0.45,
+  `min_width` 0.3 (two changes in one build: they touch different things and can be told apart in game).
+  Rebuild: bonnet 2,900 triangles (hood + scoop) on `bonnet_mesh`, hinge moved 0.162 m to y 0.525, checks PASS,
+  triangle check PASS, lattice WARN in 4 parts. Patch 2,179,427 bytes, uploaded to the page (card: "another car
+  on this donor", i.e. the first Firebird build). Waiting for the user to tap Install.
+- **Checklist on the page** (user): ShadowMount+ installed (`/data/shadowmount`) and running (port 10101), GTA
+  VI installed (`/user/app/PPSA38500`), AMPR emulator and game file index (else "made with your first car"),
+  free space >= 1 GB, mod menu (port 9045 with the game running). Folded "Checklist: all set", or opened with
+  "N to fix" and a hint per missing item. On this console: all seven pass (979,364 MB free).
