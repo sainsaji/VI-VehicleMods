@@ -2567,3 +2567,13 @@ Next:
   (`.pbft`) shows ptr 0 for every slot, the Coquette's too (other storage), so it says nothing about the BVH.
 - **archswap (agy): vimod590 +0x78 := coquette's 0x04404238, new spawn: no change at all.** The BVH source is not
   what keeps it blocky.
+- **The blocky car is the Coquette's own low model:** the user, sitting in vimod590 with no other Coquette around,
+  sees a low-poly Coquette, not the Mustang that row 871 (loaded) holds. So `coquette`, `coquette_hi`,
+  `coquette_mid` are loaded for vimod590, the Coquette's low model is drawn, and its own hi/mid are never asked
+  for.
+- **Test 1(a) (one change) uploaded during play 2026-12-22 ~09:5x console clock:** registry body
+  `0x9191815442ab1459`, vimod590's lods[0] (body offset 0x24578) h64 `vimod590_hi` -> `coquette_hi`; lods[1..2]
+  stay `vimod590_mid` / `vimod590` (coquette's lods array is at 0x24560). Written with `rpf9 patch` (tables
+  byte-identical to align_fix), 8 bytes differ (file 0x15924578..7F). `game/research/exp/sigoff/lod1a/`,
+  370,412,912 (index unchanged), read back at 4 ranges. Detailed near (the i8 from coquette_hi) -> the car does
+  use its registry entry and the `vimod590_hi` row is refused; blocky -> the registry entry is not used at all.
