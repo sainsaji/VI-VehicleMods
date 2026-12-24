@@ -374,10 +374,13 @@ static int ensure_emulator(void) {
   char tmp[256];
   snprintf(tmp, sizeof tmp, "%s.vmtmp", FAKELIB);
   if (mkdirs(FAKELIB)) return -1;
-  int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0666);
-  int rc = fd < 0 || write_full(fd, ampr_sprx, n) || fsync(fd) ? -1 : 0;
+  /* the game's loader refuses a library without the execute bit ("mount flag / attribute error") */
+  int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0777);
+  int rc = fd < 0 || fchmod(fd, 0777) || write_full(fd, ampr_sprx, n) || fsync(fd) ? -1 : 0;
   if (fd >= 0) close(fd);
-  if (rc || rename(tmp, FAKELIB)) { unlink(tmp); notify("Cars: cannot install the AMPR emulator"); return -1; }
+  if (!rc && rename(tmp, FAKELIB)) rc = -1;
+  if (!rc && chmod(FAKELIB, 0777)) rc = -1;
+  if (rc) { unlink(tmp); notify("Cars: cannot install the AMPR emulator"); return -1; }
   notify("Cars: AMPR emulator installed (%zu bytes)", n);
   return 0;
 }
@@ -586,7 +589,7 @@ static int wait_game_files(const patch_t *p) {
 }
 
 /* ---- jobs (one at a time, on a worker thread) -------------------------------------------------- */
-enum { JOB_NONE, JOB_AUTORUN, JOB_INSTALL, JOB_REMOVE, JOB_REFRESH, JOB_RESTART };
+enum { JOB_NONE, JOB_AUTORUN, JOB_INSTALL, JOB_REMOVE, JOB_REFRESH, JOB_RESTART, JOB_CLOSE };
 static volatile int job = JOB_NONE, busy = 0, quitting = 0;
 static char job_file[128];
 static pthread_cond_t job_cv = PTHREAD_COND_INITIALIZER;
@@ -732,6 +735,7 @@ static void *worker(void *arg) {
     }
     else if (j == JOB_REMOVE) remove_file(file);
     else if (j == JOB_RESTART) restart_game("PPSA38500");
+    else if (j == JOB_CLOSE && !close_game()) notify("Cars: GTA VI closed");
     snprintf(busy_text, sizeof busy_text, "Checking the cars on the console");
     cache_refresh();
     pthread_mutex_lock(&mu);
@@ -990,6 +994,9 @@ static void handle(int s) {
     if (menu_cmd(cmd, ans, sizeof ans))
       reply_json(s, 409, "{\"error\":\"the menu does not answer yet: it starts about a minute after the game\"}");
     else { say("spawn %s: %.120s", model, ans); reply_json(s, 200, "{\"ok\":1}"); }
+  } else if (post && !strncmp(path, "/api/close", 10)) {
+    if (!start_job(JOB_CLOSE, NULL)) reply_json(s, 409, "{\"error\":\"busy: wait for the running step\"}");
+    else reply_json(s, 200, "{\"ok\":1}");
   } else if (post && !strncmp(path, "/api/restart", 12)) {
     if (!start_job(JOB_RESTART, NULL)) reply_json(s, 409, "{\"error\":\"busy: wait for the running step\"}");
     else reply_json(s, 200, "{\"ok\":1}");

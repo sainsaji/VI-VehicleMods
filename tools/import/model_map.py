@@ -158,7 +158,7 @@ def check_map(d):
     for path, kind, help_ in FIELDS:
         v = get(parts, path)
         if v is None:
-            if path in ("floor_z_max", "door.not_objects"):
+            if path in ("floor_z_max", "door.not_objects", "bonnet.objects"):  # optional (maps made before them)
                 continue
             out.append(("error", f"parts.{path} is missing ({help_}).", "Fill it in the Parts boxes."))
         elif kind == "num" and not _num(v):

@@ -3000,3 +3000,51 @@ it, the game restarts, with no PC at all. Checked against our code; nothing buil
   car patches in Licences and sharing. ARCHITECTURE: the car patch, installer and Docker pieces, and a section on
   car patches and restarts. TROUBLESHOOTING: the player installer. PC UI: the car patch card's text follows the
   page flow.
+
+## Reset for a from-scratch tutorial (2026-12-22, night)
+
+- `POST /api/close` on the installer page (close the game; `payload/killgame/main.c` does not compile: its
+  source is mixed with closefix's). Game closed with it.
+- **Console reset by renames only** (undo: rename back): `/data/homebrew/backports/PPSA38500` ->
+  `PPSA38500.before-tutorial` (all backports and the index), `/data/shadowmount/fakelib/libSceAmpr.sprx` ->
+  `.before-tutorial`, the three patches in `/data/vimod/cars/` -> `*.vmpatch.before-tutorial`. Page: no cars;
+  checklist: emulator and index "made with your first car".
+- Noticed: the console's emulator was **692,440 bytes**; the installer log earlier today said 636,080 (our
+  `bin/libSceAmpr.sprx`, the one bundled). Something replaced it during the day (not us). The rehearsal installs
+  the bundled 636,080 one.
+- Next: a rehearsal of the first-time path (index built from the game folder, emulator from the bundle: never run
+  on the console yet), then reset again and record.
+- **Rehearsal (first-time path, through the page):** upload `c7pack.vmpatch`, Install with the game closed:
+  started the game (menu first), read the stock archive, wrote the C7 (result sha256 matches), **built the index
+  from a walk of `/mnt/sandbox/PPSA38500_000/app0` (186 game files + ours = 187)**, **installed the bundled
+  emulator (636,080 bytes)**, closed and started the game: "GTA VI restarted", then the game process was gone.
+- The walked index differs from the old FTP-built one: extra `/app0/ampr_emu.index` and three `*.off` test files;
+  four signed programs with other sizes (`eboot.bin` 195,555,354 vs 195,234,072, `sce_module/libc.prx`,
+  `libSceNpCppWebApi.prx`, `sce_sys/about/right.sprx`: stat gives the SELF size, the FTP listing another).
+- One change each, both still without a running game: (1) the old index minus the muscle and pickup entries (183
+  files); (2) then also the console's previous emulator (692,440 bytes) back. The user then said the PS5 was
+  probably off, so these two results may say nothing. Open; the console state after that is unknown.
+
+- **Cause found (2026-12-24, ShadowMount+ debug log via `POST /api/v1/debug-log` on port 10101, body `{}`):**
+  the game's loader refused the emulator: `[rtld] self_load_shared_object: mount flag / attribute error
+  (path=.../common/lib/libSceAmpr.sprx)`. My FTP copy of the 692,440 emulator was `-rw-rw-rw-` (no execute bit);
+  the original is `-rwxrwxrwx`. The installer wrote its bundled one as 0666 too: that is the first-rehearsal crash.
+  Not the index, not the car, not the power-off: fresh boot crashed the same, also with no car and with the whole
+  pre-tutorial backport.
+- After `SITE CHMOD 777` the copy failed with `self_load_shared_object:2758: B: error 46`, though it is
+  byte-identical (sha256 4e56e96c...) to the original. Putting the original file back: the game loads (user
+  confirmed). Why error 46: unknown.
+- **ShadowMount+ manages the emulator itself** (`update_emulators: true`): with the file renamed aside, the
+  fixed installer wrote its bundled 636,080 one (0777 + chmod), and within seconds the file was ShadowMount+'s
+  692,440 one again (same sha256). The game starts with it (no loader error).
+- Fix in `payload/carinstall/main.c` `ensure_emulator`: create 0777, `fchmod`, `chmod` after the rename.
+- Console now: `PPSA38500` = the pre-tutorial backport (renamed back); the tutorial one is `PPSA38500.tutorial`
+  (C7 archive renamed `.off`); fakelib has `libSceAmpr.sprx` (ShadowMount+'s), `.sm` and `.bad` copies.
+
+## Console reset for the tutorial: like a new player (2026-12-24)
+
+- Game closed, installer quit. Moved (FTP rename, nothing deleted) into `/data/zz-vimod-backup-20261224/`:
+  `/data/vimod` (patches, probe logs), `/data/VIVehicleMods` (menu settings), backports `PPSA38500` and
+  `PPSA38500.tutorial`, and the fakelib `libSceAmpr.sprx` (+ `.sm`, `.bad`). `backports/` and `fakelib/` are empty.
+- Left alone (not ours): `/data/shvi`, `/data/ViceModMenu`, `/data/vi-patch`, ShadowMount+ itself.
+- After 15 s ShadowMount+ had **not** put an emulator back (the earlier swap-back happened with a game running).
