@@ -6,6 +6,8 @@ and spawn cars from a web page on your phone (or any browser on the same Wi-Fi).
 A car comes as a **car patch**, a file such as `firebird.vmpatch` (a few MB). It holds only what the mod
 changes. The console rebuilds the car from your own copy of the game, so no game files are shared.
 
+**Video tutorial:** [all the steps in 2.5 minutes](https://youtu.be/ncw50j_F0qU).
+
 ## What you need
 
 - A PS5 that runs payloads (an ELF loader on port 9021) with **ShadowMount+** installed

@@ -17,7 +17,8 @@ Game: GTA VI `PPSA38500` version 01.002.001 (fpkg), with ShadowMount+ 1.7beta12 
 - **Players** need no PC tools: send one file, **`VehicleMods_Cars.elf`**, then add, remove and spawn cars from
   a web page on the phone or PC (`http://<console>:9050`). A car comes as a **car patch** (`.vmpatch`, a few MB:
   only the bytes the car changes); the console rebuilds the car from its own game files. Swapping and removing
-  cars need no game restart. See [Installing cars](docs/INSTALL_CARS.md).
+  cars need no game restart. See [Installing cars](docs/INSTALL_CARS.md), or watch the
+  [video tutorial](https://youtu.be/ncw50j_F0qU) (2:33).
 - **Car makers** use the PC tools below to turn a model into a car and a car patch.
 
 ## Start (car makers)
