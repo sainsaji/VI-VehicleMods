@@ -3014,3 +3014,13 @@ it, the game restarts, with no PC at all. Checked against our code; nothing buil
   the bundled 636,080 one.
 - Next: a rehearsal of the first-time path (index built from the game folder, emulator from the bundle: never run
   on the console yet), then reset again and record.
+- **Rehearsal (first-time path, through the page):** upload `c7pack.vmpatch`, Install with the game closed:
+  started the game (menu first), read the stock archive, wrote the C7 (result sha256 matches), **built the index
+  from a walk of `/mnt/sandbox/PPSA38500_000/app0` (186 game files + ours = 187)**, **installed the bundled
+  emulator (636,080 bytes)**, closed and started the game: "GTA VI restarted", then the game process was gone.
+- The walked index differs from the old FTP-built one: extra `/app0/ampr_emu.index` and three `*.off` test files;
+  four signed programs with other sizes (`eboot.bin` 195,555,354 vs 195,234,072, `sce_module/libc.prx`,
+  `libSceNpCppWebApi.prx`, `sce_sys/about/right.sprx`: stat gives the SELF size, the FTP listing another).
+- One change each, both still without a running game: (1) the old index minus the muscle and pickup entries (183
+  files); (2) then also the console's previous emulator (692,440 bytes) back. The user then said the PS5 was
+  probably off, so these two results may say nothing. Open; the console state after that is unknown.
