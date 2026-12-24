@@ -3024,3 +3024,19 @@ it, the game restarts, with no PC at all. Checked against our code; nothing buil
 - One change each, both still without a running game: (1) the old index minus the muscle and pickup entries (183
   files); (2) then also the console's previous emulator (692,440 bytes) back. The user then said the PS5 was
   probably off, so these two results may say nothing. Open; the console state after that is unknown.
+
+- **Cause found (2026-12-24, ShadowMount+ debug log via `POST /api/v1/debug-log` on port 10101, body `{}`):**
+  the game's loader refused the emulator: `[rtld] self_load_shared_object: mount flag / attribute error
+  (path=.../common/lib/libSceAmpr.sprx)`. My FTP copy of the 692,440 emulator was `-rw-rw-rw-` (no execute bit);
+  the original is `-rwxrwxrwx`. The installer wrote its bundled one as 0666 too: that is the first-rehearsal crash.
+  Not the index, not the car, not the power-off: fresh boot crashed the same, also with no car and with the whole
+  pre-tutorial backport.
+- After `SITE CHMOD 777` the copy failed with `self_load_shared_object:2758: B: error 46`, though it is
+  byte-identical (sha256 4e56e96c...) to the original. Putting the original file back: the game loads (user
+  confirmed). Why error 46: unknown.
+- **ShadowMount+ manages the emulator itself** (`update_emulators: true`): with the file renamed aside, the
+  fixed installer wrote its bundled 636,080 one (0777 + chmod), and within seconds the file was ShadowMount+'s
+  692,440 one again (same sha256). The game starts with it (no loader error).
+- Fix in `payload/carinstall/main.c` `ensure_emulator`: create 0777, `fchmod`, `chmod` after the rename.
+- Console now: `PPSA38500` = the pre-tutorial backport (renamed back); the tutorial one is `PPSA38500.tutorial`
+  (C7 archive renamed `.off`); fakelib has `libSceAmpr.sprx` (ShadowMount+'s), `.sm` and `.bad` copies.

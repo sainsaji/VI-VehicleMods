@@ -374,10 +374,13 @@ static int ensure_emulator(void) {
   char tmp[256];
   snprintf(tmp, sizeof tmp, "%s.vmtmp", FAKELIB);
   if (mkdirs(FAKELIB)) return -1;
-  int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0666);
-  int rc = fd < 0 || write_full(fd, ampr_sprx, n) || fsync(fd) ? -1 : 0;
+  /* the game's loader refuses a library without the execute bit ("mount flag / attribute error") */
+  int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0777);
+  int rc = fd < 0 || fchmod(fd, 0777) || write_full(fd, ampr_sprx, n) || fsync(fd) ? -1 : 0;
   if (fd >= 0) close(fd);
-  if (rc || rename(tmp, FAKELIB)) { unlink(tmp); notify("Cars: cannot install the AMPR emulator"); return -1; }
+  if (!rc && rename(tmp, FAKELIB)) rc = -1;
+  if (!rc && chmod(FAKELIB, 0777)) rc = -1;
+  if (rc) { unlink(tmp); notify("Cars: cannot install the AMPR emulator"); return -1; }
   notify("Cars: AMPR emulator installed (%zu bytes)", n);
   return 0;
 }
