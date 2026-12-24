@@ -19,7 +19,8 @@ Game: GTA VI `PPSA38500` version 01.002.001 (fpkg), with ShadowMount+ 1.7beta12 
   only the bytes the car changes); the console rebuilds the car from its own game files. Swapping and removing
   cars need no game restart. See [Installing cars](docs/INSTALL_CARS.md), or watch the
   [video tutorial](https://youtu.be/ncw50j_F0qU) (2:33).
-- **Car makers** use the PC tools below to turn a model into a car and a car patch.
+- **Car makers** use the PC tools below to turn a model into a car and a car patch
+  ([video tutorial](https://youtu.be/kJK4r1UxIlQ), 1:28).
 
 ## Start (car makers)
 

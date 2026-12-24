@@ -70,3 +70,4 @@ Car patches are for your own console. Don't pass on patches of models whose auth
 
 Make a patch from a finished build: web UI → Install → **Make car patch**, or
 `python tools/import/make_patch.py make <car> --donor <profile>` (written as `game/custom/<car>/<car>.vmpatch`).
+Video tutorial: [make a car patch in 4 steps](https://youtu.be/kJK4r1UxIlQ).
