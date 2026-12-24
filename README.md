@@ -99,6 +99,13 @@ The last two need their models, which this repo cannot ship; their maps are here
 - [Newcomer audit](docs/newcomer-audit.md): where people got stuck, and what changed.
 - [Findings](docs/findings.md): the research log (not needed to use the tools).
 
+## Support
+
+VI Vehicle Mods is free and open source. If it is useful to you, you can support its development:
+
+<a href="https://ko-fi.com/sainsaji"><img src="https://img.shields.io/badge/Ko--fi-Support-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white" alt="Support on Ko-fi"></a>
+<a href="https://paypal.me/sainsaji99"><img src="https://img.shields.io/badge/PayPal-Donate-00457C?style=for-the-badge&logo=paypal&logoColor=white" alt="Donate with PayPal"></a>
+
 ## Licences and sharing
 
 Car models are other people's work: most ask for credit, many forbid redistribution. Every patched
