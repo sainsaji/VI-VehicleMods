@@ -3040,3 +3040,11 @@ it, the game restarts, with no PC at all. Checked against our code; nothing buil
 - Fix in `payload/carinstall/main.c` `ensure_emulator`: create 0777, `fchmod`, `chmod` after the rename.
 - Console now: `PPSA38500` = the pre-tutorial backport (renamed back); the tutorial one is `PPSA38500.tutorial`
   (C7 archive renamed `.off`); fakelib has `libSceAmpr.sprx` (ShadowMount+'s), `.sm` and `.bad` copies.
+
+## Console reset for the tutorial: like a new player (2026-12-24)
+
+- Game closed, installer quit. Moved (FTP rename, nothing deleted) into `/data/zz-vimod-backup-20261224/`:
+  `/data/vimod` (patches, probe logs), `/data/VIVehicleMods` (menu settings), backports `PPSA38500` and
+  `PPSA38500.tutorial`, and the fakelib `libSceAmpr.sprx` (+ `.sm`, `.bad`). `backports/` and `fakelib/` are empty.
+- Left alone (not ours): `/data/shvi`, `/data/ViceModMenu`, `/data/vi-patch`, ShadowMount+ itself.
+- After 15 s ShadowMount+ had **not** put an emulator back (the earlier swap-back happened with a game running).
