@@ -3,7 +3,9 @@
 
 A recipe (recipes/<id>.json, format in docs/recipes.md) holds the model's download page, the SHA-256 of
 the exact file, the Prepare model settings, the donor, the build options, the finished model map and
-notes ("tested in game"). It never holds a built archive (Rockstar's data) or the model file (its
+notes ("tested in game"). A GTA V add-on recipe ("kind": "addon": a dlc.rpf, or a .zip/.rar/.7z holding
+one) needs no map: the download, the car inside it, the donor, the build options and the triangle count
+of each group the build cut, so a user can see they got the same car. It never holds a built archive (Rockstar's data) or the model file (its
 author's licence): each user downloads the model from its page.
 
   python tools/import/recipes.py list
@@ -144,12 +146,61 @@ def run(cmd):
         return p.wait()
 
 
+def group_counts(name):
+    """Triangles per group of a built car (game/custom/<car>/groups/*.npz): what a recipe expects."""
+    import numpy as np
+    d = project.folder(name) / "groups"
+    return {f.stem: int(len(np.load(f)["idx"])) for f in sorted(d.glob("*.npz"))} if d.is_dir() else {}
+
+
+def cook_addon(r, path, install=False):
+    """A GTA V add-on recipe: hash check, build the recipe's car on its donor, compare the groups."""
+    m, b = r.get("model", {}), r.get("build", {})
+    name, donor = m.get("car"), r.get("donor") or "coquette_hatch"
+    if not name or not re.fullmatch(project.NAME_RE, name):
+        raise SystemExit("error: the recipe does not name the car inside the add-on (model.car)")
+    old = project.load(name)
+    if old and old.get("recipe") not in (None, "", r["id"]) and old.get("source") != str(path):
+        raise SystemExit(f"error: there is already a car {name} not made from this recipe")
+    args = [sys.executable, "-u", str(HERE / "import_car.py"), "build", str(path), "--name", name, "--donor", donor]
+    args += [f for f, on in (("--breakable-glass", b.get("breakable_glass")), ("--keep-seats", b.get("keep_seats")),
+                             ("--no-mid", b.get("no_mid"))) if on]
+    if run(args):
+        raise SystemExit("error: the build failed (see above)")
+    project.save({"name": name, "kind": "addon", "source": str(path), "map": "", "donor": donor, "recipe": r["id"]})
+    (project.folder(name) / "credits.json").write_text(json.dumps(
+        {"title": m.get("title", ""), "author": m.get("author", ""), "url": m.get("page", ""),
+         "notes": f"Licence: {m.get('license', 'see the page')}. Made from the recipe {r['id']}."}, indent=2) + "\n",
+        encoding="utf-8")
+    want, got = r.get("expect", {}).get("groups", {}), group_counts(name)
+    diff = {k: (want.get(k), got.get(k)) for k in sorted(set(want) | set(got)) if want.get(k) != got.get(k)}
+    if want and not diff:
+        print(f"ok    every group has the triangles the recipe's car had ({sum(got.values()):,}): the same car", flush=True)
+    elif want:
+        print("warn  the groups differ from the recipe's car (another tool or Blender version?): "
+              + ", ".join(f"{k} {a} -> {c}" for k, (a, c) in diff.items()), flush=True)
+    if install:
+        if run([sys.executable, "-u", str(HERE / "import_car.py"), "install", name, "--donor", donor]):
+            raise SystemExit("error: the install failed (see above)")
+        print(f"done: {name} is on the console as the {donor}; restart the game, then Play", flush=True)
+    else:
+        print(f"done: {name} is built; Install puts it on the console", flush=True)
+    return name
+
+
 def cook(r, path, name=None, install=False, start_only=False):
     path = Path(path).resolve()
     if not path.is_file():
         raise SystemExit(f"error: there is no file {path}")
     print(f"== Recipe {r['id']}: {r.get('title', '')}", flush=True)
     c = check(r, path)
+    if r.get("kind") == "addon":
+        if not c["match"]:
+            raise SystemExit(f"error: {path.name} is not the file this recipe was made from (SHA-256 "
+                             f"{c['sha256'][:16]}..., the recipe has {c['expected'][:16]}...). Download it from "
+                             f"{r['model'].get('page') or 'the recipe page'}.")
+        print(f"ok    {path.name} is the recipe's file (SHA-256 {c['sha256'][:16]}...)", flush=True)
+        return cook_addon(r, path, install)
     if c["match"]:
         print(f"ok    {path.name} is the recipe's file (SHA-256 {c['sha256'][:16]}...)", flush=True)
     elif start_only:
@@ -220,6 +271,8 @@ def cook(r, path, name=None, install=False, start_only=False):
 def share(name, tested="", notes="", rid=None, title=None, page=None):
     """Write recipes/<rid>.json from a car that works. Returns the path."""
     p = project.load(name)
+    if p and p.get("kind") == "addon":
+        return share_addon(p, tested, notes, rid, title, page)
     if not p or p.get("kind") != "model":
         raise SystemExit(f"error: {name} is not a car made from a model")
     orig = Path(p.get("original") or p["source"])
@@ -263,6 +316,39 @@ def share(name, tested="", notes="", rid=None, title=None, page=None):
     r["map"] = json.loads(mp.read_text(encoding="utf-8"))
     rid = rid or name
     out = path_of(rid)
+    if not out:
+        raise SystemExit("error: a recipe name is letters, digits, - and _")
+    RECIPES.mkdir(exist_ok=True)
+    out.write_text(json.dumps(r, indent=1) + "\n", encoding="utf-8")
+    return out
+
+
+def share_addon(p, tested="", notes="", rid=None, title=None, page=None):
+    """recipes/<rid>.json for a car built from a GTA V add-on: no map, the groups' triangle counts."""
+    name = p["name"]
+    src = Path(p.get("source", ""))
+    if not src.is_file():
+        raise SystemExit(f"error: the downloaded add-on {src} is gone")
+    cred = {}
+    cf = project.folder(name) / "credits.json"
+    if cf.exists():
+        try:
+            cred = json.loads(cf.read_text(encoding="utf-8"))
+        except ValueError:
+            cred = {}
+    counts = group_counts(name)
+    if not counts:
+        raise SystemExit(f"error: {name} has not been built (no groups)")
+    model = {"page": page or cred.get("url", ""), "title": cred.get("title", ""), "author": cred.get("author", ""),
+             "license": cred.get("license", ""), "file": src.name, "bytes": src.stat().st_size,
+             "sha256": sha256(src), "car": name}
+    r = {"recipe": FORMAT, "kind": "addon", "title": title or model["title"] or name, "model": model,
+         "prepare": None, "donor": p.get("donor") or "coquette_hatch",
+         "build": {"breakable_glass": False, "keep_seats": False, "no_mid": False},
+         "expect": {"groups": counts},
+         "tested": {"in_game": bool(tested), "when": tested, "notes": notes},
+         "made": {"date": time.strftime("%Y-%m-%d"), "from_car": name, "tool": _commit()}}
+    out = path_of(rid or name)
     if not out:
         raise SystemExit("error: a recipe name is letters, digits, - and _")
     RECIPES.mkdir(exist_ok=True)

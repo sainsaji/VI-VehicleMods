@@ -365,6 +365,10 @@ def build(prof, src, name):
     arc_name, frag = prof["archive"]["name"], prof["fragment"]
     tulip_dir = export / arc_name / f"{frag}.fragment"
 
+    # A profile with model budgets has its physical section packed (findings 2026-12-17), so a GTA V
+    # add-on gets the same larger slots: the 65% budgets cut a detailed add-on (the TurboMFiat Uno,
+    # 224k triangles) into shards. Same groups; slots the add-on rules do not fill are left out.
+    budgets = {k: v for k, v in prof.get("model_budgets", prof["budgets"]).items() if k in prof["budgets"]}
     step("cutting the car into the donor's geometry slots (Blender)")
     groups = work / "groups"
     shutil.rmtree(groups, ignore_errors=True)
@@ -375,7 +379,7 @@ def build(prof, src, name):
         env["VIMOD_DONOR_AXLES"] = ",".join(str(v) for v in prof["axles"])
     run([blender_exe(), "-b", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1", "--python",
          TOOLS / "import" / "gta5_car_groups.py", "--", glb, swatch, groups,
-         *[f"{k}={v}" for k, v in prof["budgets"].items()]], env=env)
+         *[f"{k}={v}" for k, v in budgets.items()]], env=env)
 
     step("writing the new geometry into the donor model")
     frm = work / "from"
@@ -387,7 +391,7 @@ def build(prof, src, name):
         run([blender_exe(), "-b", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1", "--python",
              TOOLS / "import" / "gta5_car_groups.py", "--", glb, swatch, out_groups,
              *[f"{k}={v}" for k, v in budgets.items()]], env=env)
-    write_mid(prof, work, export, frm, prof["budgets"], prof["transplant"], cut_mid)
+    write_mid(prof, work, export, frm, budgets, prof["transplant"], cut_mid)
 
     bp = prof.get("blank_parts")
     if bp:

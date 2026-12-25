@@ -681,7 +681,7 @@ class Handler(BaseHTTPRequestHandler):
         elif u.path == "/api/recipes":
             out = []
             for r in recipes.list_all():
-                out.append({**recipes.summary(r), "found": recipes.find_download(r), "free_name": recipes.free_name(r["id"])})
+                out.append({**recipes.summary(r), "found": recipes.find_download(r), "free_name": r["model"].get("car") if r.get("kind") == "addon" else recipes.free_name(r["id"])})
             self._json({"ok": True, "recipes": out})
         elif u.path == "/api/packs":
             self._json(packs_state())

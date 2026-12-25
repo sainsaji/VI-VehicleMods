@@ -195,7 +195,10 @@ def other_glass(c, nrm):
     side_x = max((abs(J[k][0]) for k in J if k.startswith("window_")), default=0.7)
     screen_z = min((J[k][2] for k in ("windscreen", "windscreen_r") if k in J), default=0.75)
     lr = "l" if c[0] < 0 else "r"
-    if abs(c[0]) > side_x + 0.12 and c[2] > screen_z - 0.3:
+    seat_y = J["seat_dside_f"][1] if "seat_dside_f" in J else 0.0
+    # mirrors stand by the front side windows; fixed rear quarter glass on a misc_* bone (the
+    # TurboMFiat Uno's misc_c, 0.69 m out) is window glass, not a mirror
+    if abs(c[0]) > side_x + 0.12 and c[2] > screen_z - 0.3 and c[1] > seat_y - 0.45:
         return "trim", "chrome", "bodyshell"
     if c[2] < screen_z - 0.15:
         if c[1] > 0:
@@ -379,8 +382,11 @@ def build(grp):
     # Weld within each part only: welding a door's trim to the body's let the decimator collapse
     # edges across the border, which left dark wedges on the M3 G80's door (findings 2026-12-10).
     bm.faces.ensure_lookup_table()
+    bm.verts.index_update()
     for k in range(len(tags)):
-        vs = list({v for f in bm.faces if f.material_index == k for v in f.verts})
+        # in index order: a set of BMVerts iterates by memory address, so the weld (and then the
+        # decimator) differed between runs of the same file, and recipes could not match
+        vs = sorted({v for f in bm.faces if f.material_index == k for v in f.verts}, key=lambda v: v.index)
         bmesh.ops.remove_doubles(bm, verts=vs, dist=1e-5)
     me = bpy.data.meshes.new(grp)
     bm.to_mesh(me)

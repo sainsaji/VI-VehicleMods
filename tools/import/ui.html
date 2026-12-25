@@ -868,10 +868,14 @@ function pickRecipe(id) {
   const r = RC.list.find((x) => x.id === id); if (!r) return;
   RC.cur = r; RC.ok = false; const m = r.model || {};
   $("recipebox").hidden = false; $("rc-title").textContent = r.title || r.id;
+  const addon = r.kind === "addon";
   $("rc-dl").innerHTML = m.bundled ? `This model comes with the tool: <code>${esc(m.bundled)}</code>. Nothing to download.`
+    : addon ? `Open <a href="${esc(m.page)}" target="_blank" rel="noopener">the add-on's page</a> and download it (keep the archive as it is, don't unpack it). The recipe was made from
+      <code>${esc(m.file)}</code> (${(m.bytes / 1048576).toFixed(1)} MB). Keep to the author's terms${m.license ? ` (${esc(noUrl(m.license))})` : ""}.`
     : `Open <a href="${esc(m.page)}" target="_blank" rel="noopener">the model's page</a>, sign in, press <b>Download 3D model</b> and pick <b>glTF (.glb)</b>. The recipe was made from
       <code>${esc(m.file)}</code> (${(m.bytes / 1048576).toFixed(1)} MB). Keep to the author's licence${m.license ? ` (${esc(noUrl(m.license))})` : ""}.`;
-  $("rc-name").value = r.free_name; $("rc-donor").textContent = donorName(r.donor);
+  $("rc-name").value = addon ? (m.car || r.free_name) : r.free_name; $("rc-name").disabled = addon;
+  $("rc-donor").textContent = donorName(r.donor);
   $("rc-time").textContent = r.prepare ? "About 10–15 minutes: Prepare, then Build. The log is below." : "About 5–10 minutes. The log is below.";
   $("rc-path").value = r.found || ""; RC.path = "";
   $("b-cook").disabled = true; $("b-cookdev").hidden = true;
@@ -887,9 +891,11 @@ async function checkRecipeFile(path) {
   if (RC.path !== path) return;
   RC.ok = j.match;
   $("rc-check").innerHTML = j.match ? `<span class="m ok">✓</span> <b>${esc(j.name)}</b> is the exact file the recipe was made from.`
+    : r.kind === "addon" ? `<span class="m bad">✕</span> <b>${esc(j.name)}</b> is not the file the recipe was made from (SHA-256 ${esc(j.sha256.slice(0, 12))}…, the recipe's is ${esc(j.expected.slice(0, 12))}…).
+       The author may have updated the add-on. You can still build it yourself: Import → GTA V add-on.`
     : `<span class="m bad">✕</span> <b>${esc(j.name)}</b> is not the file the recipe was made from (SHA-256 ${esc(j.sha256.slice(0, 12))}…, the recipe's is ${esc(j.expected.slice(0, 12))}…).
        The author may have changed the model, or another format was downloaded, so the recipe's map may not fit. Start from it in Map parts and check the parts yourself.`;
-  $("b-cook").disabled = !j.match; $("b-cookdev").hidden = j.match;
+  $("b-cook").disabled = !j.match; $("b-cookdev").hidden = j.match || r.kind === "addon";
 }
 async function cookRecipe(startOnly) {
   const r = RC.cur; if (!r || !RC.path) return;
