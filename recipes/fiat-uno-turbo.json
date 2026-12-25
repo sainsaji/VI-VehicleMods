@@ -1,0 +1,46 @@
+{
+ "recipe": 1,
+ "kind": "addon",
+ "title": "Fiat Uno Turbo i.e. (GTA V add-on)",
+ "model": {
+  "page": "https://www.gta5-mods.com/vehicles/fiat-uno-turbo-i-e-add-on-fivem-ready-custom-handling",
+  "title": "Fiat Uno Turbo i.e. [Add-On / FiveM / Single-Player] 1.1",
+  "author": "TurboMatt Motorsport",
+  "license": "No licence given; the page says \"DO NOT EDIT THIS CAR WITHOUT MY PERMISSION!\". Private use only: do not share the built car.",
+  "file": "c8bf72-TurboMFiat.rar",
+  "bytes": 49291822,
+  "sha256": "28f4ae6ee884f304d2a7566a957c88af9afae26300d4b76469cc424b2caa139b",
+  "car": "tmfiatunot"
+ },
+ "prepare": null,
+ "donor": "akane",
+ "build": {
+  "breakable_glass": false,
+  "keep_seats": false,
+  "no_mid": false
+ },
+ "expect": {
+  "groups": {
+   "glass": 308,
+   "int_a": 14439,
+   "int_b": 11386,
+   "lamps": 1716,
+   "lens_r": 2743,
+   "paint": 12881,
+   "paintdoor": 5280,
+   "trim_a": 17019,
+   "trim_b": 31004,
+   "trimdoor": 9547
+  }
+ },
+ "tested": {
+  "in_game": true,
+  "when": "2026-12-25 13:1x, spawned as the Akane, user: looks clean",
+  "notes": "3-door. Built with the add-on route on the Akane (model budgets, quarter glass fix, keep_bones)."
+ },
+ "made": {
+  "date": "2026-12-25",
+  "from_car": "tmfiatunot",
+  "tool": "ab1909a"
+ }
+}

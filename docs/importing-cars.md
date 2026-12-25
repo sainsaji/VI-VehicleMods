@@ -7,6 +7,9 @@ The quickest way to a car is a **car recipe**: a model someone already mapped, m
 (web UI, *Car recipes*; see [recipes.md](recipes.md)). For a model of your own, the web UI's **Guess roles**
 (step 3, Materials) fills in the material roles to start from.
 
+Step by step, with a worked example (the Fiat Uno recipe on the Akane):
+[Tutorial: a GTA V add-on car in GTA VI](TUTORIAL_GTA5_ADDON.md).
+
 This puts a GTA V add-on car (the kind sold or shared as `dlc.rpf` for FiveM and single player)
 into GTA VI in place of the body of a stock car, the *donor*. The default donor is the Invetero
 Coquette, a two-door sports car about the size of a BMW i8. The donor's wheels, handling, collision and

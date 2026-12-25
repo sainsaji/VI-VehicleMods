@@ -94,3 +94,29 @@ python tools/import/recipes.py share <car> [--id name] [--title ...] [--tested "
 Prepare model writes its settings to the car's `project.json` (`prepare`), so Share as recipe records
 them. Cars prepared before that have to be told: a different `length` gives another model, whose
 pieces no longer match the map's object names and boxes.
+
+## GTA V add-on recipes (`"kind": "addon"`)
+
+A car from a GTA V add-on (a `dlc.rpf`, or a `.zip`/`.rar`/`.7z` holding one) needs no map: the add-on
+already names its parts with GTA bones and shaders. Its recipe holds:
+
+| Field | Meaning |
+|---|---|
+| `kind` | `"addon"`. |
+| `model.page`, `title`, `author`, `license` | Where to download it and its terms, as its page gives them. |
+| `model.file`, `bytes`, `sha256` | The exact download (the archive as downloaded, not the `dlc.rpf` inside). |
+| `model.car` | The car's name inside the add-on (`<car>_hi.yft`); also the car folder's name. |
+| `donor`, `build` | As above; `build.no_mid` too. |
+| `expect.groups` | Triangles in each group the build cut (`game/custom/<car>/groups/*.npz`). |
+
+`cook` checks the hash, runs `import_car.py build <download> --name <car> --donor <donor>`, then compares
+the groups. Every count equal: the user has the same car as the recipe's (same download, tool commit,
+Blender version and game version). A difference is only a warning: another Blender may thin a little
+differently.
+
+`share <car>` on a car built from an add-on writes such a recipe; fill in `model.page`, `author` and
+`license` if the car has no `credits.json`.
+
+Respect the add-on's terms: a recipe points people to the author's own page (they download it there),
+and never holds the add-on's files or a built archive. Where the author forbids edits, say so in
+`model.license` and keep the built car private.

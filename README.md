@@ -21,7 +21,8 @@ Game: GTA VI `PPSA38500` version 01.002.001 (fpkg), with ShadowMount+ 1.7beta12 
   cars need no game restart. See [Installing cars](docs/INSTALL_CARS.md), or watch the
   [video tutorial](https://youtu.be/ncw50j_F0qU) (2:33).
 - **Car makers** use the PC tools below to turn a model into a car and a car patch
-  ([video tutorial](https://youtu.be/kJK4r1UxIlQ), 1:28).
+  ([video tutorial](https://youtu.be/kJK4r1UxIlQ), 1:28). A GTA V add-on car (`dlc.rpf`) needs no mapping:
+  [tutorial: a GTA V add-on in GTA VI](docs/TUTORIAL_GTA5_ADDON.md).
 
 ## Start (car makers)
 

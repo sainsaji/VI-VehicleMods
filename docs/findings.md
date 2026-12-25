@@ -3133,3 +3133,28 @@ it, the game restarts, with no PC at all. Checked against our code; nothing buil
   small tent at the antenna base (short triangles) and part of the rear side glass missing.
 - Installed 12:3x (read-back PASS), menu sent, `spawn akane` sent. **On the console now: the Fiat Uno
   (tmfiatunot) on the Akane.** Not yet seen in game.
+- **12:5x, the user saw banding on glass, roof and arches and a "roof on the antenna" in the renders.** All
+  four were already in the groups (rendered from `groups/*.npz`), so the thinning made them:
+  - the 65% add-on budgets cut this detailed car hard: interior 70,838 -> 1,784 triangles (decimate ratio 0,
+    then whole pieces dropped: shards, and a collapsed cabin part standing out of the roof by the antenna),
+    black trim to 31-37%, paint to 57% (coarse facets read as bands). Fix: the add-on route uses the profile's
+    `model_budgets` (the physical section is packed, as for models; slots the add-on rules do not fill are left
+    out). Now interior 0.22, trim 0.69-0.75, paint 0.81; packed 6,988,136 of 7,884,960 bytes (hi).
+    This changes add-on builds for every profile with model budgets.
+  - the rear quarter glass is on `misc_c`, 0.69 m out, past the "mirror glass" line (side windows + 0.12 m):
+    it went to chrome trim. Mirrors are now only by the front side windows (y > seat - 0.45).
+- Rebuild: checks PASS, renders `game/custom/tmfiatunot/v4_*.png` close to the source. Installed 13:0x
+  (read-back PASS), `spawn akane` sent. **On the console: the Fiat Uno (tmfiatunot) on the Akane, v4.**
+- **Add-on recipes** (`recipes.py`): `"kind": "addon"` recipes hold the download's SHA-256, the car inside
+  (`model.car`), the donor, the build options and `expect.groups` (triangles per group). `cook` checks the
+  hash, runs `import_car.py build`, then compares the groups ("the same car" when every count matches).
+  `share` writes one from an add-on car. `recipes/fiat-uno-turbo.json` written, page/author empty.
+- **The SHA-256 of `c8bf72-TurboMFiat.rar` (28f4ae6e...139b) is the one gta5-mods.com lists for TurboMatt
+  Motorsport's "Fiat Uno Turbo i.e. [Add-On / FiveM / Single-Player] 1.1"**, whose page says "DO NOT EDIT
+  THIS CAR WITHOUT MY PERMISSION!". The recipe and a car patch stay uncommitted until the user decides.
+- Recipe test: the first cook gave int_a +8, trim_a +2 triangles on the same file and machine. Cause: the
+  per-part weld took its vertices from a Python set of BMVerts (order by memory address), so the weld and the
+  decimator varied. Now in index order. Build then cook again: "every group has the triangles the recipe's car
+  had (106,323)". Recipe page/author/licence filled (licence states the author's no-edit line, private use).
+- That build installed 12:5x (read-back PASS), `spawn akane` sent. **On the console: the Fiat Uno
+  (tmfiatunot), recipe build.** Changes since the v4 install: only the weld order (a few triangles).
