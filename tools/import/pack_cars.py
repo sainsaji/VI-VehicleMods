@@ -45,9 +45,9 @@ CARRIER = ROOT / "game" / "donor" / "textures" / "vehicle_common.rpf"
 LODS = {"low": "", "mid": "_mid", "hi": "_hi"}
 
 # Donor per pack category, among the donors with model budgets (profiles/*.json "model_budgets": the
-# Coquette and the Tulip so far). Class decides; a car much bigger than its donor is scaled to its wheelbase.
+# Coquette, the Tulip and the Akane so far). Class decides; a car much bigger than its donor is scaled to its wheelbase.
 DONOR_BY_CLASS = {
-    "super": "coquette_hatch", "sports": "coquette_hatch", "sports classics": "coquette_hatch",
+    "super": "coquette_hatch", "sports": "coquette_hatch", "sports classics": "coquette_hatch", "compacts": "akane",
     "muscle": "tulip", "sedans": "tulip", "coupes & sedans": "tulip",
     "suvs & pickups": "tulip", "off-road": "tulip", "motorcycles": None,
 }
@@ -198,7 +198,7 @@ def index(pack):
         cls = (c.get("category") or "").lower()
         c["donor"] = DONOR_BY_CLASS.get(cls)
         c["rough_fit"] = cls in ROUGH_FIT
-        c["same_slot"] = car in ("coquette", "coquette_hatch", "tulip", "tulip2", "bogan")
+        c["same_slot"] = car in ("coquette", "coquette_hatch", "tulip", "tulip2", "bogan", "akane")
     Path(pack, "cars.json").write_text(json.dumps(cars, indent=1), encoding="utf-8")
     print(f"{len(cars)} cars ({sum(1 for e in entries if 'car' in e)} bodies) -> {pack}/cars.json")
 

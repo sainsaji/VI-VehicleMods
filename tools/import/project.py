@@ -132,7 +132,7 @@ def validate(p, deep=True):
         dname = prof.get("name", donor)
         if kind == "model" and not (prof.get("model_budgets") and prof.get("model_transplant")):
             out.append(issue("error", f"The {dname} profile has no rules for detailed models (model_budgets, model_transplant).",
-                             "Pick the Coquette or the '72 Tulip as the donor in step 2 (command line: --donor coquette_hatch or --donor tulip)."))
+                             "Pick the Coquette, the Akane or the '72 Tulip as the donor in step 2 (command line: --donor coquette_hatch, akane or tulip)."))
         else:
             out.append(issue("ok", f"Donor: {dname}"))
         if prof.get("research"):

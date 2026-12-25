@@ -145,6 +145,7 @@ swaps none. See [Installing cars](INSTALL_CARS.md).
 | Profile | Car | Archive | Notes |
 |---|---|---|---|
 | `coquette_hatch` (default) | Invetero Coquette, two-door sports car | `vehicles_cars_sport.rpf` | Doors, bonnet and boot open; bonnet fitted to its damage cells; two-tone interior |
+| `akane` | Akane, five-door compact hatchback (wheelbase 2.55 m) | `vehicles_cars_compact.rpf` | For small cars (Fiat Uno, Maruti 800); front doors, bonnet and hatch open, rear doors stay shut |
 | `tulip` | Declasse '72 Tulip | `vehicles_cars_muscle.rpf` | The first donor; four doors |
 | `tulip2` | Declasse Tulip 2, two-door | `vehicles_cars_muscle.rpf` | Same archive as the Tulip |
 | `bogan` | Bravado Bogan | `vehicles_cars_sedan.rpf` | No door slots |

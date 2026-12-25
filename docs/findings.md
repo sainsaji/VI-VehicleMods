@@ -3048,3 +3048,34 @@ it, the game restarts, with no PC at all. Checked against our code; nothing buil
   `PPSA38500.tutorial`, and the fakelib `libSceAmpr.sprx` (+ `.sm`, `.bad`). `backports/` and `fakelib/` are empty.
 - Left alone (not ours): `/data/shvi`, `/data/ViceModMenu`, `/data/vi-patch`, ShadowMount+ itself.
 - After 15 s ShadowMount+ had **not** put an emulator back (the earlier swap-back happened with a game running).
+
+## Compact donor search (2026-12-25)
+
+- `vehicles_cars_compact.rpf`: nested `0x3a60648d1eaddf1e` in `levels_concat.rpf` at offset 191,803,837,376, 74,723,776 bytes, sha256 `5f263da2526cea82760145cdc7fba134f7bf86e3e7e4baeb341d1307c75db2ba`. Fetched at the loading screen in under a minute (`ps5.get_range`); offset from `game/heads/levels_concat.json` (`start`), which matches the sedan and muscle offsets already in use.
+- 357 fragments; only two cars, the rest are their mod-shop parts: **`akane`** (`akane_hi` = `hash_52508ebc70cd3f15`, `akane_mid` = `hash_a14f385de56df2f9`) and **`blista2`** (`blista2_hi` = `hash_77d8238388ee1bad`, `_mid` = `hash_49b9b7eb89d12d2f`).
+- Wheel bones (glTF, y up, z along the car): Akane hubs at z -1.291 / +1.258, so a **2.549 m** wheelbase, track 1.48-1.49 m, 4.05 m long, five-door hatchback. Blista2: z -1.380 / +1.383, **2.763 m** (the Coquette's size), track 1.43 / 1.55 m, 4.53 m, three-door 1980s hatch.
+- For small cars (Maruti 800 2.17 m, Fiat Uno 2.36 m) the Akane is the closest: scale 1.17x and 1.08x (Coquette 1.27x / 1.17x). Next: an `akane.json` profile (slots, budgets, transplant rules, axles), as for the Coquette.
+
+## Akane profile (2026-12-25)
+
+- `tools/import/profiles/akane.json`: slots read from the raw export of `akane_hi` (`raw_hash_52508ebc70cd3f15`)
+  by shader and bones, next to the Coquette's. Model frame (front +Y, Z up): hubs y 1.2915 / -1.2579, z -0.478
+  (axles `[1.2915, -1.2579, -0.4782]`); its origin sits about 0.5 m above the Coquette's, so the style heights
+  differ: paint from 1.0 above z 0.45 (material 0; the top 10 cm is mostly material 4), trim from 2.1 below -0.55.
+- Slots: paint 1.0, door paint 0.0 (four doors), trim 2.1 (engine bay, underside) / 1.1 (body trim, `grill`) /
+  0.1 (door trim, mirrors), glass 0.13, lamps 0.3, lenses 0.11 (rear) / 0.12 (front), interior 2.3 / 0.6 / 2.4.
+  Emptied: 0.2, 0.4, 0.5, 0.7-0.10, 0.14, 1.2-1.6, 2.0, 2.2, 2.5-2.10. The mid model has the same layout less 2.10.
+- Lamp (0.3), lens (0.11) and glass (0.13) slots store u16 bones, so the taillights (bones 333/335) keep their
+  own bones: no `bone_alias`. Lens 0.12 is u8 but holds only headlight glass (129).
+- Model budgets about 0.85x the coquette_hatch ones (physical section 7.88 MB vs 9.22). `fit_bonnet` on.
+  Rear doors get no vertices from a model (model_car_groups knows front doors only): a model's rear doors go
+  on the body and the Akane's rear doors stay shut.
+- **openrage refused two geometries** ("another object's pointer aims into the buffer's bytes"): hi 1.4 and mid
+  0.1. The word was float data in a physics record (0x6058D53B at virtual 0x3ce98 hi / 0x44b98 mid), unaligned;
+  of 8 stock fragments checked, it is the only unaligned word that lands inside the physical section. Patch
+  `tools/patches/openrage/0010-unaligned-pointer-words-are-data.patch`: an unaligned word is not a pointer, in
+  the shared-buffer check (`place`) and in `pack_physical` (which would otherwise have moved the float).
+- Sample coupe on the Akane: 150 rows fit in place, archive same size (74,723,776), checks PASS, triangle check
+  PASS, lattice WARN in 4 parts (the coupe is longer than the Akane's cells; the Coquette build warns too).
+  Renders `game/custom/sample/akane_render_*.png`.
+- Akane added to the installer page (`DONORS`), pack class "compacts", the donor table in importing-cars.md.

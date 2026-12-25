@@ -1,0 +1,23 @@
+--- a/crates/io/or-io/src/gta6/headerless/write_geometry.rs
++++ b/crates/io/or-io/src/gta6/headerless/write_geometry.rs
+@@ -925,7 +925,8 @@
+     let shared = (0..v.len().saturating_sub(7)).step_by(8).any(|o| {
+         let word = u64_at(v, o);
+         let target = (word & 0x0FFF_FFFF) as usize;
+-        o != object + 0x18 && word >> 28 == 6 && span.contains(&target)
++        // a physical pointer is 4-byte aligned: an odd word is data (the Akane's physics floats)
++        o != object + 0x18 && word >> 28 == 6 && target % 4 == 0 && span.contains(&target)
+     });
+     if shared {
+         return Err(Refused(
+--- a/crates/tools/or-cli/src/rpf9_import.rs
++++ b/crates/tools/or-cli/src/rpf9_import.rs
+@@ -1029,6 +1029,8 @@
+         })
+         // a word past the section's end is data that looks like a pointer (stock: hashes)
+         .filter(|&(_, t, _)| t < len)
++        // nor is an unaligned word a pointer (the Akane's physics holds float 0x6058d53b)
++        .filter(|&(_, t, _)| t % 4 == 0)
+         .collect();
+     let mut runs: Vec<(usize, usize)> = pointers
+         .iter()
