@@ -3105,3 +3105,31 @@ it, the game restarts, with no PC at all. Checked against our code; nothing buil
   donor test (sample coupe) is on the console, so it is not taken for the car being worked on.
 - Last build (not installed): black trim 64,450 -> 15,165 triangles, hi packed 6,773,832 of 7,884,960 bytes,
   mid 5,974,828 of 6,595,936; checks PASS. Akane `trim_b` model budget kept at 36000:40000.
+
+## Fiat Uno from a GTA V add-on .rpf on the Akane (2026-12-25, 11:4x-12:3x)
+
+- Source: `C:\Users\sains\Downloads\c8bf72-TurboMFiat.rar` (user's pick; `SP\dlc.rpf` plus a FiveM folder),
+  car `tmfiatunot`, 3-door, 223,609 source triangles. The project takes the car's name: `game/custom/tmfiatunot`
+  (`--name` picks a car inside the add-on, it does not rename the project).
+  `import_car.py build <rar> --donor akane`, 5 min.
+- **First build rendered with tents and sheets** (Workbench render of the built hi export): a sheet under the
+  floor from the sill to the rear wheel, a tent from the antenna to the windscreen top, a sliver in the rear side
+  window. The source renders clean. open_parts_check / tri_check FAIL in 5 slots (edges up to 2.16 m), and the
+  add-on route never ran them (only the model route did).
+  - Cause: the decimator makes long triangles that are not thin, so the sliver filter (long *and* thin) kept
+    them. Fix (`gta5_car_groups.py drop_slivers`): any triangle over 0.8 m that the source does not have is
+    dropped; the source's own long triangles (flat panels, 16 here) are split at the middle of the longest edge
+    until every edge is under 0.8 m.
+  - The add-on route now runs `offline_checks` too (`import_car.py build`), so `install` refuses a FAIL build.
+- **Moved bones with a physics part break the fragment:** after `finish_car` openrage would not convert the
+  hi fragment ("a composite's matrix is not the bind world of its child's bone times the child's own transform";
+  `raw_export` then left an empty folder and the checks crashed). The same thing once crashed the game (i8 hinges,
+  2026-12-10). Tested one move at a time on the Akane: `plate_r`, `plate_f` and `cargo_volume` break it;
+  `boot_lock`, `body_storage`, `fuel_cap` and `slipstream_*` are fine. New profile key `keep_bones` (Akane: those
+  three); `finish_car.py --keep-bones`. `raw_export` now retries the delete and stops with a message on an empty
+  export. Earlier add-on builds on the Akane would have had the same break (the sample coupe has no anchors).
+- Rebuild: checks PASS, triangle check PASS, lattice WARN in 4 parts (as on every Akane build). Renders
+  `game/custom/tmfiatunot/final_*.png`: bumpers, doors, 3-door body and glass right, floor sheet gone; left: a
+  small tent at the antenna base (short triangles) and part of the rear side glass missing.
+- Installed 12:3x (read-back PASS), menu sent, `spawn akane` sent. **On the console now: the Fiat Uno
+  (tmfiatunot) on the Akane.** Not yet seen in game.

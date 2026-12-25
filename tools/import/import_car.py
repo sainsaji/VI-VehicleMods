@@ -26,6 +26,7 @@ import ftplib
 import glob
 import hashlib
 import json
+import time
 import os
 import platform
 import re
@@ -403,6 +404,8 @@ def build(prof, src, name):
     if result.stat().st_size != prof["archive"]["size"]:
         sys.exit(f"{rel(result)} changed size: the game's index would need a new entry")
     finish(prof, work, result, arc)
+    raw_export(result, frag, work / "raw")  # finish() changed the archive since its export
+    offline_checks(work, result)
     print(f"\ndone: {rel(result)}\nnext: python tools/import/import_car.py install {name}")
 
 
@@ -636,9 +639,18 @@ def move_coronas(prof, work, groups, frm):
 
 def raw_export(archive, frag, dest):
     """The fragment's raw sections and fragment print (VIMOD_RAW, openrage patch 0003)."""
-    shutil.rmtree(dest, ignore_errors=True)
+    # On Windows a just-written folder can outlive rmtree (a handle still open); openrage then skips
+    # the fragment "as already there" and leaves it empty. Retry, and refuse an empty export.
+    for _ in range(10):
+        shutil.rmtree(dest, ignore_errors=True)
+        if not dest.exists():
+            break
+        time.sleep(0.5)
     openrage("rpf9", "export", rel(archive), "--out", rel(dest), "--kind", "fragment", "--under",
              f"{Path(archive).name}/{frag}.fragment", "--exe", rel(EXE), quiet=True, tool_env={"VIMOD_RAW": "1"})
+    if not list(Path(dest).glob("**/*.virtual")):
+        sys.exit(f"exporting {frag} from {rel(archive)} wrote no files into {rel(dest)}: openrage could not "
+                 "read the fragment (often a moved bone with a physics part: add it to the profile's keep_bones)")
     return dest
 
 
@@ -667,7 +679,8 @@ def finish(prof, work, result, stock):
         built_raw = raw_export(result, frag, work / sub)
         anchors = groups / "anchors.json"
         run([sys.executable, TOOLS / "import" / "finish_car.py", result, row_start(result, frag), built_raw,
-             donor_raw, *flags, *(["--anchors", anchors] if anchors.exists() else [])])
+             donor_raw, *flags, *(["--anchors", anchors] if anchors.exists() else []),
+             *(["--keep-bones", ",".join(prof["keep_bones"])] if prof.get("keep_bones") else [])])
 
 
 # ---- install / restore -------------------------------------------------------------------

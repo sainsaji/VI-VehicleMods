@@ -460,21 +460,63 @@ def keep_largest(pos, nrm, idx, tag, budget, tri_budget):
 SLIVER_EDGE = 0.8
 
 
-def drop_slivers(pos, nrm, idx, tag):
+def long_source_tris(ob):
+    """The source's own triangles with an edge over SLIVER_EDGE (big flat panels), by rounded corners."""
+    me = ob.data
+    me.calc_loop_triangles()
+    out = set()
+    for lt in me.loop_triangles:
+        vs = [me.vertices[v].co for v in lt.vertices]
+        if max((vs[a] - vs[b]).length for a, b in ((0, 1), (1, 2), (2, 0))) > SLIVER_EDGE:
+            out.add(frozenset((round(v.x, 4), round(v.y, 4), round(v.z, 4)) for v in vs))
+    return out
+
+
+def drop_slivers(pos, nrm, idx, tag, source_long=frozenset()):
+    """Triangles with an edge over SLIVER_EDGE: the source's own (flat panels) are split at the longest
+    edge's middle until every edge is short enough; the rest were made by the thinning (slivers, and on
+    the TurboMFiat Uno tents from the antenna to the roof and sheets under the floor) and are dropped.
+    Returns the kept geometry, the number dropped and the number split."""
     p = pos.astype(np.float64)
     i = idx.astype(np.int64)
     e = np.stack([np.linalg.norm(p[i[:, a]] - p[i[:, b]], axis=1) for a, b in ((0, 1), (1, 2), (2, 0))], 1)
     longest = e.max(axis=1)
-    area = 0.5 * np.linalg.norm(np.cross(p[i[:, 1]] - p[i[:, 0]], p[i[:, 2]] - p[i[:, 0]]), axis=1)
-    thin = 2 * area / np.maximum(longest, 1e-9) < longest / 15
-    bad = (longest > SLIVER_EDGE) & thin
-    if not bad.any():
-        return pos, nrm, idx, tag, 0
-    kept = i[~bad]
+    long_ = np.nonzero(longest > SLIVER_EDGE)[0]
+    if not len(long_):
+        return pos, nrm, idx, tag, 0, 0
+    key = lambda t: frozenset(tuple(round(float(x), 4) for x in p[v]) for v in i[t])
+    own = [t for t in long_ if key(t) in source_long]
+    pos_l, nrm_l, tag_l = list(map(tuple, pos)), list(map(tuple, nrm)), list(tag)
+    extra = []
+
+    def mid(a, b):
+        pos_l.append(tuple((np.asarray(pos_l[a]) + np.asarray(pos_l[b])) / 2))
+        n = np.asarray(nrm_l[a]) + np.asarray(nrm_l[b])
+        nrm_l.append(tuple(n / max(np.linalg.norm(n), 1e-9)))
+        tag_l.append(tag_l[a])
+        return len(pos_l) - 1
+
+    def split(tri):
+        a, b, c = tri
+        P = lambda k: np.asarray(pos_l[k])
+        ed = [(np.linalg.norm(P(a) - P(b)), 0), (np.linalg.norm(P(b) - P(c)), 1), (np.linalg.norm(P(c) - P(a)), 2)]
+        L, k = max(ed)
+        if L <= SLIVER_EDGE:
+            extra.append((a, b, c)); return
+        if k == 1: a, b, c = b, c, a
+        elif k == 2: a, b, c = c, a, b
+        m = mid(a, b)
+        split((a, m, c)); split((m, b, c))
+
+    for t in own:
+        split(tuple(int(v) for v in i[t]))
+    keep = np.ones(len(i), bool); keep[long_] = False
+    kept = np.concatenate([i[keep], np.array(extra, np.int64).reshape(-1, 3)])
+    allpos, allnrm, alltag = np.array(pos_l, np.float32), np.array(nrm_l, np.float32), np.array(tag_l, np.uint8)
     vs = np.unique(kept.reshape(-1))
-    remap = np.full(len(pos), -1, np.int64)
+    remap = np.full(len(allpos), -1, np.int64)
     remap[vs] = np.arange(len(vs))
-    return pos[vs], nrm[vs], remap[kept].astype(np.uint32), tag[vs], int(bad.sum())
+    return allpos[vs], allnrm[vs], remap[kept].astype(np.uint32), alltag[vs], len(long_) - len(own), len(own)
 
 
 for grp, (budget, tri_budget) in budgets.items():
@@ -485,6 +527,7 @@ for grp, (budget, tri_budget) in budgets.items():
     ob.data.set_sharp_from_angle(angle=math.radians(35.0))
     for poly in ob.data.polygons:
         poly.use_smooth = True
+    source_long = long_source_tris(ob)
     mod = ob.modifiers.new("dec", "DECIMATE")
     ratio, result = 1.0, None
     for _ in range(18):
@@ -498,9 +541,10 @@ for grp, (budget, tri_budget) in budgets.items():
         # many small separate pieces (glass, badges) stop the decimator: keep the biggest pieces
         pos, nrm, idx, tag, dropped = keep_largest(pos, nrm, idx, tag, budget, tri_budget)
         print(f"group {grp}: still over budget after thinning, dropped {dropped} smallest pieces")
-    pos, nrm, idx, tag, slivers = drop_slivers(pos, nrm, idx, tag)
-    if slivers:
-        print(f"group {grp}: dropped {slivers} slivers the thinning made (edge > {SLIVER_EDGE} m, thin)")
+    pos, nrm, idx, tag, slivers, split_n = drop_slivers(pos, nrm, idx, tag, source_long)
+    if slivers or split_n:
+        print(f"group {grp}: dropped {slivers} long triangles the thinning made, split {split_n} of the "
+              f"source's own (edge > {SLIVER_EDGE} m)")
     uv = np.zeros((len(pos), 2), np.float32)
     np.savez(os.path.join(out_dir, grp + ".npz"), pos=pos, nrm=nrm, uv=uv, idx=idx, tag=tag, tags=np.array(tags))
     print(f"group {grp}: ratio {ratio:.3f} verts {len(pos)} (budget {budget}) tris {len(idx)} (budget {tri_budget}) "
