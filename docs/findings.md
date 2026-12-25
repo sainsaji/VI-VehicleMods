@@ -3177,3 +3177,20 @@ it, the game restarts, with no PC at all. Checked against our code; nothing buil
   the world: works. Send it once in the world (tutorial says so).
 - EVO recorder: `tools/console/evo_rec.py start|stop|status` (rec_helper, port 9788, D:\Projects\PS5-Recorder).
   The game: `VehicleMods_Cars.elf` → POST `:9050/api/close` / `/api/restart` (restart also starts its built-in menu).
+
+## Setup crashed the game until a car was installed (2026-12-25, 16:2x)
+
+- Found while re-recording Setup: after Set up console (emulator + index) and a restart, **the game ran ~50 s and
+  died**, with no car installed yet. Setup's `ensure_index` had added the donor's archive
+  (`/app0/data/levels/americas/vehicles/vehicles_cars_compact.rpf`) to `ampr_emu.index`, but no backport file
+  existed: a listed file must exist (add_ampr_index_entry's own note). The same index without that entry: the
+  game stays up. An emulator with **no** index also stops the game (every /app0 file "not found"); a plain
+  console (no emulator) starts in 8 s.
+- Fix: `import_car.py setup` no longer calls `ensure_index`; `install` adds the entry with the car. The UI's
+  "Set up console, then restart the game" is now safe before the first car. (Take 1 never hit it: the car was
+  installed before the restart.)
+- Real player pathway recorded: on a fresh console the installer installed the Uno patch in ~21 s, then
+  restarted the game itself (whole sequence ~2 min with the black screen). `rec_20261225_163337`.
+- EVO recorder: once a recording ended with "capture error 0x81950009" 11 s in, as the game launched; another
+  captured only black after the launch. Starting it a few seconds before the launch and watching STATUS helped.
+- Tutorial v4 (narrated, Kokoro TTS `am_michael`, local, Apache-2.0): `~/Videos/GTA6 mods/tutorial_uno/render_uno4.py`.

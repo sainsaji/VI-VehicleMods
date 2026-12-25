@@ -721,7 +721,8 @@ def setup(prof):
     run([sys.executable, TOOLS / "console" / "build_ampr_index_ftp.py", "-", "-",
          f"/mnt/sandbox/{tid}_000/app0", local])
     ps5.put(str(local), f"/data/homebrew/backports/{tid}/ampr_emu.index")
-    ensure_index(prof)
+    # The donor's archive goes into the index with the car (install -> ensure_index), not here: a listed
+    # file must exist, and with no car yet the game crashed about 50 s after a restart (findings 2026-12-25).
     remote = "/data/shadowmount/fakelib/libSceAmpr.sprx"
     ftp = ps5.connect()
     try:
