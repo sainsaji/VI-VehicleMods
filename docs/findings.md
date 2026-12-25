@@ -3158,3 +3158,22 @@ it, the game restarts, with no PC at all. Checked against our code; nothing buil
   had (106,323)". Recipe page/author/licence filled (licence states the author's no-edit line, private use).
 - That build installed 12:5x (read-back PASS), `spawn akane` sent. **On the console: the Fiat Uno
   (tmfiatunot), recipe build.** Changes since the v4 install: only the weld order (a few triangles).
+
+## Video tutorial: GTA V add-on to GTA VI, end to end (2026-12-25, 13:00-14:30)
+
+- Console made fresh (renames into `/data/zz-vimod-backup-20261225`: backports, fakelib emulator, `/data/vimod`,
+  `/data/VIVehicleMods`), PC car folders and the Akane cache moved aside, then one take: gta5-mods page and
+  download, Setup (Fetch, Set up console) at the loading screen, Car recipes → build, Install, restart, menu, spawn.
+  Videos: `~/Videos/GTA6 mods/tutorial_uno/GTA6_FiatUno_rpf_tutorial_1080p60.mp4` (4:24) and
+  `GTA6_FiatUno_X_clip.mp4` (0:50); edit script `render_uno.py` there.
+- Measured: Fetch (74 MB) 2.5 s on the LAN, Set up console 2.4 s, build 6 min 12 s (first build: donor export),
+  install 2.5 s, restart to the world about 1.5 min with ~27 s of black screen after the intro.
+- **Setup kept a missing emulator:** ftpsrv answers `SIZE` of a missing file with `213 18446744073709551615`;
+  setup read that as "installed". Now a size outside 1..2^40 counts as missing. After our upload (+ `SITE CHMOD
+  777`), ShadowMount+ replaced it within a second with its own 692,440-byte emulator (game running), which loads.
+- **Setup/Fetch used the default donor** (Tulip 2) when no car exists yet, so a recipe user would fetch the wrong
+  archive. Setup now has a donor picker (defaults to the car's, else a picked recipe's).
+- **Menu sent 10 s after the game started attached too early:** remote answered, spawns did nothing. Sent again in
+  the world: works. Send it once in the world (tutorial says so).
+- EVO recorder: `tools/console/evo_rec.py start|stop|status` (rec_helper, port 9788, D:\Projects\PS5-Recorder).
+  The game: `VehicleMods_Cars.elf` → POST `:9050/api/close` / `/api/restart` (restart also starts its built-in menu).

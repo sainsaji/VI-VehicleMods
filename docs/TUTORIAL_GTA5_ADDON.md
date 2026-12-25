@@ -9,6 +9,16 @@ The example is the Fiat Uno Turbo i.e. on the **Akane** (a small hatchback), the
 
 ![The Fiat Uno add-on built for the Akane (offline render of the built model)](img/uno_addon_render_side.png)
 
+**How long it takes** (measured on the recipe, PC and console on one network):
+
+| Step | Time |
+|---|---|
+| Fetch the donor's archive (once per donor, game at its loading screen) | seconds to a minute (Akane: 74 MB) |
+| Set up console: emulator and file index (once) | a few seconds |
+| Build | about 6 minutes (the first build on a donor also exports the donor) |
+| Install | a few seconds |
+| Restart the game into the world | 1-2 minutes, with a black screen of about half a minute after the intro: normal with the emulator, just wait |
+
 New to the tool? Do [Getting started](GETTING_STARTED.md) once first: it sets up the PC, connects the
 console and makes the sample coupe. This tutorial starts from there.
 
@@ -38,6 +48,9 @@ python tools/import/recipes.py cook fiat-uno-turbo "C:/Users/you/Downloads/c8bf7
 At the end it compares the triangle count of every part with the recipe's car. `every group has the
 triangles the recipe's car had`: you have the same car (same download, tool version, Blender version and
 game version). A difference is only a warning.
+
+In the web UI's **Setup**, pick the stock car your car replaces (for the Uno: Akane) before **Fetch** and
+**Set up console**, with the game at its loading screen.
 
 ## 2b. Your own add-on
 
@@ -83,9 +96,12 @@ Order matters on the console: **car first, then the menu, then play.**
    python tools/import/import_car.py install tmfiatunot --donor akane
    ```
    It uploads the archive and reads it back (`read-back: PASS`).
-2. Send the menu (web UI: **Play** → send the menu, or the `VehicleMods_Menu.elf` payload). It says
-   `VI Vehicle Mods menu active: L3 + R3`.
-3. Spawn the donor: menu → Vehicle Spawner → Compacts → **Akane**, or the web UI's Spawn. The first time
+2. Restart the game (the emulator loads at start). After the intro the screen stays **black for about half a
+   minute**: that is normal with the emulator running. Wait until you are in the world.
+3. **Then** send the menu (web UI: **Play** → Send the menu, or the `VehicleMods_Menu.elf` payload) and wait for
+   `VI Vehicle Mods menu active: L3 + R3`. Sent while the game is still loading, it can attach too early and
+   spawns do nothing: send it again.
+4. Spawn the donor: menu → Vehicle Spawner → Compacts → **Akane**, or the web UI's Spawn. The first time
    on a donor, restart the game (or drive far enough that the stock car is unloaded).
 
 To go back to the stock car: `python tools/import/import_car.py restore --donor akane`, then restart.

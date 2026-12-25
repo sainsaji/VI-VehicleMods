@@ -271,6 +271,8 @@
           </div>
           <div>
             <div class="list" id="onetime"></div>
+            <label class="f" for="setup-donor">Stock car your car replaces (its archive is fetched)</label>
+            <select id="setup-donor"></select>
             <div class="row">
               <button id="b-fetch" title="Download the game executable and the donor car's archive">Fetch</button>
               <button id="b-setup" title="Install the AMPR emulator and build its file index">Set up console</button>
@@ -998,6 +1000,7 @@ async function loadDoctor(force) {
   refreshFlow();
 }
 function renderOnetime() {
+  fillSetupDonor();
   const c = S.con, f = (c && c.files) || {}, ftp = c && c.ports.ftp.open;
   const exe = S.doctor && S.doctor.checks.find((x) => x.key === "exe");
   $("onetime").innerHTML =
@@ -1014,9 +1017,19 @@ $("b-save").onclick = async () => {
 };
 $("b-fetch").onclick = () => {
   if (!confirm("Is the game at its LOADING SCREEN (not in story mode)?\n\nFetch downloads about 370 MB from the console. A big download while you play can break the session.")) return;
-  run({ action: "fetch", donor: (project() || {}).donor });
+  run({ action: "fetch", donor: setupDonor() });
 };
-$("b-setup").onclick = () => run({ action: "setup", donor: (project() || {}).donor });
+$("b-setup").onclick = () => run({ action: "setup", donor: setupDonor() });
+// the donor Fetch and Set up console work for: the car's, a picked recipe's, or the one chosen here
+function setupDonor() { return $("setup-donor").value || (project() || {}).donor || S.defaultDonor; }
+function fillSetupDonor() {
+  const sel = $("setup-donor"); if (!S.donors) return;
+  const want = S.setupDonorTouched ? sel.value : ((RC.cur && RC.cur.donor) || (project() || {}).donor || S.defaultDonor);
+  if (sel.options.length !== S.donors.length)
+    sel.innerHTML = S.donors.map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("");
+  if (want && sel.value !== want) sel.value = want;
+}
+$("setup-donor").onchange = () => { S.setupDonorTouched = true; refreshFlow(); };
 
 // ---- jobs and log ----
 function setRunning(r) {

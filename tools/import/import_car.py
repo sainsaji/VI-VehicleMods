@@ -722,8 +722,29 @@ def setup(prof):
          f"/mnt/sandbox/{tid}_000/app0", local])
     ps5.put(str(local), f"/data/homebrew/backports/{tid}/ampr_emu.index")
     ensure_index(prof)
-    step("installing the AMPR emulator")
-    ps5.put(str(lib), "/data/shadowmount/fakelib/libSceAmpr.sprx")
+    remote = "/data/shadowmount/fakelib/libSceAmpr.sprx"
+    ftp = ps5.connect()
+    try:
+        have = ftp.size(remote)
+    except Exception:
+        have = None
+    if have is not None and not 0 < have < 1 << 40:
+        have = None  # ftpsrv answers SIZE for a missing file with 2**64 - 1, not an error
+    if have:
+        # ShadowMount+ (update_emulators) keeps its own emulator here, and the game's loader takes it. A copy
+        # written over FTP was refused at launch even byte-identical (findings 2026-12-24): keep the one there.
+        print(f"the AMPR emulator is already installed ({have:,} bytes): kept")
+        ftp.quit()
+    else:
+        ftp.quit()
+        step("installing the AMPR emulator")
+        ps5.put(str(lib), remote)
+        ftp = ps5.connect()
+        try:
+            ftp.sendcmd(f"SITE CHMOD 777 {remote}")  # the loader refuses a library without the execute bit
+        except Exception as e:
+            print(f"could not make it executable ({e}): the game may refuse it")
+        ftp.quit()
     print("\nClose the game and start it again: ShadowMount+ loads the emulator at launch.")
 
 
