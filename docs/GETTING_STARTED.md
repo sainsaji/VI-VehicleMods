@@ -49,10 +49,13 @@ On the **Setup** page:
 1. Type the PS5's IP address and press **Save** (it goes into `vimod.env`).
 2. On the PS5, load ftpsrv and ShadowMount+, then start GTA VI and **stay at the loading screen**.
    The **Console** panel on the right turns green as each service answers.
-3. Press **Fetch**. It downloads the game executable (for the archive keys) and the donor car's archive,
-   about 370 MB. Only at the loading screen: a big download during play can break the session.
+3. Under the buttons, pick the **stock car your car replaces** (the donor: Coquette for most cars, Akane for
+   small ones such as the Fiat Uno; a recipe says which). Then press **Fetch**. It downloads the game
+   executable (for the archive keys) and that car's archive (74 MB for the Akane, 370 MB for the Coquette).
+   Only at the loading screen: a big download during play can break the session.
 4. Press **Set up console**. It installs the AMPR emulator and builds its file index on the console.
-5. Restart the game, so ShadowMount+ loads the emulator.
+5. Restart the game, so ShadowMount+ loads the emulator. After the intro the screen stays black for about
+   half a minute: that is normal with the emulator.
 
 You do this once per console.
 

@@ -66,8 +66,10 @@ the [Workspace tour](WORKSPACE.md); a first car from start to finish is in [Gett
    ```sh
    python tools/import/import_car.py setup
    ```
-   This lists the game's files into `ampr_emu.index`, adds the donor's archive to it, and
-   uploads the index and the emulator. Close the game; the emulator takes effect at the next start.
+   This lists the game's files into `ampr_emu.index` and uploads the index and the emulator (an
+   emulator already there, such as ShadowMount+'s own, is kept). The donor's archive goes into the index
+   later, with your first car (`install`): a listed file must exist, or the game crashes as it loads.
+   Close the game; the emulator takes effect at the next start.
 
 The emulator is needed because GTA VI reads its archives through the PS5's AMPR interface, which
 only takes files from the game's own package. With the emulator, the game first looks for a loose
