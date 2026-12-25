@@ -465,6 +465,14 @@
     <div class="page" id="p-recipes">
       <div class="pagehead"><div><h2>Car recipes</h2><p>Cars someone already made work: download the model from its page, drop it here, and the tool prepares, builds and installs it. No map editing.</p></div></div>
       <section class="card"><div class="cars" id="recipelist"><div class="note">Loading…</div></div></section>
+      <section class="card">
+        <h3>Add a recipe</h3>
+        <p class="note" style="margin-top:0">A recipe is a small <code>.json</code> file (in this tool's <code>recipes/</code> folder) that someone made from a car that works.
+          Got one from a friend or online? Drop it here, or paste its link (GitHub file pages work). It is checked, then listed above.</p>
+        <div class="drop" id="ra-drop"><strong>Drop a recipe file (.json) here</strong>, or click to choose it<input type="file" id="ra-file" accept=".json,application/json" hidden></div>
+        <div class="row"><input type="text" id="ra-url" placeholder="https://… link to a recipe .json" style="flex:1"><button id="b-raadd">Add from link</button></div>
+        <div class="note" id="ra-state" style="margin:6px 0 0"></div>
+      </section>
       <section class="card" id="recipebox" hidden>
         <h3 id="rc-title"></h3>
         <div class="list">
@@ -916,6 +924,26 @@ function uploadTo(file, bar, done) {
   x.onerror = () => { bar.style.display = "none"; toast("Upload failed: is the tool still running?"); };
   x.send(file);
 }
+// ---- add a shared recipe (a .json file or a link) ----
+async function addRecipe(body) {
+  $("ra-state").textContent = "Checking the recipe…";
+  try {
+    const j = await api("/api/recipe/add", body);
+    $("ra-state").innerHTML = `<span class="m ok">✓</span> Added <b>${esc(j.title || j.id)}</b> as <code>recipes/${esc(j.id)}.json</code>. Pick it above.`;
+    await loadRecipes(); pickRecipe(j.id);
+  } catch (e) { $("ra-state").innerHTML = `<span class="m bad">✕</span> ${esc(e.message)}`; }
+}
+async function addRecipeFile(f) {
+  if (!f) return;
+  if (f.size > 4 << 20) { $("ra-state").textContent = "That is too big for a recipe."; return; }
+  addRecipe({ name: f.name, content: await f.text() });
+}
+$("ra-drop").onclick = () => $("ra-file").click();
+$("ra-file").onchange = (e) => addRecipeFile(e.target.files[0]);
+$("ra-drop").addEventListener("dragover", (e) => { e.preventDefault(); $("ra-drop").classList.add("over"); });
+$("ra-drop").addEventListener("dragleave", () => $("ra-drop").classList.remove("over"));
+$("ra-drop").addEventListener("drop", (e) => { e.preventDefault(); $("ra-drop").classList.remove("over"); addRecipeFile(e.dataTransfer.files[0]); });
+$("b-raadd").onclick = () => { const u = $("ra-url").value.trim(); if (u) addRecipe({ url: u }); };
 $("recipelist").addEventListener("click", (e) => { const b = e.target.closest("[data-recipe]"); if (b) pickRecipe(b.dataset.recipe); });
 $("b-cook").onclick = () => cookRecipe(false);
 $("b-cookdev").onclick = () => cookRecipe(true);

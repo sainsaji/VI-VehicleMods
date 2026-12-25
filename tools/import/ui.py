@@ -852,6 +852,26 @@ class Handler(BaseHTTPRequestHandler):
             if not src.is_file():
                 return self._json({"ok": False, "error": f"there is no file {src}"}, 400)
             return self._json({"ok": True, **recipes.check(r, src)})
+        if u.path == "/api/recipe/add":
+            # a recipe someone shared: from a link, or the text of a dropped .json file
+            import tempfile
+            try:
+                if data.get("url"):
+                    out, r = recipes.add(str(data["url"]))
+                else:
+                    name = Path(str(data.get("name") or "recipe.json")).name
+                    if not name.lower().endswith(".json"):
+                        name += ".json"
+                    text = str(data.get("content", ""))
+                    if len(text) > recipes.MAX_RECIPE:
+                        return self._json({"ok": False, "error": "that is too big for a recipe"}, 400)
+                    with tempfile.TemporaryDirectory() as td:
+                        f = Path(td) / name
+                        f.write_text(text, encoding="utf-8")
+                        out, r = recipes.add(f)
+            except SystemExit as e:
+                return self._json({"ok": False, "error": str(e).removeprefix("error: ")}, 400)
+            return self._json({"ok": True, "id": out.stem, "title": r.get("title", "")})
         if u.path == "/api/recipe/share":
             if JOB.running:
                 return self._json({"ok": False, "error": "wait for the running step to finish"}, 409)

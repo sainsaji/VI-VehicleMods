@@ -37,8 +37,24 @@ Download the archive as it is (`.zip`, `.rar` or `.7z`) into your Downloads fold
 
 ## 2a. The easy way: a recipe
 
-When someone already made the car, its recipe holds the download's exact SHA-256, the donor and the
-build settings. Web UI: **Car recipes** → pick the car → the tool finds the download in Downloads and checks
+**What a recipe is:** a small `.json` file, one per car, that someone wrote from a car that works. It holds
+the download's page and its exact SHA-256 (a fingerprint that proves you have the same file), the stock car
+it replaces and the build settings. It never holds the car itself or any game files, so it is safe to share.
+
+**Where recipes live:** the tool's [`recipes/`](../recipes) folder (`recipes/<name>.json`). The web UI's
+**Car recipes** page lists every file there. The Fiat Uno's comes with the tool:
+[`recipes/fiat-uno-turbo.json`](../recipes/fiat-uno-turbo.json).
+
+**A recipe from someone else (a friend, a forum, GitHub):** web UI → **Car recipes** → **Add a recipe**:
+drop the `.json` file, or paste a link to it (a GitHub file page works). It is checked (format, fingerprint,
+a donor this tool knows), then saved to `recipes/` and listed. Or:
+
+```sh
+python tools/import/recipes.py add "C:/Users/you/Downloads/some-car.json"
+python tools/import/recipes.py add https://github.com/<user>/<repo>/blob/main/recipes/some-car.json
+```
+
+**Using it:** Web UI: **Car recipes** → pick the car → the tool finds the download in Downloads and checks
 it → keep **Install on the console when it is built** ticked → **Make the car**. Or:
 
 ```sh

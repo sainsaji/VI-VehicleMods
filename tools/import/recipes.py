@@ -14,6 +14,9 @@ author's licence): each user downloads the model from its page.
       hash check, then a car, its map, Prepare model, Build (and Install), in one go. --start-only
       stops after Prepare (the developer pathway: open Map parts with the recipe's map as the start);
       it also works when the file is not the recipe's
+  python tools/import/recipes.py add <recipe.json | https://... link> [--id name] [--force]
+      add a recipe someone shared (a file, or a link to one: GitHub file pages work): checked, then saved
+      as recipes/<id>.json, where the web UI's Car recipes page lists it
   python tools/import/recipes.py share <car> [--tested "2026-12-19 15:56, seen driving"] [--notes ...]
       write recipes/<car>.json from a car that works
 """
@@ -356,6 +359,95 @@ def share_addon(p, tested="", notes="", rid=None, title=None, page=None):
     return out
 
 
+# ---- add: a recipe someone shared --------------------------------------------------------------
+MAX_RECIPE = 4 << 20  # a recipe with a big model map is a few hundred KB
+
+
+def fetch_text(src):
+    """The recipe's text from a path or an https link (a GitHub file page is read as its raw file)."""
+    src = str(src).strip().strip('"')
+    if re.match(r"https?://", src, re.I):
+        if not src.lower().startswith("https://"):
+            raise SystemExit("error: use an https:// link")
+        m = re.match(r"https://github\.com/([^/]+)/([^/]+)/blob/(.+)", src)
+        if m:
+            src = f"https://raw.githubusercontent.com/{m.group(1)}/{m.group(2)}/{m.group(3)}"
+        import urllib.request
+        req = urllib.request.Request(src, headers={"User-Agent": "VI-VehicleMods recipes"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as f:
+                data = f.read(MAX_RECIPE + 1)
+        except Exception as e:
+            raise SystemExit(f"error: could not download the recipe ({e})")
+        name = src.rstrip("/").rsplit("/", 1)[-1].split("?")[0]
+    else:
+        f = Path(src)
+        if not f.is_file():
+            raise SystemExit(f"error: there is no file {f}")
+        data, name = f.read_bytes()[:MAX_RECIPE + 1], f.name
+    if len(data) > MAX_RECIPE:
+        raise SystemExit("error: that is too big for a recipe")
+    return data.decode("utf-8-sig", "replace"), name
+
+
+def validate(r):
+    """Problems that stop a recipe from being used (empty list: fine)."""
+    bad = []
+    if not isinstance(r, dict) or r.get("recipe") != FORMAT:
+        return [f"not a car recipe (needs \"recipe\": {FORMAT})"]
+    m = r.get("model")
+    if not isinstance(m, dict):
+        return ["no \"model\" section"]
+    if not re.fullmatch(r"[0-9a-f]{64}", str(m.get("sha256", "")).lower()):
+        bad.append("model.sha256 is not a SHA-256")
+    if not isinstance(m.get("bytes"), int) or m["bytes"] <= 0:
+        bad.append("model.bytes is missing")
+    if not m.get("file"):
+        bad.append("model.file is missing")
+    donor = r.get("donor") or "coquette_hatch"
+    if not re.fullmatch(r"[\w-]+", donor) or not (HERE / "profiles" / f"{donor}.json").exists():
+        bad.append(f"donor {donor} is not one this tool knows (tools/import/profiles/)")
+    kind = r.get("kind", "model")
+    if kind == "addon":
+        if not re.fullmatch(project.NAME_RE, str(m.get("car", ""))):
+            bad.append("model.car (the car's name inside the add-on) is missing")
+    elif kind == "model":
+        if not isinstance(r.get("map"), dict):
+            bad.append("no model map (\"map\")")
+    else:
+        bad.append(f"unknown kind {kind}")
+    if m.get("page") and not str(m["page"]).lower().startswith("https://"):
+        bad.append("model.page is not an https:// link")
+    return bad
+
+
+def add(src, rid=None, force=False):
+    """Check a shared recipe and save it as recipes/<id>.json. Returns (path, recipe)."""
+    text, name = fetch_text(src)
+    try:
+        r = json.loads(text)
+    except ValueError as e:
+        raise SystemExit(f"error: {name} is not JSON ({e})")
+    bad = validate(r)
+    if bad:
+        raise SystemExit("error: " + "; ".join(bad))
+    r.pop("id", None)
+    r["model"].pop("bundled", None)  # only for models that come with this repo
+    r["model"]["sha256"] = r["model"]["sha256"].lower()
+    base = Path(name).stem if name.lower().endswith(".json") else ""
+    rid = rid or base or re.sub(r"[^\w-]+", "-", r.get("title", "recipe").lower()).strip("-")[:40] or "recipe"
+    out = path_of(rid)
+    if not out:
+        raise SystemExit("error: a recipe name is letters, digits, - and _ (use --id)")
+    if out.exists() and not force:
+        old = json.loads(out.read_text(encoding="utf-8"))
+        if old.get("model", {}).get("sha256") != r["model"]["sha256"]:
+            raise SystemExit(f"error: there is already a recipe {rid} for another download: pick another name (--id)")
+    RECIPES.mkdir(exist_ok=True)
+    out.write_text(json.dumps(r, indent=1) + "\n", encoding="utf-8")
+    return out, r
+
+
 def _commit():
     try:
         return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True,
@@ -366,8 +458,8 @@ def _commit():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["list", "check", "cook", "share"])
-    ap.add_argument("what", nargs="?", help="recipe (check, cook) or car (share)")
+    ap.add_argument("cmd", choices=["list", "check", "cook", "share", "add"])
+    ap.add_argument("what", nargs="?", help="recipe (check, cook), car (share), or a recipe file or link (add)")
     ap.add_argument("file", nargs="?", help="the downloaded model (check, cook)")
     ap.add_argument("--name", help="cook: the car's name (default: the recipe's, or a free one)")
     ap.add_argument("--install", action="store_true", help="cook: install on the console after the build")
@@ -377,11 +469,19 @@ def main():
     ap.add_argument("--id", help="share: the recipe's name (default: the car's)")
     ap.add_argument("--title")
     ap.add_argument("--page", help="share: the model's download page (default: from credits or the glTF)")
+    ap.add_argument("--force", action="store_true", help="add: replace a recipe of the same name")
     a = ap.parse_args()
     if a.cmd == "list":
         for r in list_all():
             t = r.get("tested", {})
             print(f"{r['id']:20s} {'tested' if t.get('in_game') else '      '} {r.get('title', '')}  ({r['model'].get('page', '')})")
+        return
+    if a.cmd == "add":
+        out, r = add(a.what, a.id, a.force)
+        m = r["model"]
+        print(f"added {out.relative_to(ROOT).as_posix()}: {r.get('title', '')}\n"
+              f"  download {m.get('file')} ({m.get('bytes', 0) / 1048576:.1f} MB) from {m.get('page') or 'its page'}\n"
+              f"  then: python tools/import/recipes.py cook {out.stem} <the download>")
         return
     if a.cmd == "share":
         print(f"wrote {share(a.what, a.tested, a.notes, a.id, a.title, a.page)}")

@@ -46,7 +46,14 @@ python tools/import/recipes.py list
 python tools/import/recipes.py check <recipe> <model file>
 python tools/import/recipes.py cook <recipe> <model file> [--name car] [--install] [--start-only]
 python tools/import/recipes.py share <car> [--id name] [--title ...] [--tested "when, what worked"] [--notes ...]
+python tools/import/recipes.py add <recipe.json | https:// link> [--id name] [--force]
 ```
+
+`add` takes a recipe someone shared, from a file or an https link (a GitHub `/blob/` page is read as its raw
+file), checks it (format version, SHA-256, size, a known donor, a map or the add-on's car name, an https page)
+and saves it as `recipes/<id>.json` (the file's name, or `--id`). It refuses to replace a recipe of the same
+name for another download unless `--force`. A `model.bundled` path is dropped (only for models in this repo).
+The web UI's Car recipes page does the same in **Add a recipe** (drop the `.json`, or paste a link).
 
 ## Format (version 1)
 
