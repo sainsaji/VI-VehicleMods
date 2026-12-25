@@ -3079,3 +3079,29 @@ it, the game restarts, with no PC at all. Checked against our code; nothing buil
   PASS, lattice WARN in 4 parts (the coupe is longer than the Akane's cells; the Coquette build warns too).
   Renders `game/custom/sample/akane_render_*.png`.
 - Akane added to the installer page (`DONORS`), pack class "compacts", the donor table in importing-cars.md.
+
+## Akane in game; Fiat Uno from a Sketchfab model (2026-12-25, 11:1x-11:3x)
+
+- **Akane donor works in game:** the sample coupe on the Akane loaded after a restart (new index entry),
+  paint and wheels right (`game/screenshots/akane/20261225_1113*`). The driver's head comes through the
+  coupe's low roof: the Akane's seats are higher.
+- **Fiat Uno Turbo i.e. Mk2** (`game/downloads/fiat_uno/fiat_uno_turbo_i.e_mk2.glb`, Sketchfab, 150 MB, ~3.3M
+  triangles, French material names). Project `fiat_uno`, map `tools/import/models/fiat_uno.json`, donor akane.
+  - `prepare_glb.py` dropped six real groups as "second copies of the car" (siblings `Plan.006`, `Plan.025`...,
+    "Plan" is French for plane, each spanning most of the car). Fixed: a copy must also have >= 70% of the kept
+    group's triangles and the same box within 10% of the car's length. Its front guess was also wrong
+    (said +x; headlights, front plate and steering wheel are at -x): `--front=-x`. Result 3.69 m, wheelbase
+    2.381 m (real 2.362), tyre radius 0.27; scale onto the Akane 1.07.
+  - Guess roles missed the French names (Carrosserie, Phare, Cligno, Feu_Arr, Vitre, Plak): set by hand.
+  - Build: checks PASS, fits in place; lattice WARN, the long 3-door doors reach 25 cm past the Akane's front
+    door cells. **In game (11:23, `20261225_1123*`): ugly.** The bumpers were gone (shards at the front), the
+    body sat high over the wheels, the hatch read as open. Cause of the bumpers: `trim_b black@b.bodyshell`
+    149,562 -> 18,282 triangles; the model's dashboard, seats and belts use the same `Noir` material as the
+    bumpers. Tried: per-object interior rules for 25 cabin objects (black 150k -> 81k) and Akane `trim_b`
+    36000:40000 (hi packed 5.6 of 7.9 MB before). Not seen in game.
+- **Stopped this route:** a Sketchfab model this heavy and this mixed needs much hand mapping. Next: a GTA V
+  add-on `.rpf` of the Uno (already game-ready budgets, English GTA shader names, a vehicle rig).
+- Learnings in docs/TROUBLESHOOTING.md ("Mapping a model"). Also: say plainly which car is installed when a
+  donor test (sample coupe) is on the console, so it is not taken for the car being worked on.
+- Last build (not installed): black trim 64,450 -> 15,165 triangles, hi packed 6,773,832 of 7,884,960 bytes,
+  mid 5,974,828 of 6,595,936; checks PASS. Akane `trim_b` model budget kept at 36000:40000.

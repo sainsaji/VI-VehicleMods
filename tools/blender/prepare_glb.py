@@ -68,6 +68,14 @@ def span_y(objs):
     return max(ys) - min(ys) if ys else 0.0
 
 
+def box(objs):
+    """World bounding box as (x0, y0, z0, x1, y1, z1); spans are judged against the car's length."""
+    ps = [o.matrix_world @ Vector(c) for o in objs for c in o.bound_box]
+    if not ps:
+        return (0.0,) * 6
+    return tuple(min(p[i] for p in ps) for i in range(3)) + tuple(max(p[i] for p in ps) for i in range(3))
+
+
 car_len = span_y([o for o in bpy.context.scene.objects if o.type == "MESH"])
 for parent in [o for o in bpy.context.scene.objects if o.type != "MESH"] + [None]:
     # a copy of the car is a group (an empty with the car's objects under it), never a single mesh:
@@ -83,8 +91,15 @@ for parent in [o for o in bpy.context.scene.objects if o.type != "MESH"] + [None
         if len(mem) < 2 or not any(dup for _, dup in mem):
             continue
         mem = sorted(mem, key=lambda m: -sum(tris(x) for x in meshes_under(m[0])))
+        keep_box, keep_tris = box(meshes_under(mem[0][0])), sum(tris(x) for x in meshes_under(mem[0][0]))
         for c, _ in mem[1:]:
             gone = meshes_under(c)
+            # a copy is the same car again: about as many triangles, in about the same box. Groups that
+            # only share a base name (the Uno's "Plan.006", "Plan.025": French for plane) are its parts
+            n = sum(tris(x) for x in gone)
+            b2 = box(gone)
+            if n < 0.7 * keep_tris or max(abs(p - q) for p, q in zip(keep_box, b2)) > 0.1 * car_len:
+                continue
             say(f"dropped a second copy of the car: {c.name} ({sum(tris(x) for x in gone)} triangles; kept {mem[0][0].name})")
             for x in gone:
                 bpy.data.objects.remove(x)

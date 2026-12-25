@@ -53,12 +53,26 @@ start further out), or add their object names to `door.not_objects`.
 
 **"No piece of the model is paint".** Give the body's material the role `paint`.
 
+**Guess roles leaves the body black (materials not in English).** Guess roles reads English names; a
+French model's `Carrosserie` (body), `Phare`/`Cligno`/`Feu_Arr` (lamps), `Vitre` (glass), `Plak` (plate)
+come out `black`. Set them by hand.
+
+**Bumpers come out as shards or go missing.** The trim group was thinned too hard: everything black
+shares one budget, and a model whose dashboard, seats and belts use the same black material as the
+bumpers spends it in the cabin. Give those cabin objects the role `interior` with object rules
+(`"Object_47|"`, the object name then a bar), so the bumpers keep their triangles. The build log's
+`trim_b black@b.bodyshell  149562 -> 18282 tris` line shows how hard it was cut.
+
+**Prepare model drops half the car ("dropped a second copy").** Fixed 2026-12-25: groups that only share
+a base name (`Plan.006`, `Plan.025`) are no longer taken for copies. Also check its `front` guess against
+where the headlights and steering wheel are; set `--front` when it is wrong.
+
 ## Building
 
 **"validation found N error(s)".** The lines above it say what and how to fix it. The same list is in
 Build and check → Validate.
 
-**"has no rules for detailed models".** Pick the Coquette or the '72 Tulip as the donor.
+**"has no rules for detailed models".** Pick the Coquette, the Akane or the '72 Tulip as the donor.
 
 **"changed size: the game's index would need a new entry".** The car did not fit the donor's archive
 at its size. Use a model with fewer triangles, or drop small details (`drop_objects`, role `drop`).

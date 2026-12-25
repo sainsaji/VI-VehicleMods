@@ -1,0 +1,360 @@
+{
+  "about": "Fiat Uno Turbo i.e. Mk2 (3-door), prepared to 3.69 m, front -x in the download. Donor: akane.",
+  "import": {
+    "scale": 1,
+    "turn_z_deg": 0,
+    "drop_objects": []
+  },
+  "wheels": {
+    "empties": [
+      "wheel_lf",
+      "wheel_rf",
+      "wheel_lr",
+      "wheel_rr"
+    ],
+    "drop_children": true
+  },
+  "materials": [
+    [
+      "|Noir_brillant",
+      "black"
+    ],
+    [
+      "|Tissu_assise",
+      "interior"
+    ],
+    [
+      "|Tissu_portes",
+      "interior"
+    ],
+    [
+      "|Carrosserie",
+      "paint"
+    ],
+    [
+      "|Tissu-sige",
+      "interior"
+    ],
+    [
+      "|Vert_clair",
+      "interior"
+    ],
+    [
+      "Object_103|",
+      "interior"
+    ],
+    [
+      "Object_104|",
+      "interior"
+    ],
+    [
+      "Object_105|",
+      "interior"
+    ],
+    [
+      "Object_106|",
+      "interior"
+    ],
+    [
+      "Object_107|",
+      "interior"
+    ],
+    [
+      "Object_108|",
+      "interior"
+    ],
+    [
+      "Object_109|",
+      "interior"
+    ],
+    [
+      "|Ceinture2",
+      "interior"
+    ],
+    [
+      "|Cuir_perf",
+      "interior"
+    ],
+    [
+      "|Clignolat",
+      "lamp"
+    ],
+    [
+      "|Ceinture1",
+      "interior"
+    ],
+    [
+      "|Case_base",
+      "interior"
+    ],
+    [
+      "Object_25|",
+      "interior"
+    ],
+    [
+      "Object_34|",
+      "interior"
+    ],
+    [
+      "Object_47|",
+      "interior"
+    ],
+    [
+      "Object_48|",
+      "interior"
+    ],
+    [
+      "Object_49|",
+      "interior"
+    ],
+    [
+      "Object_50|",
+      "interior"
+    ],
+    [
+      "Object_51|",
+      "interior"
+    ],
+    [
+      "Object_52|",
+      "interior"
+    ],
+    [
+      "Object_53|",
+      "interior"
+    ],
+    [
+      "Object_54|",
+      "interior"
+    ],
+    [
+      "Object_60|",
+      "interior"
+    ],
+    [
+      "Object_89|",
+      "interior"
+    ],
+    [
+      "Object_90|",
+      "interior"
+    ],
+    [
+      "Object_95|",
+      "interior"
+    ],
+    [
+      "Object_96|",
+      "interior"
+    ],
+    [
+      "Object_97|",
+      "interior"
+    ],
+    [
+      "Object_98|",
+      "interior"
+    ],
+    [
+      "Object_99|",
+      "interior"
+    ],
+    [
+      "|Moutarde",
+      "interior"
+    ],
+    [
+      "|Compteur",
+      "interior"
+    ],
+    [
+      "|Centre-V",
+      "interior"
+    ],
+    [
+      "|Cristaux",
+      "interior"
+    ],
+    [
+      "|material",
+      "interior"
+    ],
+    [
+      "interior",
+      "interior"
+    ],
+    [
+      "|Feu_Arr",
+      "lamp"
+    ],
+    [
+      "|Argent",
+      "underside"
+    ],
+    [
+      "|oRANGE",
+      "interior"
+    ],
+    [
+      "|Eclair",
+      "black"
+    ],
+    [
+      "|Cligno",
+      "lamp"
+    ],
+    [
+      "|Antibr",
+      "lamp"
+    ],
+    [
+      "|Chrome",
+      "chrome"
+    ],
+    [
+      "|Blanc",
+      "black"
+    ],
+    [
+      "window",
+      "glass"
+    ],
+    [
+      "|Phare",
+      "lamp"
+    ],
+    [
+      "|Vitre",
+      "glass"
+    ],
+    [
+      "|Moket",
+      "interior"
+    ],
+    [
+      "|Noir",
+      "black"
+    ],
+    [
+      "|Cuir",
+      "interior"
+    ],
+    [
+      "|Carb",
+      "interior"
+    ],
+    [
+      "|Ciel",
+      "interior"
+    ],
+    [
+      "|Bleu",
+      "black"
+    ],
+    [
+      "paint",
+      "paint"
+    ],
+    [
+      "glass",
+      "glass"
+    ],
+    [
+      "light",
+      "lamp"
+    ],
+    [
+      "|Plak",
+      "drop"
+    ],
+    [
+      "|Brun",
+      "interior"
+    ],
+    [
+      "|pNEU",
+      "interior"
+    ],
+    [
+      "seat",
+      "interior"
+    ],
+    [
+      "",
+      "black"
+    ]
+  ],
+  "parts": {
+    "door": {
+      "abs_x": [
+        0.45,
+        0.82
+      ],
+      "inner_x_or_long": [
+        0.6,
+        0.7
+      ],
+      "y": [
+        -0.62,
+        0.66
+      ],
+      "z": [
+        0.25,
+        1.4
+      ],
+      "not_objects": []
+    },
+    "mirror": {
+      "abs_x_min": 0.85,
+      "centre_y": [
+        0.3,
+        0.6
+      ],
+      "centre_z": [
+        0.8,
+        1.05
+      ]
+    },
+    "bonnet": {
+      "roles": [
+        "paint"
+      ],
+      "objects": [],
+      "y_min": 0.7,
+      "z_min": 0.6,
+      "min_width": 0.6,
+      "abs_centre_x_max": 0.2
+    },
+    "boot": {
+      "abs_x_max": 0.76,
+      "y": [
+        -1.9,
+        -1.3
+      ],
+      "z_min": 0.5,
+      "surface": 0.08
+    },
+    "seats": {
+      "abs_x": [
+        0.05,
+        0.66
+      ],
+      "y": [
+        -1.3,
+        0.2
+      ],
+      "z": [
+        0.2,
+        1.0
+      ]
+    },
+    "underside_z_max": 0.25,
+    "lamp_y": [
+      1.3,
+      -1.3
+    ],
+    "lens_front_y_min": 1.55,
+    "lens_rear_y_max": -1.6,
+    "floor_z_max": 0.35
+  }
+}
