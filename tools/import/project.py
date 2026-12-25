@@ -140,10 +140,10 @@ def validate(p, deep=True):
         arc = ROOT / "game" / "donor" / Path(prof["archive"]["name"]).stem / prof["archive"]["name"]
         if not arc.exists():
             out.append(issue("error", f"The {dname}'s archive is not downloaded yet ({prof['archive']['size'] / 1048576:.0f} MB).",
-                             "Step 1 (Setup): press Fetch with the game at its main menu."))
+                             "Step 1 (Setup): press Fetch with the game at its loading screen."))
         elif arc.stat().st_size != prof["archive"]["size"]:
             out.append(issue("error", f"The {dname}'s archive is incomplete ({arc.stat().st_size:,} of {prof['archive']['size']:,} bytes).",
-                             "Step 1 (Setup): press Fetch again (it resumes), with the game at its main menu."))
+                             "Step 1 (Setup): press Fetch again (it resumes), with the game at its loading screen."))
         else:
             out.append(issue("ok", f"{dname} archive downloaded"))
         if kind == "model" and donor == "coquette_hatch" and p.get("map") and "i8" not in p["map"]:

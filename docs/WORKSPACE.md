@@ -128,6 +128,12 @@ What must be true (a passing build, ftpsrv, the console set up, ShadowMount+), t
 console**: the archive goes to `/data/homebrew/backports/PPSA38500/...` and the emulator's file index
 gets its entry. It replaces any other car on the same donor. **Back to the stock car** removes it.
 
+**Or as a car patch** (for players, no PC tools): **Make car patch** writes
+`game/custom/<car>/<car>.vmpatch`, only the bytes the build changed (a few MB, no game data). **Copy
+patch to the console** puts it in `/data/vimod/cars`, and **Send car installer** sends
+`VehicleMods_Cars.elf`, whose page (`http://<console>:9050`) installs it. The first car on a donor
+needs one game restart; later swaps on that donor need none. See [Installing cars](INSTALL_CARS.md).
+
 ## 6. Play
 
 The order: car installed, ELF loader, ftpsrv, klogsrv (optional), ShadowMount+, game started (restart

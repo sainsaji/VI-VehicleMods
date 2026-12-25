@@ -29,7 +29,7 @@ old ShadowMount+ without its web API shows as running only if its page answers o
 
 **Fetch: "sha256 ... is not the expected".** The game on the console is not version 01.002.001.
 
-**Fetch stops half way.** Press Fetch again: it resumes. Stay at the main menu while it runs.
+**Fetch stops half way.** Press Fetch again: it resumes. Stay at the loading screen while it runs.
 
 **"the console has no .../ampr_emu.index".** Set up console was not done, or was done for another game
 folder. Press **Set up console**, then restart the game.

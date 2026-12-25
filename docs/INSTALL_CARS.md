@@ -13,6 +13,7 @@ changes. The console rebuilds the car from your own copy of the game, so no game
 - A PS5 that runs payloads (an ELF loader on port 9021) with **ShadowMount+** installed
 - GTA VI **01.002.001** (PPSA38500). A patch only fits the game version it was made for; on another version
   nothing is changed.
+- **`VehicleMods_Cars.elf`**, from the [latest release](https://github.com/sainsaji/VI-VehicleMods/releases/latest) (check it against `SHA256SUMS` there)
 - About 1 GB of free space per car
 - A phone, tablet or PC on the same Wi-Fi as the PS5
 

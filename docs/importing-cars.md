@@ -49,7 +49,7 @@ the [Workspace tour](WORKSPACE.md); a first car from start to finish is in [Gett
 2. Build the two tools (once; see [Build](BUILD.md) for the exact commands):
    - `bin/openrage-cli`, the archive and model tool, with our patches: `tools/build-openrage.sh`.
    - `bin/libSceAmpr.sprx`, the AMPR emulator, with our patch: `tools/build-ampr-emu.sh`.
-3. Start GTA VI and wait for the main menu, **before** the emulator is on the console. Load
+3. Start GTA VI and wait for the loading screen, **before** the emulator is on the console. Load
    ftpsrv. Then run:
    ```sh
    python tools/import/import_car.py fetch
@@ -108,6 +108,11 @@ lists it. Then start the game (or drive far enough that the donor is unloaded) a
 the donor car. A saved donor car with mod-shop parts shows the new car without them.
 
 To go back to the stock car: `python tools/import/import_car.py restore`, then restart the game.
+
+To share the car, make a **car patch**: `python tools/import/make_patch.py make <car> --donor <donor>`
+writes `game/custom/<car>/<car>.vmpatch`, only the bytes the build changed, so it holds no game data.
+Players install it from the car installer page; the first car on a donor needs one game restart, later
+swaps none. See [Installing cars](INSTALL_CARS.md).
 
 ## What to expect
 

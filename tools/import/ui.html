@@ -248,7 +248,7 @@
         <p style="margin:0">This tool puts a car model into GTA VI on a jailbroken PS5, in place of a stock car's body (the <i>donor</i>). Three things to do the first time:</p>
         <div class="welcome">
           <div><b>1. Check this PC</b><span>Python, Blender, Docker and openrage-cli. Each missing piece says how to get it.</span></div>
-          <div><b>2. Connect the console</b><span>Its IP address, then Fetch and Set up console, with the game at its main menu.</span></div>
+          <div><b>2. Connect the console</b><span>Its IP address, then Fetch and Set up console, with the game at its loading screen.</span></div>
           <div><b>3. Try the sample</b><span>A simple coupe made for this tool walks you through every step.</span></div>
         </div>
         <div class="row"><button class="primary" id="b-sample1">Open the sample coupe</button><button id="b-welcome-hide">Hide this</button>
@@ -275,7 +275,7 @@
               <button id="b-fetch" title="Download the game executable and the donor car's archive">Fetch</button>
               <button id="b-setup" title="Install the AMPR emulator and build its file index">Set up console</button>
             </div>
-            <p class="note"><b>Fetch only with the game at its main menu</b>: the game's files are reachable only while it runs, and a big
+            <p class="note"><b>Fetch only with the game at its loading screen</b>: the game's files are reachable only while it runs, and a big
               download during play can break the session. Fetch first, then Set up console, then restart the game.</p>
           </div>
         </div>
@@ -996,7 +996,7 @@ function renderOnetime() {
   const exe = S.doctor && S.doctor.checks.find((x) => x.key === "exe");
   $("onetime").innerHTML =
     item(ftp ? "ok" : "error", "Console FTP reachable", ftp ? "" : "Load ftpsrv on the console (send it to the ELF loader on port 9021).") +
-    item(c && c.game ? "ok" : "warn", "Game running (at its main menu)", c && c.game ? "" : "Start GTA VI and stay at the main menu for Fetch and Set up console.") +
+    item(c && c.game ? "ok" : "warn", "Game running (at its loading screen)", c && c.game ? "" : "Start GTA VI and stay at the loading screen for Fetch and Set up console.") +
     item(exe && exe.ok ? "ok" : "warn", "Fetched: game executable and donor archive", exe && exe.ok ? "" : "Press Fetch.") +
     item(!ftp ? "unknown" : f.ampr && f.index ? "ok" : "warn", "Console set up: AMPR emulator and file index", !ftp ? "needs FTP" : f.ampr && f.index ? "" : "Press Set up console, then restart the game.");
 }
@@ -1007,7 +1007,7 @@ $("b-save").onclick = async () => {
   catch (e) { toast(e.message); }
 };
 $("b-fetch").onclick = () => {
-  if (!confirm("Is the game at its MAIN MENU (not in story mode)?\n\nFetch downloads about 370 MB from the console. A big download while you play can break the session.")) return;
+  if (!confirm("Is the game at its LOADING SCREEN (not in story mode)?\n\nFetch downloads about 370 MB from the console. A big download while you play can break the session.")) return;
   run({ action: "fetch", donor: (project() || {}).donor });
 };
 $("b-setup").onclick = () => run({ action: "setup", donor: (project() || {}).donor });

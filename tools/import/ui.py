@@ -497,7 +497,7 @@ def flow_state(name):
         steps["setup"] = ("todo", f"{len(req_missing)} thing(s) missing on this PC", req_missing[0]["fix"])
     elif not arc_ok:
         steps["setup"] = ("todo", f"The {prof['name'].split(' (')[0]}'s archive is not downloaded",
-                          "Start the game, stay at the main menu, then press Fetch.")
+                          "Start the game, stay at the loading screen, then press Fetch.")
     elif ftp and not console_ready:
         steps["setup"] = ("todo", "The console is not set up yet", "Press Set up console (once), then restart the game.")
     elif not ftp:

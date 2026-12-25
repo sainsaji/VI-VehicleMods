@@ -47,10 +47,10 @@ Something missing? The window and the **Setup** page say exactly what, and how t
 On the **Setup** page:
 
 1. Type the PS5's IP address and press **Save** (it goes into `vimod.env`).
-2. On the PS5, load ftpsrv and ShadowMount+, then start GTA VI and **stay at the main menu**.
+2. On the PS5, load ftpsrv and ShadowMount+, then start GTA VI and **stay at the loading screen**.
    The **Console** panel on the right turns green as each service answers.
 3. Press **Fetch**. It downloads the game executable (for the archive keys) and the donor car's archive,
-   about 370 MB. Only at the main menu: a big download during play can break the session.
+   about 370 MB. Only at the loading screen: a big download during play can break the session.
 4. Press **Set up console**. It installs the AMPR emulator and builds its file index on the console.
 5. Restart the game, so ShadowMount+ loads the emulator.
 
@@ -82,6 +82,10 @@ step before you look for a model. On the Setup page press **Open the sample coup
    ![Play: the order of things, with live status](img/ui_play.png)
 
 To put the stock car back, press **Back to the stock car** in **Install**.
+
+To share a car with players, press **Make car patch** in **Install**: it writes a `.vmpatch` with only the
+bytes your build changed, which players install from the car installer page
+([Installing cars](INSTALL_CARS.md), [video tutorial](https://youtu.be/kJK4r1UxIlQ)).
 
 ## 4. Your own model
 
@@ -120,11 +124,12 @@ Everything the page does is also a command:
 
 ```sh
 python tools/doctor.py                                     # what is missing
-python tools/import/import_car.py fetch                    # once, game at the main menu
+python tools/import/import_car.py fetch                    # once, game at the loading screen
 python tools/import/import_car.py setup                    # once
 python tools/import/import_car.py validate my_car.glb --map tools/import/models/my_car.json --name mycar
 python tools/import/import_car.py build    my_car.glb --map tools/import/models/my_car.json --name mycar
 python tools/import/import_car.py install mycar
+python tools/import/make_patch.py make mycar                # car patch for players (optional)
 python tools/console/ps5.py send payload/VehicleMods_Menu.elf --wait 15
 ```
 
